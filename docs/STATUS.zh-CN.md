@@ -80,7 +80,7 @@
 ## 支持
 
 - 平台与 adapter 支持以 `tools/agent-conversation-readiness.json` 中的准确生成
-  适配行与受治理平台发布面为准（当前 `macos-arm64` 客户端 shell 为“支持”、
+  适配行及 `tools/client-support-matrix.json` 中的平台目标为准（当前 `macos-arm64` 客户端 shell 为“支持”、
   `devices` 为“预览”；智能体适配器为 `0/12` 已验证）。
 - “支持”只表示具名当前检查接受该目标，不代表可分发或已上架。
 - “预览”表示能力仍在变化，不是稳定互操作声明。

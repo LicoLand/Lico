@@ -12,7 +12,7 @@ and submission model is a different product boundary.
 
 | Requirement | Repository control | Current status |
 | --- | --- | --- |
-| Use `Developer ID Application` for an app distributed outside the Mac App Store | The local platform-channel coordinator verifies the certificate type, team, application identifier, and profile authorization before packaging | Implemented; real release proof pending |
+| Use `Developer ID Application` for an app distributed outside the Mac App Store | Before signing, check that the certificate type, team and application identifier match the bundle's provisioning profile | Verification required for each release |
 | Sign every executable, enable Hardened Runtime, include a secure timestamp, and omit `get-task-allow` | Nested code is inventoried and signed before the outer app; post-sign checks require Developer ID, runtime, timestamp, bounded entitlements, and exact nested-code closure | Implemented; real release proof pending |
 | Submit Developer ID software to Apple notarization and staple the ticket | The app and final DMG are submitted with `notarytool`, stapled, revalidated, and assessed with `spctl`; a failure prevents the ready manifest | Implemented; real release proof pending |
 | Request only resources the macOS app actually needs, and only when the current user action needs them | Camera purpose strings stay out of the macOS target. Automatic discovery probes only the Agent Scan Path Manifest, does not execute third-party Agent binaries at launch, resolves home from the environment (including firmlink-equivalent home paths), and classifies personal library roots, photo/music libraries, network volumes, iCloud containers, and other-app containers lexically without stating them. Token usage waits until Monitoring is opened. Opening an Agent's conversation interface may still read that Agent's own store | Implemented |
@@ -47,21 +47,20 @@ following in a single local release run:
 2. Every nested executable and the outer app are signed with Developer ID,
    Hardened Runtime, and a secure timestamp.
 3. The app is notarized, stapled, and accepted by Gatekeeper.
-4. Create the update ZIP only after the app passes Gatekeeper.
-   `tools/scripts/macos-release/write-update-manifest.mjs` verifies the
-   offline-root and online-channel Ed25519 signing keys against
-   `tools/client-update-public-keys.json` and signs the update manifest.
-   Publish the signed manifest as the fifth release asset.
+4. Package that stapled app into the update ZIP and DMG. Check the bundled
+   privacy disclosures and third-party notices and the license, notice, and
+   privacy policy at the DMG root.
 5. The final DMG is signed, notarized, stapled, verified, and accepted by
    Gatekeeper.
-6. Privacy, license, open-source notice, and third-party notices exist in the
-   app resources and readable DMG root.
-7. The digest-bound Apple session advances only after each preceding check;
-   the public receipt is written only after public download, install, and
-   stable-launch verification.
+6. Refresh the final DMG and ZIP checksums, then sign the update manifest
+   covering the ZIP with the trusted offline-root and online-channel Ed25519 keys.
+7. After publication, download all five assets anonymously and verify their
+   digests. Install the downloaded DMG and confirm a stable launch before
+   recording the public receipt.
 
-No remote workflow may build, sign, notarize, or publish a macOS direct
-artifact. Publish only from a clean local `release` checkout after all gates pass.
+For Stable, publish from a clean `release` checkout. For a Nightly prerelease,
+use a clean `nightly` checkout. The exact commit must pass `verify` and all
+local gates. Follow the [macOS release guide](../releases/PROMOTION-GATES.md).
 
 ## Local custody validation
 

@@ -138,7 +138,6 @@ into the VM.
 npm run client:get
 npm run client:analyze
 npm run client:test
-npm run client:native:test
 ```
 
 Run the desktop client:
@@ -152,45 +151,23 @@ cache location must be overridden, use the supported `LICO_CLIENT_*_CACHE`
 environment variables and placeholder paths such as `<cache-root>`; never put
 a workstation path in documentation, logs, or evidence.
 
-## Minimum Regression Closure
+## Verification
 
-Select the affected module during development:
-
-```bash
-npm run client:regression:list
-npm run client:regression -- --changed-from <ref> --dry-run
-npm run client:regression -- --module <module-id>
-```
-
-After all targeted checks and acceptance work pass, run the required source
-policy once and only the affected technology lane:
-
-```bash
-npm run client:gate:source
-npm run client:gate:flutter         # Flutter changes only
-npm run client:gate:rust            # Rust changes only
-npm run client:gate:dependencies    # dependency changes only
-npm run client:gate:release-policy  # release-policy changes only
-```
-
-The source policy requires only Node and does not install Flutter or Rust
-toolchains. Technology lanes are independent and may run in parallel;
-do not chain unaffected platforms. Architecture, ACP/MCP, conversation, skill,
-usage, backup, endpoint protection, and platform adapters use their registered
-module-specific regression entry points.
+From the repository root, use `npm run verify:scoped -- --base origin/nightly --plan`
+to list the checks affected by your changes. Replace `--plan` with `--run` to
+execute them. Before submitting, run `npm run verify`: it runs `guard:no-slop`,
+`client:format:check`, `client:analyze`, and `client:test`.
 
 ## Build And Packaging
 
 ```bash
-npm run client:package:plan
-npm run client:build -- --platform macos
-npm run client:build -- --platform windows
-npm run client:build -- --platform linux
+npm run client:package -- --platform macos --mode release --dry-run
+npm run client:package -- --platform macos --mode release
 ```
 
-`client:build` is the only build entry. It automatically removes inactive
-compiler output and temporary Flutter build caches without removing runnable
-or packaged output needed by installers.
+Select `windows` or `linux` instead on the corresponding host. A local package
+is not a signed release. For the macOS preflight, signing, and publication
+steps, follow the [release guide](../../docs/releases/PROMOTION-GATES.md).
 
 Builds for macOS, Windows, and Ubuntu; ordinary verification;
 GitHub Release; and each platform store are independent claims. Missing
@@ -200,6 +177,4 @@ platform.
 
 Public artifacts contain only the minimum digest, signature or proof, and
 public verification material needed by consumers; they exclude user and
-client runtime information. Each GitHub Release dispatch selects one supported
-target. Different targets may build concurrently; only the same-tag asset
-manifest update is briefly serialized.
+client runtime information.

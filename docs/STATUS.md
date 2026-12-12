@@ -94,8 +94,8 @@ GitHub Release, and store channel is an independent claim.
 ## Support
 
 - Platform and adapter support is limited to the exact generated adapter rows
-  in `tools/agent-conversation-readiness.json` and the governed platform
-  release planes (currently `macos-arm64` client shell `supported`, `devices`
+  in `tools/agent-conversation-readiness.json` and the targets in
+  `tools/client-support-matrix.json` (currently `macos-arm64` client shell `supported`, `devices`
   `preview`; `0/12` agent adapters verified).
 - `supported` means the named current checks accept that target; it does not
   mean distribution or store readiness.

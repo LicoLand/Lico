@@ -3,23 +3,19 @@
 [Documentation](../README.md)
 
 This receipt records what consumers can verify about macOS direct-distribution
-artifacts. The release configuration and the repository's verification scripts
-in `tools/scripts/macos-release/` define the contract.
+artifacts. See the [macOS release guide](../releases/PROMOTION-GATES.md) for
+the packaging and publication steps.
 
 ## Declared contract
 
-`tools/release-plane/macos-direct-arm64.json` (schema `apple-release.config.v1`)
-specifies:
-
-- the accepted source (`origin/release`), its required `verify` check on the
-  frozen source revision, and the version document (`tools/client-version.json`);
-- the source and promotion policy gates;
-- the build command, the resulting `LicoUp.app`, and the distribution
-  materials (license, notice, privacy policy) that ship inside the DMG;
-- the Apple target (`macos-direct-arm64`), bundle identifier, production
-  entitlements, privacy manifest, and DMG name;
-- the GitHub repository, tag, and release name templates;
-- the update manifest command and the exact public artifact set.
+Identify the track, exact commit that passed `verify` (`origin/release` for
+Stable, `origin/nightly` for Nightly), and version and build number from
+`tools/client-version.json`. The `macos-direct-arm64` target in
+`tools/client-release-targets.json` identifies the installer and update archive.
+The receipt binds all five files from `build/macos-release/`: the notarized DMG,
+the ZIP containing the stapled app, a SHA-256 sidecar for each, and the signed
+update manifest. The manifest's archive digest and size must match the
+downloaded ZIP; the sidecar digests must match the final DMG and ZIP bytes.
 
 ## Gates and policy suite
 
@@ -59,7 +55,7 @@ The accepted local-install boundary is:
 
 | Target | Required local evidence | Publication boundary |
 | --- | --- | --- |
-| `macos-direct-arm64` | A locally produced DMG and update ZIP bind source, version, build, and exact `.app` digest; every nested executable and the outer app pass Developer ID, Hardened Runtime, secure-timestamp, notarization-ticket, and Gatekeeper checks; the updater requires the exact installed designated requirement and team before replacement | Local-only Developer ID channel; no remote workflow builds, signs, notarizes, or publishes artifacts. Mac App Store submission is not authorized by this receipt |
+| `macos-direct-arm64` | The DMG and update ZIP contain the same stapled `.app`. Verify Developer ID Application signatures, Hardened Runtime, and secure timestamps on the nested code and app; validate notarization tickets and Gatekeeper acceptance on the app and DMG. The updater requires the installed designated requirement and team before replacement. | Direct distribution outside the Mac App Store; a local build does not prove publication. |
 
 Android and iOS artifact receipts are owned by the sibling LicoUp-Android and
 LicoUp-iOS repositories; this receipt surface does not select mobile targets.
@@ -72,8 +68,8 @@ anonymous public download, install, and stable launch proof. Public output
 excludes absolute paths, runtime or device identity, device model, signing
 identity, key material, certificates, and raw command output.
 
-The signed update manifest is produced by the configured update command
-(`tools/scripts/macos-release/write-update-manifest.mjs`) with the offline-root
+The signed update manifest is produced by
+`tools/scripts/macos-release/write-update-manifest.mjs` with the offline-root
 and online-channel Ed25519 roles verified against `tools/client-update-public-keys.json`.
 Like the other four assets, the manifest is downloaded anonymously and its
 digest is checked against the receipt.

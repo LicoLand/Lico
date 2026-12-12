@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, createPrivateKey, generateKeyPairSync, sign, verify } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -10,6 +10,7 @@ import { preparePortableManifest } from "../../../apps/desktop/scripts/package-c
 import { clientProductIdentity } from "../../../apps/desktop/scripts/package-client/product-identity.mjs";
 import { verifyMacosCustodyHelper } from "../../../apps/desktop/scripts/verify-macos-client-bundle.mjs";
 import { canonicalJson } from "../lib/client-release-artifact-digest/helpers.mjs";
+import { packageArtifacts } from "./package-artifacts.mjs";
 import { profileForBranch, releaseProfile, workspace } from "./profile.mjs";
 import { writeUpdateManifest } from "./write-update-manifest.mjs";
 
@@ -19,7 +20,7 @@ function sandbox(t) {
   return root;
 }
 
-function signingFixture(t, track) {
+function signingFixture(t, track, { withArchive = true } = {}) {
   const root = sandbox(t);
   const profile = releaseProfile(track);
   const identity = clientProductIdentity({ releaseTrack: track });
@@ -28,12 +29,14 @@ function signingFixture(t, track) {
   const artifactPath = (role) => path.join(root, profile.artifacts.find((a) => a.role === role).path);
   const archive = artifactPath("update-archive");
   const manifest = artifactPath("update-manifest");
-  mkdirSync(path.dirname(archive), { recursive: true });
   const content = Buffer.from("synthetic archive");
-  writeFileSync(archive, content);
-  mkdirSync(path.join(root, "tools/release-plane"), { recursive: true });
-  const config = `tools/release-plane/macos-direct-arm64${track === "nightly" ? "-nightly" : ""}.json`;
-  copyFileSync(path.join(workspace, config), path.join(root, config));
+  if (withArchive) {
+    mkdirSync(path.dirname(archive), { recursive: true });
+    writeFileSync(archive, content);
+  }
+  mkdirSync(path.join(root, "tools"));
+  const catalog = "tools/client-release-targets.json";
+  copyFileSync(path.join(workspace, catalog), path.join(root, catalog));
   const keysFile = path.join(root, "tools/client-update-public-keys.json");
   const keys = {};
   const env = {};
@@ -136,15 +139,74 @@ test("product identity defaults to stable for clean versions and nightly for pre
   assert.equal(clientProductIdentity({ releaseTrack: "stable" }, manifest).releaseTrack, "stable");
 });
 
+test("packaging refuses a checkout outside the two source branches", () => {
+  for (const branch of ["main", "stable", "", undefined]) {
+    assert.throws(() => profileForBranch(branch), /Build requires the configured source branch/);
+  }
+});
+
 for (const [releaseTrack, branch] of [["nightly", "nightly"], ["stable", "release"]]) {
-  test(`${releaseTrack} verifies origin/${branch} without a branch cleanup target`, () => {
+  test(`${releaseTrack} packages a DMG and ZIP, refreshes their checksums and signs the five-file set`,
+    { skip: process.platform !== "darwin" }, (t) => {
+      const { root, args, env, manifest } = signingFixture(t, releaseTrack, { withArchive: false });
+      const profile = releaseProfile(releaseTrack, root);
+      const override = releaseTrack === "nightly";
+      const app = path.join(root, override ? "signed copy/LicoUp.app" : profile.build.app);
+      const payload = "Contents/MacOS/test-fixture";
+      mkdirSync(path.dirname(path.join(app, payload)), { recursive: true });
+      writeFileSync(path.join(app, payload), "test executable", { mode: 0o755 });
+      for (const { path: source, publicName } of profile.build.materials) {
+        mkdirSync(path.dirname(path.join(root, source)), { recursive: true });
+        writeFileSync(path.join(root, source), publicName);
+      }
+      assert.throws(() => packageArtifacts(["--app", root], root), /Expected a \.app bundle/);
+      packageArtifacts(override ? ["--app", app] : [], root);
+      const dir = path.dirname(manifest);
+      assert.equal(statSync(dir).mode & 0o777, 0o755);
+      const disk = path.join(dir, "LicoUp-macos-arm64.dmg");
+      const zip = path.join(dir, "LicoUp-macos-arm64-update.zip");
+      const hash = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
+      const checkSidecar = (file) => assert.equal(readFileSync(`${file}.sha256`, "utf8"), `${hash(file)}  ${path.basename(file)}\n`);
+      for (const file of [disk, zip]) checkSidecar(file);
+
+      const mounted = path.join(root, "mounted"), unpacked = path.join(root, "unpacked");
+      mkdirSync(mounted);
+      execFileSync("/usr/bin/hdiutil", ["attach", disk, "-readonly", "-nobrowse", "-mountpoint", mounted]);
+      try {
+        for (const { publicName } of profile.build.materials) assert.equal(readFileSync(path.join(mounted, publicName), "utf8"), publicName);
+        execFileSync("/usr/bin/ditto", ["-x", "-k", zip, unpacked]);
+        for (const base of [mounted, unpacked]) {
+          assert.equal(readFileSync(path.join(base, "LicoUp.app", payload), "utf8"), "test executable");
+        }
+      } finally {
+        execFileSync("/usr/bin/hdiutil", ["detach", mounted]);
+      }
+
+      const zipHash = hash(zip);
+      appendFileSync(disk, "synthetic final ticket");
+      writeFileSync(`${zip}.sha256`, "stale");
+      rmSync(app, { recursive: true });
+      packageArtifacts(["--checksums-only"], root);
+      for (const file of [disk, zip]) checkSidecar(file);
+      assert.equal(hash(zip), zipHash);
+      writeUpdateManifest(args, root, env);
+      const signed = JSON.parse(readFileSync(manifest));
+      assert.equal(signed.releases[0].artifacts[0].sha256, `sha256:${zipHash}`);
+      assert.deepEqual(readdirSync(dir).sort(), profile.artifacts.map((a) => a.publicName).sort());
+    });
+
+  test(`${releaseTrack} packages the five public assets from origin/${branch}`, () => {
     const profile = releaseProfile(releaseTrack);
     assert.deepEqual(profile.source, { branch, remote: "origin", requiredChecks: ["verify"] });
-    assert.equal(profile.candidate, undefined);
-    assert.equal(profile.cleanup, undefined);
+    assert.equal(profile.github.tagTemplate, releaseTrack === "nightly" ? "nightly" : "v{version}");
+    assert.deepEqual(profile.artifacts, [
+      ["installer", "LicoUp-macos-arm64.dmg"],
+      ["installer-digest", "LicoUp-macos-arm64.dmg.sha256"],
+      ["update-archive", "LicoUp-macos-arm64-update.zip"],
+      ["update-digest", "LicoUp-macos-arm64-update.zip.sha256"],
+      ["update-manifest", "LicoUp-update-manifest.json"],
+    ].map(([role, publicName]) => ({ role, publicName, path: `build/macos-release/${publicName}` })));
     assert.equal(profileForBranch(branch).track, releaseTrack);
-    assert.throws(() => profileForBranch("main"), /Build requires the configured source branch/);
-    assert.throws(() => profileForBranch(undefined), /Build requires the configured source branch/);
   });
 
   test(`${releaseTrack} release binds both roles to the archive and selected profile`, (t) => {

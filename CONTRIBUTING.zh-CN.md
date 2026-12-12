@@ -16,65 +16,19 @@ Rust 工具链执行受影响检查。
 npm ci
 ```
 
-开发过程中运行负责本次改动的最小已注册检查。所有改动均确认有效后，运行下方唯一
-交付入口。它先执行完整宿主档案，再构建、安装并打开客户端。公开发布仍是独立的
-`stable` → `release` 义务，具体见
-[客户端晋升权威](docs/releases/PROMOTION-GATES.zh-CN.md)。
+## 本地验证
 
-维护中的完整客户端回归是一张限并发依赖图：共享基础只运行一次，前端与后端重叠执行；
-同级任务即使有失败也会全部收口，之后才进入接口联测、核心场景，以及按本机能力激活的
-平台与 Agent 并行兼容性前沿。定向开发使用独立的
-`client:regression:frontend`、`:backend` 和 `:integration` 入口。进入实时兼容性目标前，
-使用 `client:regression:environment -- --platform <id>` 或 `--agent <id>` 做增量环境检查。
-使用 `client:regression -- --retry-report build/reports/client-module-regression.json`
-仅重派发失败证据，避免重复运行无关成功项。
-一次共享清单/模式检查后，每个 Agent 的静态检查都独立调度；合并的
-Node 测试通过匿名输入索引定位失败，因此单个 Agent 或测试文件不会连带整个
-同级批次。
-
-所有预定改动、源码审阅、范围内修复和定向检查完成后，只执行一次选定的完整回归。
-在负责的边界诊断失败，直接修复范围内的普通错误，包括格式、类型和静态检查遗漏。
-复用仍有效的通过证据，只重跑受影响的检查。若修复改变已批准目标、已发布契约或风险
-边界，应提供具体调查和选项，由开发者决策；仅暂停依赖该决定的工作。晋升失败遵循
-独立的[晋升门禁规则](docs/releases/PROMOTION-GATES.zh-CN.md)。
+从仓库根目录预览相对 `origin/nightly` 的改动涉及哪些检查，再执行这些检查：
 
 ```bash
-npm run client:gate:step -- <module-id>
-npm run client:gate:verify -- --base origin/nightly --head HEAD --target delivery
+npm run verify:scoped -- --base origin/nightly --plan
+npm run verify:scoped -- --base origin/nightly --run
 ```
 
-### 验证覆盖与漏检缺陷
-
-持续维护的注册表是覆盖权威。它将每项必需检查归入对应的功能模块和故障类别，注明
-所属子检查与依赖，并记录该检查在哪些阶段运行：本地定向开发、最终本地工作流、提交和
-推送 Hook、Pull Request、CI 或发布晋升。每个条目必须说明它能证明什么。未注册、
-未接入所有适用阶段、未执行或受阻的测试、脚本和平台检查，均不能作为合并就绪的证据。
-
-最终本地命令执行完整宿主档案：宿主支持的每项通用检查加宿主平台的每项专属检查。
-它绝不运行其他平台的检查。相互独立的检查必须全部收口，并一次汇总各自的失败。真实
-依赖未完成的检查必须报告 `blocked` 并使命令失败；不得在通过的父级结果或只读清单
-结果中隐藏受阻工作。宿主无法执行的通用检查由云端工程任务覆盖。本地环境无法证实的
-平台、设备、凭据、实时服务及其他外部限制，继续明确记录为未验证证据，不能转化为
-通过；设备也不得只因 CI 会运行，就把自身平台的检查推迟到 CI。
-
-合并就绪是各平台证据的云端汇总：通用工程结果，加上仅由变更路径选中的目标任务。
-每个被选中的目标任务在自身平台的运行器上执行，Linux 在 Ubuntu、macOS 在 macOS、
-Windows 在 Windows，且只运行该平台的专属检查。未选中的平台绝不作为必需项，因此
-变更未影响的平台即使有问题也不能阻塞 Pull Request。本地交付成功是独立的、按平台
-分别声明的结果。
-
-缺陷发生漏检时，首先调查工作流为何没有发现它。先修复所属子检查及其注册表和阶段接线，
-再修复产品缺陷。现有类别均不负责该故障时，新增一个边界清晰的已注册子检查。开发修复
-期间可直接运行该子检查。所有范围内修复和定向检查通过后，在本地工作流中完整运行一次
-宿主档案；只有通过后，才能提交、创建 Pull Request 或启动发布流程。只读清单、部分
-通过或启动器成功，均不能替代这一结果。
-
-`client:gate:verify` 是唯一的已验证交付入口，也是每台平台设备上的同一命令。它在真实
-主机上运行权威隐私检查，并执行完整宿主档案：宿主支持的每项通用检查加宿主平台的
-每项专属检查。权威模块报告写入 `build/reports/client-module-regression.json`。实时
-Agent、设备、凭据、签名、安装、启动和发布检查仍属于单独的显式流程，不得转换为工程
-通过。任何验证工具也不得承诺穷尽尚未知晓的缺陷。宿主档案通过后，交付目标使用既有
-属主构建、安装并打开本地客户端；它绝不发布或激活真实数据。
+提交前运行 `npm run verify`。它依次执行源码检查、Dart 格式检查、Flutter 静态分析和桌面测试；
+不会安装客户端、签名或发布。若发现漏检，应在负责该行为的测试中添加回归用例。
+预览计划不等于已运行检查；缺少环境或设备而未运行的检查，不计为通过。
+工具链和打包示例见[桌面开发指南](apps/desktop/README.zh-CN.md)。
 
 ### 跨平台归属
 
@@ -88,25 +42,8 @@ Agent、设备、凭据、签名、安装、启动和发布检查仍属于单独
 或 `unverified`；Pull Request 只要求其变更路径选中的目标任务。确定性工程检查无法
 证明的行为仍由独立的实时验收负责。
 
-验证注册表拥有每个模块的平台适用范围，工作流拥有对应的运行环境。选择、定向执行、最终
-本地工作流和 CI 必须消费同一份权威；一台机器绝不运行其他平台的检查。静态源码检查可以
-发现可疑的主机假设，但仅凭关键字或路径扫描，不能证明共享代码可移植，也不能证明平台
-适配器有效。
-
-产生构建输出的测试共用一个受管构建输出根（`apps/desktop/build`）。
-构建使用期间，测试运行器对该受管目标持有活动租约，并保留其产物供增量复用；
-无论测试正常结束还是失败，都会把输出标记为可回收。可用以下命令查看状态或仅清理
-已标记且未被使用的输出：
-
-```bash
-npm run client:artifacts:status
-npm run client:artifacts:prune -- --dry-run
-npm run client:artifacts:prune
-```
-
-清理操作绝不会删除 Pub、SDK 或工具链下载缓存，后续构建仍可复用已经
-下载的依赖。未纳管的目录只会被报告，不会自动删除。测试异常退出后，结构完整的失效
-租约会先经过保护宽限期，之后才进入可回收状态；格式错误或被篡改的记录始终关闭失败。
+静态源码检查可以发现可疑的主机假设，但仅凭关键字或路径扫描，不能证明共享代码可移植，
+也不能证明平台适配器有效。
 
 ## 最终验证前的格式化
 
@@ -114,8 +51,7 @@ npm run client:artifacts:prune
 这是固定的准备步骤，也适用于智能体辅助开发。审阅格式化差异后，再启动选定的检查。
 
 ```bash
-npm run client:format              # Flutter 改动
-npm run client:format:flutter      # 仅 Flutter 改动
+npm run client:format
 ```
 
 统一入口复用 `dart format`，不增加格式化依赖。处理范围
@@ -175,7 +111,6 @@ controller、renderer 或后端代码。用可见状态、可点击动作和预�
 ```bash
 cargo test -p licoup-extension-contracts
 cd crates/licoup-extension-contracts && python3 -B -m unittest discover -s tests -p 'test_*.py'
-npm run repo:docs
 ```
 
 保持平台公布的边界：程序与其所需协议由包自身携带；内核只保留通用 PTY/CLI 适配器和扩展
@@ -185,21 +120,17 @@ npm run repo:docs
 
 ## 本地客户端验证
 
-实现者可以构建、安装、启动并检查本地客户端，用以验证和诊断自己的改动，包括对
-渲染界面的视觉检查。整合候选的交付构建、安装与启动仍由维护者指派给交付负责人，
-由其验证该次安装的准确产物：
+在 macOS arm64 上，只需生成本地应用包时运行：
 
 ```bash
-npm run client:build -- --platform macos
-npm run client:install:macos -- --launch-installed --verify-stable
+npm run client:package -- --platform macos --mode release
 ```
 
-不得用会重新构建的 `client:run:macos` 替代。`npm run client:deliver:macos` 通过同一批
-属主执行单纯的构建、安装和打开，不作任何验证或交付声明；里程碑可用交付声明仍须使用
-统一入口。普通文档修改或不影响产品二进制的测试修改
-无需构建、安装或启动客户端。安装验证本身不会启动下一个里程碑；显式有限程序安排可以
-在当前里程碑通过评审并记录交付后，继续到下一个依赖已满足的工程里程碑。本地安装不
-代表授权签名、公证、源码晋升、公开发布或生产环境变更。
+若目的是本地安装并启动，改用 `npm run client:install:macos -- --launch`。
+安装器会自行构建，无需先运行打包命令。纯文档改动不必安装客户端。
+本地安装不等于签名发行：发布预检使用 `node tools/scripts/macos-release/gate-source.mjs`
+和 `node tools/scripts/macos-release/gate-release-policy.mjs`，随后按
+[macOS 发布指南](docs/releases/PROMOTION-GATES.zh-CN.md)执行测试、构建、签名和公证。
 
 真实响应或传输检查要花真 token，所以使用够用的最便宜模型。每个 Agent 的
 选型只有一个文件：
@@ -311,11 +242,11 @@ Flutter 客户端与 Rust 原生核心共享两类接口：
 带版本的副本。发布前必须复核每个官方 HTTPS 来源、刷新日期，并删除已经停止提供的
 行。当前目录旁不得保留生成文件或兼容定价来源。
 
-## 切分到 `release`，再委托公开发布
+## 源码晋升与 macOS 发布
 
-`nightly` 是唯一的集成主干，也是持续开放的开发分支。产品改动通过带动作前缀的普通
-Pull Request 合入，一份已接受快照再通过 merge commit 从 `nightly` 晋升到 `stable`，
-最后晋升到 `release`。
+产品改动通过普通 Pull Request 合入持续开发的集成主干 `nightly`。
+选定的提交通过 `verify` 后，受保护的 `release` 分支直接快进到同一提交。
+晋升不做 squash、不做 rebase，也不生成 merge commit。
 
 临时分支只活到合并为止。Pull Request 合并且 merge commit 进入 `nightly` 后，立刻删掉它的
 远程分支和本地分支，就在同一次会话里做。只删那一个分支，并且只在确认合并已进入 `nightly`
@@ -325,21 +256,20 @@ Pull Request 合入，一份已接受快照再通过 merge commit 从 `nightly` 
 之前的发布都保留自己的不可变版本、候选证据和制品收据；被跳过或被替换的候选不
 计入发布次数。
 
-完成切分后，可以从精确的 `origin/release` revision 使用
-`npm run client:release:macos` 委托 macOS 发布后流程。服务先运行只读预检；唯一一次
-不可变授权冻结来源与公开安装包契约。委托服务不会创建源码候选、合并 Pull Request，
-也不会改动受保护晋升链。
+发布 Stable 更新时，从已验证的 `origin/release` 修订运行本地预检、构建、签名、
+公证并核验制品。五项 macOS 资产全部就绪后才创建不可变版本标签和 GitHub Release。
+Nightly 更新使用 `origin/nightly` 和 `nightly` 预发布标签。完整步骤见
+[客户端晋升与发布指南](docs/releases/PROMOTION-GATES.zh-CN.md)。
 
 ## 合并请求检查
 
 产品改动、重构、迁移、发布工具、Workflow、Ruleset 和身份策略必须
-分别通过普通 Pull Request 完成。产品改动进入 `nightly`，并且只通过固定的受保护
-晋升链完成切分。公开发布是独立操作，只能来自精确接受的 `origin/release` 来源，
-由 the release plane 负责。
+分别通过普通 Pull Request 完成。确认产品改动进入 `nightly`；晋升只快进分支，
+不会创建标签、上传制品或发布 GitHub Release。
 
-远程构建成功、晋升合并、Workflow 成功或生成草稿都不代表发布成功。只有重新下载
+远程构建成功、源码晋升、Workflow 成功或生成草稿都不代表发布成功。只有重新下载
 最终公开制品、验证绑定的来源和摘要、按公开路径安装、确认稳定启动并验证公开更新
-链路后，才能宣布成功。草稿公开前可以对账；一旦公开，tag、来源 revision 和资产集
+链路后，才能宣布成功。草稿公开前可以对账；Stable 版本一旦公开，标签、来源修订和资产集
 不可变。损坏的公开 Release 必须先获得明确批准的纠正发布计划，并使用新的已验证
 来源及新构建号或版本；严禁原地替换资产。
 

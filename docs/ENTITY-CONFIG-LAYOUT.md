@@ -11,7 +11,7 @@ below live in the LicoUp-CLI repository, which owns the Rust workspace.
 | --- | --- | --- |
 | Product version | `tools/client-version.json` and synchronized package manifests | `package.json`, Cargo and Flutter package metadata |
 | Release targets | `tools/client-release-targets.json` | packaging and release verification tools |
-| Platform capability status | `tools/client-support-matrix.json` | platform status documentation and release planes |
+| Platform capability status | `tools/client-support-matrix.json` | platform status documentation and release checks |
 | Desktop package composition | `apps/desktop/packaging.modules.json` | platform packagers and architecture checks |
 | Agent conversation drivers | `crates/licoup/resources/agent-conversation-drivers.json` (LicoUp-CLI) | generated compatibility adapter table and desktop projections |
 | Agent readiness | `crates/licoup/resources/agent-conversation-readiness.json` (LicoUp-CLI) and its reducer | composer availability and verification summaries |

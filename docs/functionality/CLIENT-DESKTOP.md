@@ -328,46 +328,15 @@ trust and revocation UX, wrong-recipient/tamper/replay controls, opaque-relay
 conformance, message/result round trips, and physical-device verification when
 authorized.
 
-## Regression Closure
+## Verification
 
-`tools/regression/client-module-catalog.mjs` is the authority for independently
-acceptable modules and their dedicated commands. During development:
+From the repository root, preview the checks for changed files with
+`npm run verify:scoped -- --base origin/nightly --plan`. Replace `--plan` with
+`--run` to execute them. Before submitting, run `npm run verify` for the source
+guard, Dart formatting, Flutter analysis, and desktop tests. These checks do
+not build or publish a release.
 
-```bash
-npm run client:regression:list
-npm run client:regression -- --changed-from <ref> --dry-run
-npm run client:regression -- --module <module-id>
-npm run client:regression:frontend
-npm run client:regression:backend
-npm run client:regression:integration
-```
-
-The maintained runner executes shared foundation checks first, overlaps the
-frontend and backend collections, then runs interface integration and core
-scenarios. After the core is terminal, it probes every platform and Agent
-entry independently and runs all locally eligible compatibility targets with
-bounded concurrency. A missing optional capability is reported as
-`unverified`. It does not block unrelated evidence or become a pass.
-Agent validation has one shared inventory/schema contract and one independent
-static batch per Agent. A failed Agent batch blocks only that Agent's live
-branch; the other Agent branches continue.
-
-Complete selections batch compatible Node test files and Flutter paths
-before scheduling. Flutter test workers and Node test-file processes remain
-bounded by the central resource pools; the Cargo lanes run in the LicoUp-CLI
-repository, which owns the Rust workspace. Aggregated Node tests report only
-failed numeric input indexes, which the parent maps to module IDs without
-retaining paths, test names, stacks, or raw output; retries can therefore
-select only failed members. The privacy-safe report records per-command wall
-time, measured/unavailable process-resource fields, anonymous
-toolchain-native statistics, and the compatibility matrix. Use
-`--retry-report` to redispatch only failed or blocked evidence.
-
-Run the smallest affected module set first. After all changed modules and
-integration edges pass, run `npm run client:gate:source` exactly once and run
-only the affected Flutter or dependency lane.
-Release policy is not a changed-path regression lane; it runs only on the
-`stable` → `release` promotion edge. The regression lanes are independent
-and may run in parallel. The source policy never
-installs platform toolchains, and the commit gate never builds or publishes
-every platform.
+The `nightly` → `release` promotion requires `verify` on the exact commit.
+The macOS release preflight also runs `node tools/scripts/macos-release/gate-source.mjs`
+and `node tools/scripts/macos-release/gate-release-policy.mjs`; see the
+[release guide](../releases/PROMOTION-GATES.md) for the packaging and publication steps.

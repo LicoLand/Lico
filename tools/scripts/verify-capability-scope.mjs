@@ -18,7 +18,7 @@ const adapterPattern = /^([a-z][a-z0-9-]*)$/;
 const packagingPaths = [
   /^package\.json$/,
   /^apps\/desktop\/(?:packaging[./]|scripts\/(?:package-client[./]|(?:build-platform-release-package|stage-cli-release|(?:install|run)-macos-client|(?:gui-)?smoke-linux-bundle|verify-(?:macos|windows)-client-bundle)(?:\.test)?\.mjs$))/,
-  /^tools\/(?:client-(?:release-|version\.|update-public-keys\.)|licoup-cli-release\.|release-plane\/|scripts\/(?:macos-release\/|client-update-manifest\.|lib\/(?:client-release-|release-tool-|update-signing-)))/,
+  /^tools\/(?:client-(?:release-|version\.|update-public-keys\.)|licoup-cli-release\.|scripts\/(?:macos-release\/|client-update-manifest\.|lib\/(?:client-release-|release-tool-|update-signing-)))/,
 ];
 const packagingTests = ["apps/desktop/scripts/run-macos-client.test.mjs", "tools/scripts/macos-release/release.test.mjs"];
 const verificationTest = "tools/scripts/verify-capability-scope.test.mjs";

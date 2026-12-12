@@ -7,11 +7,12 @@ selection is independent from the direction in which verified source is promoted
 
 ## Promotion model
 
-Source moves strictly `nightly` → `stable` → `release`, in that order, and each
-step is a fast-forward of the already verified history: no squash, no rebase,
-no merge commit. The `release` branch is protected: deletion and
-non-fast-forward updates are refused, and the `verify` check must pass on the
-promoted revision. `verify` runs on pushes to `nightly`, `main`, and `release`.
+`nightly` is the integration trunk for ongoing development. Source promotion has
+one step: `nightly` → `release`. Fast-forward the protected `release` branch
+directly to the verified `nightly` commit: do not squash, rebase, or create a
+merge commit. `release` refuses deletion and non-fast-forward updates and
+requires the `verify` check on that exact commit. If fast-forward is not
+possible, stop; do not rewrite either branch.
 
 Push each promotion from a clean local checkout only after pre-push verification
 of the exact ref updates. Rulesets, required check names, and the default branch are
@@ -34,53 +35,67 @@ binary; without it the sibling LicoUp-CLI checkout is rebuilt in release mode
 so the installed app never bundles a stale sidecar. Installation preserves
 personal histories, settings, keys, and other user data.
 
-## Source publication
-
-The source release for the exact `release` revision is prepared locally, never
-by a hosted workflow: `git archive` of the frozen revision with its `.sha256`
-companion, then the tag `v{version}` and the GitHub Release
-`LicoUp {version}` whose body binds `apple-release-source:v1:{revision}`.
-Upload both source assets from the clean local `release` checkout after all
-gates pass. No remote workflow builds, signs, notarizes, or uploads artifacts.
-
 ## macOS direct-distribution artifacts
 
-Nightly uses `tools/release-plane/macos-direct-arm64-nightly.json` on `nightly`
-and the fixed `nightly` prerelease. Stable uses
-`tools/release-plane/macos-direct-arm64.json` on `release` and immutable
-`v{version}` tags. Both update manifests identify the track and the migration
-frontier embedded in the client. A Nightly installation can move to Stable
-only for a strictly newer, non-prerelease version.
+For the Stable update track, build from a clean `release` checkout at the
+accepted `origin/release` revision. For Nightly, use `nightly` at the accepted
+`origin/nightly` revision. Confirm that `verify` passed on that exact commit.
+Both manifests identify the track and migration frontier. A Nightly installation
+can move to Stable only for a strictly newer, non-prerelease version.
 
-Run the repository preflight and tests on the frozen revision:
+From the repository root on macOS, run the local preflight and tests. Build the
+bundle only after all three pass:
 
 ```sh
-node tools/scripts/macos-release/gate-source.mjs
-node tools/scripts/macos-release/gate-release-policy.mjs
-node --test tools/scripts/macos-release/release.test.mjs
+node tools/scripts/macos-release/gate-source.mjs &&
+node tools/scripts/macos-release/gate-release-policy.mjs &&
+node --test tools/scripts/macos-release/release.test.mjs &&
+node tools/scripts/macos-release/build.mjs
 ```
 
-Before building or signing, require every check in `source.requiredChecks`
-(`verify` on both tracks) to pass on `source.branch` at the frozen
-`source.revision`. A passing check on a different revision is not enough.
-No temporary branch is created. Sign nested executables first
-and then `LicoUp.app` with Developer ID, Hardened Runtime, and a secure
-timestamp. Notarize, staple, and check the app with Gatekeeper before creating
-the update ZIP. Sign the final DMG, notarize and staple it, and require it to
-pass Gatekeeper as well.
+1. Verify the bundle identifier, production entitlements, provisioning profile,
+   and embedded privacy manifest. Sign nested code inside-out, then sign
+   `LicoUp.app` using **Developer ID Application**, Hardened Runtime, and a
+   secure timestamp. Verify all signatures. Notarize the app in a ZIP; after
+   acceptance, review the log, staple and validate the ticket on the app, and
+   require Gatekeeper to accept it.
+2. Run `node tools/scripts/macos-release/package-artifacts.mjs` with a fresh
+   `build/macos-release/` output directory. It archives the stapled app in
+   `LicoUp-macos-arm64-update.zip` and puts the same app, license, notice, and
+   privacy policy in `LicoUp-macos-arm64.dmg`. Use `--app <path>` if the
+   stapled bundle is not at the build path. Sign and notarize the DMG; after
+   acceptance, review the log, staple and validate its ticket, and assess it
+   with Gatekeeper.
+3. Run `node tools/scripts/macos-release/package-artifacts.mjs --checksums-only`
+   to refresh both `.sha256` files without rebuilding either artifact. Set `version` to
+   `productVersion` from `tools/client-version.json`, and `tag` to `v${version}`
+   for Stable or `nightly` for Nightly. From the repository root, sign the
+   manifest covering the update ZIP:
 
-`tools/scripts/macos-release/write-update-manifest.mjs` checks the offline-root
-and online-channel Ed25519 keys against `tools/client-update-public-keys.json`
-and signs the manifest covering the update ZIP. Publish exactly five macOS assets:
+   ```sh
+   node tools/scripts/macos-release/write-update-manifest.mjs --tag "$tag" --repository LicoLand/LicoUp --version "$version"
+   ```
+
+   Supply the offline-root and online-channel Ed25519 keys through
+   `LICO_UPDATE_OFFLINE_ROOT_KEY` and `LICO_UPDATE_ONLINE_SIGNING_KEY`.
+   The signer checks both against `tools/client-update-public-keys.json`.
+
+Only after these steps, tag the frozen Stable commit with the immutable
+`v{version}` and publish the GitHub Release `LicoUp {version}`. For Nightly,
+move the rolling `refs/tags/nightly` tag to the exact verified `origin/nightly`
+commit used for the build. Confirm the remote tag resolves to that commit
+**before replacing** the five assets on the `nightly` GitHub prerelease.
+For either track, attach exactly these files from `build/macos-release/`:
 
 - `LicoUp-macos-arm64.dmg` and `LicoUp-macos-arm64.dmg.sha256`
 - `LicoUp-macos-arm64-update.zip` and `LicoUp-macos-arm64-update.zip.sha256`
 - `LicoUp-update-manifest.json`
 
-Stop on an asset conflict; do not replace a public file. Verify all five
-digests by anonymous download, then install and confirm a stable launch.
-Record the frozen
-revision, digests, Apple results, and install and launch checks in the receipt.
+Stop on a Stable tag or asset conflict; never replace a published version.
+Download all five assets anonymously and compare their digests with the local
+release record. Install from the downloaded DMG and confirm the app launches
+and stays running. Record the frozen revision, digests, Apple results, and
+install and launch checks in the receipt.
 Exclude credentials, account and device identifiers, machine paths, raw command
 output, and runtime data.
 

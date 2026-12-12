@@ -7,10 +7,10 @@
 
 ## 晋升模型
 
-源码严格按 `nightly` → `stable` → `release` 的顺序逐级晋升，每一步都是对
-已验证历史的 fast-forward：不做 squash、不做 rebase、不生成 merge commit。
-`release` 分支受保护：拒绝删除与非 fast-forward 更新，且被晋升的修订必须通过
-`verify` 检查。推送到 `nightly`、`main` 或 `release` 分支时都会运行 `verify`。
+`nightly` 是持续开发的集成主干。源码晋升只有一步：`nightly` → `release`。
+将受保护的 `release` 分支直接快进（fast-forward）到已验证的 `nightly` 提交；
+不做 squash、不做 rebase、不生成 merge commit。`release` 拒绝删除和非快进更新，
+并要求该提交通过 `verify` 检查。若无法快进，应停止晋升，不得改写任一分支的历史。
 
 每次晋升前须核验本次推送的确切引用变更，通过后方可从干净的本地检出推送。
 发布切分期间不得改动 Rulesets、必需
@@ -32,47 +32,53 @@ npm run client:install:macos -- --launch
 模式构建同目录的 LicoUp-CLI 检出，确保安装的应用不会打包过期伴生二进制。
 安装保留个人历史、设置、密钥及其他用户数据。
 
-## 源码发布
-
-`release` 精确修订的源码发布完全在本地准备，绝不由托管工作流完成：对冻结
-修订执行 `git archive` 并生成 `.sha256` 伴侣文件，随后创建 `v{version}`
-标签与正文绑定 `apple-release-source:v1:{revision}` 的 GitHub Release
-`LicoUp {version}`。所有门禁通过后，才从本机干净的 `release` 检出上传这两份源码资产。
-远程工作流不得构建、签名、公证或上传制品。
-
 ## macOS 直发制品
 
-Nightly 在 `nightly` 分支上使用 `tools/release-plane/macos-direct-arm64-nightly.json`
-和固定的 `nightly` 预发布标签。Stable 在 `release` 分支上使用
-`tools/release-plane/macos-direct-arm64.json` 和不可变的 `v{version}` 标签。
-两份更新清单都标明各自的通道和客户端内置的迁移边界。只有当 Stable 版本严格高于
-已安装的 Nightly 版本且不是预发布版本时，客户端才可切换至 Stable。
+Stable 更新通道从干净的 `release` 检出构建，提交必须与已接受的 `origin/release`
+修订一致。Nightly 从干净的 `nightly` 检出构建，对应已接受的 `origin/nightly` 修订。
+确认 `verify` 已在该提交上通过。两份更新清单都标明通道和迁移边界。只有当 Stable
+版本严格高于已安装的 Nightly 版本且不是预发布版本时，客户端才可切换至 Stable。
 
-对冻结的修订运行仓库预检和测试：
+在 macOS 上从仓库根目录运行本地预检和测试，前三条命令全部通过后才构建应用包：
 
 ```sh
-node tools/scripts/macos-release/gate-source.mjs
-node tools/scripts/macos-release/gate-release-policy.mjs
-node --test tools/scripts/macos-release/release.test.mjs
+node tools/scripts/macos-release/gate-source.mjs &&
+node tools/scripts/macos-release/gate-release-policy.mjs &&
+node --test tools/scripts/macos-release/release.test.mjs &&
+node tools/scripts/macos-release/build.mjs
 ```
 
-构建或签名前，必须确认 `source.branch` 上的冻结修订 `source.revision` 已通过
-`source.requiredChecks` 列出的所有检查（两个通道均要求 `verify`）。其他修订上的
-成功结果不能替代本次检查，也不需要创建临时分支。先签名嵌套可执行文件，
-再签名 `LicoUp.app`；两者均须使用 Developer ID、启用 Hardened Runtime 并附安全时间戳。
-应用完成公证、装订票据并通过 Gatekeeper 后才可生成更新 ZIP。最终 DMG 也须签名、
-公证、装订票据并通过 Gatekeeper。
+1. 核对应用包标识、生产授权项、描述文件及内嵌隐私清单。由内向外签名所有嵌套代码，
+   最后签名 `LicoUp.app`；使用 **Developer ID Application**，启用 Hardened Runtime
+   并附安全时间戳。验证全部签名后，将应用打包为 ZIP 提交公证。获接受后审阅日志，
+   在应用上装订并验证票据，确认应用通过 Gatekeeper 检查。
+2. 从全新的 `build/macos-release/` 输出目录开始，运行 `node tools/scripts/macos-release/package-artifacts.mjs`。
+   脚本将已装订的应用打包为 `LicoUp-macos-arm64-update.zip`，并将同一应用连同许可证、开源声明和隐私政策
+   放入 `LicoUp-macos-arm64.dmg`。若已装订的应用不在构建路径，请用 `--app <path>` 指定。
+   对 DMG 签名并提交公证；获接受后审阅日志，装订并验证票据，再通过 Gatekeeper 检查。
+3. 运行 `node tools/scripts/macos-release/package-artifacts.mjs --checksums-only`，刷新两个 `.sha256`
+   文件而不重新打包。将 `version` 设为
+   `tools/client-version.json` 中的 `productVersion`；Stable 的 `tag` 为 `v${version}`，
+   Nightly 的 `tag` 为 `nightly`。从仓库根目录签署绑定更新 ZIP 的清单：
 
-`tools/scripts/macos-release/write-update-manifest.mjs` 对照 `tools/client-update-public-keys.json`
-核验离线根和在线通道两个角色的 Ed25519 密钥，并签署包含更新 ZIP 摘要的清单。
-macOS 直发制品仅限以下五项：
+   ```sh
+   node tools/scripts/macos-release/write-update-manifest.mjs --tag "$tag" --repository LicoLand/LicoUp --version "$version"
+   ```
+
+   通过 `LICO_UPDATE_OFFLINE_ROOT_KEY` 和 `LICO_UPDATE_ONLINE_SIGNING_KEY` 提供离线根和在线通道的
+   Ed25519 密钥。签名脚本会对照 `tools/client-update-public-keys.json` 核验两者。
+
+仅在上述步骤全部完成后，才在冻结的 Stable 提交上创建不可变的 `v{version}` 标签，
+发布名为 `LicoUp {version}` 的 GitHub Release。发布 Nightly 时，将滚动标签 `refs/tags/nightly`
+指向本次构建所用且已通过验证的 `origin/nightly` 提交。先核对远程标签确实指向该提交，
+**再替换** `nightly` GitHub 预发布版本的五项资产。两种通道都仅附上 `build/macos-release/` 下的以下文件：
 
 - `LicoUp-macos-arm64.dmg` 和 `LicoUp-macos-arm64.dmg.sha256`
 - `LicoUp-macos-arm64-update.zip` 和 `LicoUp-macos-arm64-update.zip.sha256`
 - `LicoUp-update-manifest.json`
 
-资产冲突时须停止发布，不得替换已公开的文件。匿名下载并核验五项资产的摘要，
-安装并确认应用可稳定启动。收据记录冻结
+如 Stable 标签或资产有冲突，应停止发布，不得替换已发布的版本。匿名下载全部五项资产，
+并与本地发布记录逐一核对摘要。从下载的 DMG 安装并确认应用启动后持续运行。收据记录冻结
 修订、制品摘要、Apple 验证结果及安装与启动检查，不包含凭据、账户或设备标识、
 本机路径、原始命令输出或运行时数据。
 

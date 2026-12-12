@@ -16,10 +16,8 @@ authority.
 - [Contributing](../CONTRIBUTING.md) · [参与贡献](../CONTRIBUTING.zh-CN.md)
 - [Code of Conduct](../CODE_OF_CONDUCT.md)
 - [Changelog](../CHANGELOG.md)
-- [Governed release status](releases/README.md) ·
-  [版本发布状态](releases/README.zh-CN.md)
-- [Client promotion gates](releases/PROMOTION-GATES.md) ·
-  [客户端分支晋升门禁](releases/PROMOTION-GATES.zh-CN.md)
+- [Source promotion and macOS releases](releases/PROMOTION-GATES.md) ·
+  [源码晋升与 macOS 发布](releases/PROMOTION-GATES.zh-CN.md)
 - [Security](../SECURITY.md) · [安全](../SECURITY.zh-CN.md)
 - [License](../LICENSE)
 
