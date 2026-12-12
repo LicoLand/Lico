@@ -12,13 +12,13 @@ Mac App Store 目标仍受沙盒、进程模型、自更新权威和提交流程
 | 要求 | 仓库控制 | 当前状态 |
 | --- | --- | --- |
 | 站外分发的 `.app` 使用 `Developer ID Application` | 签名前核对证书类型、团队和应用标识符是否与应用的描述文件一致 | 每次发行均须验证 |
-| 所有可执行代码签名，启用 Hardened Runtime，带安全时间戳，并禁止 `get-task-allow` | 先清点并签名嵌套代码，再签外层应用；签名后逐项校验 Developer ID、Runtime、时间戳、权限和嵌套闭包 | 已实现；真实发行证据待执行 |
-| Developer ID 软件提交 Apple 公证并装订票据 | 应用与最终 DMG 均通过 `notarytool` 提交、`stapler` 装订与复验，并用 `spctl` 验收；失败时不生成就绪清单 | 已实现；真实发行证据待执行 |
+| 所有可执行代码签名，启用 Hardened Runtime，带安全时间戳，并禁止 `get-task-allow` | 先清点并签名嵌套代码，再签外层应用；在最终应用包上核验签名、授权项、运行时标志及时间戳 | 每次发行均须验证 |
+| Developer ID 软件提交 Apple 公证并装订票据 | 使用 `notarytool` 分别提交应用及最终 DMG，为两者装订并验证票据，再通过 Gatekeeper 验收 | 每次发行均须验证；打包脚本不执行公证 |
 | macOS 只申请实际需要的敏感资源，并且只在当前操作需要时申请 | macOS 目标不含摄像头用途说明。自动发现只探测 Agent 扫描路径清单，启动时不执行第三方 Agent 二进制，家目录只从环境变量读取（含 firmlink 等价路径），并对个人资料库根、照片/音乐库、网络宗卷、iCloud 容器和其他 App 容器做词法分类，不去 `stat`。Token 用量在打开监测页之前不会扫描。进入某个 Agent 的对话界面后仍可读取该 Agent 自己的存储 | 已实现 |
-| 准确披露隐私实践和第三方 SDK 行为 | `PrivacyInfo.xcprivacy` 与中英双语隐私政策只进入 macOS 应用/DMG 发行路径；当前声明无跟踪、无项目方运营的数据收集，并披露有代码证据的文件时间戳、系统启动时间与 User Defaults Required Reason API 用途 | 已实现；依赖或数据流变化时必须重审 |
+| 准确披露隐私实践和第三方 SDK 行为 | 策略检查读取 `PrivacyInfo.xcprivacy`：清单声明无跟踪、无项目方运营的数据收集，并列出文件时间戳、系统启动时间和 User Defaults API 的使用理由。DMG 打包脚本随附双语隐私政策。 | 每次发行都须核对最终应用包与 DMG 中的披露材料 |
 | 防止自更新被替换或降级为其他签名者 | 更新候选必须匹配当前应用的准确 Developer ID designated requirement 与团队，并通过签名、Runtime、时间戳、公证票据和 Gatekeeper；替换脚本会再次复验 | 已实现；真实更新证据待执行 |
 | 对发行代码和依赖负责 | LicoUp 不再下载、安装、更新、回滚或跨设备同步技能；只发现本机已有技能，并可把选中目录移入系统废纸篓。发行包附带 AGPL、项目 Notice、Flutter/Dart notices，以及从锁定 Rust 依赖图按目标筛选生成的依赖清单和可用许可证文本 | 技能与随包材料已实现 |
-| 密钥不得进入源码或远程发布任务 | 签名与公证输入仅允许本机使用；仓库门禁和 Rulesets 拒绝证书/密钥类文件；旧 GitHub/本地临时身份 macOS 归档与安装入口已停用 | 已实现 |
+| 密钥不得进入源码或远程验证任务 | 验证工作流不签名、不公证发行制品。本地安装和密钥托管签名模式不会生成已公证的发行版本。 | 每次发行均须验证 |
 
 ## 直发与 Mac App Store 的区别
 
@@ -56,7 +56,7 @@ Stable 从干净的 `release` 检出发布，Nightly 预发布版本从干净的
 `land.lico.licoup.custody`；主应用仍为 `land.lico.licoup`。
 应用不再提供 `Contents/MacOS/licoup` 别名；唯一签名二进制驻留在 helper 内，
 保留已有自动启动和厂商 token helper 配置，无需重写私人配置。Flutter 直接启动
-helper，不回退到外部或旧同级二进制。布局及公开入口由桌面脚本中的
+helper，不回退到外部或旧同级二进制。helper 的布局由桌面脚本中的
 `package-client/macos/metadata.mjs` 与 `package-client/resource-assembly.mjs` 维护。
 
 获得明确授权后，通过
@@ -72,7 +72,7 @@ helper 路径。
 该模式只进行本机验证，不附安全时间戳、不公证、不发布，也不构成发行验收；
 不加载更新签名或公证凭据。普通本机构建仍为 ad hoc，不宣称具备 Data Protection
 授权；仅使用 `--production-entitlements` 也不能获得该授权。上文发行验收边界
-保持不变。真实验证必须分别通过 helper 直达路径与公开 CLI 链接操作受保护的合成
+保持不变。真实验证必须通过已安装的 helper 和已配置的终端入口操作受保护的合成
 项目；签名有效本身不能证明一次提示即可授权凭据。既有 classic ACL 不得放宽。
 
 Apple 说明了[命令行程序的 app-like provisioning 要求](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles)，

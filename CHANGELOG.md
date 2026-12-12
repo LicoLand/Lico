@@ -4,6 +4,26 @@ This file records notable public changes to LicoUp. Product and package
 versions are owned by `tools/client-version.json` and the synchronized package
 manifests.
 
+## 0.4.0 — 2026-12-12
+
+- Retired the Cursor conversation adapter, its IDE handoff flow, and its
+  token-usage share views across the desktop shell, driver projections, and
+  replay fixtures.
+- Persisted the selected in-app update channel (`stable` or `nightly`) across
+  restarts, refined update status and action cards, and aligned Settings
+  control metrics and popup selectors.
+- `npm run client:stage:cli` and release packaging select the official stable
+  LicoUp-CLI release matching Desktop’s `productVersion`. They verify both
+  Ed25519 signatures and expiry of the CLI manifest, the archive SHA-256 and
+  `.sha256` sidecar, and the embedded contract’s version and target.
+- Derived macOS direct-distribution artifact packaging (`LicoUp-macos-arm64.dmg`,
+  `LicoUp-macos-arm64-update.zip`, and `.sha256` sidecars) from
+  `tools/client-release-targets.json`, and split CI into `verify-core` and
+  full `verify` jobs.
+- Updated `--live-local-llm` verification to check a prestarted loopback
+  Ollama instance without starting or stopping user services, and refreshed
+  bilingual architecture, protocol, and contributor documentation.
+
 ## 0.3.1 — 2026-12-10
 
 - The desktop client now talks to the native core over standard JSON-RPC 2.0

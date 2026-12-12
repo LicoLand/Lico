@@ -106,6 +106,5 @@ projection, owned by the native readiness catalog.
 - [ADR 0008: Native Agent parser and conversation integrity](adrs/0008-native-agent-parser-and-conversation-integrity.md)
 - [ADR 0010: Continuous Assistant, Matters and Goal Follow-through](adrs/0010-continuous-assistant.md) · [中文版](adrs/0010-continuous-assistant.zh-CN.md)
 
-Plans, proposals, work reports, raw audit material, caches, and build output are
-not formal documents. They remain in ignored `docs/plans/`, `docs/reports/`,
-`cache/`, and `build/`.
+Keep working plans, proposals, reports, raw audit material, caches, and build
+output local. Do not commit them as project documentation.

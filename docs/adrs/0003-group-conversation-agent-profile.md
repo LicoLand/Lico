@@ -10,7 +10,7 @@
   (CONTEXT.md) is an Acativa strategy-domain concept (an ordered
   eligible-Agent pool), and `licoProfile` exists only as a send-time bind
   field of the single-Agent conversation and is read only by the Lico Agent
-  driver (`crates/licoup/src/platform/lico_agent_driver/execution.rs`).
+  driver (now `crates/licoup-agent-lico-agent/src/driver/execution.rs` in LicoUp-CLI).
   Group dispatch does not carry any profile field
   (`crates/licoup/src/domain/client_conversation/service.rs`
   `run_direct_turn` parameters).

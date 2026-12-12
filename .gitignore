@@ -138,15 +138,13 @@ test-results/
 /tools/local/
 .agents/
 .aider*
-.better-plan.lock
+.*-plan.lock
 .claude/
 .codex/
 .commandcode/
 .factory/
 .gemini/
 .kilo/
-.lico-auditor/
-.loopx/
 .windsurf/
 AGENT.md
 CLAUDE.md
@@ -155,3 +153,4 @@ tests/replay-corpus/
 # Client state written by local runs must stay out of the repository tree;
 # real data roots live outside the checkout.
 client-state/
+.licoup-update-*/

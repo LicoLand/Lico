@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { resolveLocalCliBinary } from "../../apps/desktop/scripts/run-macos-client.mjs";
 import { adapterOwners, shippedAdapters } from "./lib/adapter-owners.mjs";
-import { liveTurn, smokeAdapter } from "./lib/capability-live.mjs";
+import { liveTurn, resolveLocalModelId, resolveLocalModelOrigin, smokeAdapter } from "./lib/capability-live.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const desktop = "apps/desktop";
@@ -18,7 +18,7 @@ const adapterPattern = /^([a-z][a-z0-9-]*)$/;
 const packagingPaths = [
   /^package\.json$/,
   /^apps\/desktop\/(?:packaging[./]|scripts\/(?:package-client[./]|(?:build-platform-release-package|stage-cli-release|(?:install|run)-macos-client|(?:gui-)?smoke-linux-bundle|verify-(?:macos|windows)-client-bundle)(?:\.test)?\.mjs$))/,
-  /^tools\/(?:client-(?:release-|version\.|update-public-keys\.)|licoup-cli-release\.|scripts\/(?:macos-release\/|client-update-manifest\.|lib\/(?:client-release-|release-tool-|update-signing-)))/,
+  /^tools\/(?:client-(?:release-|version\.|update-public-keys\.)|scripts\/(?:macos-release\/|client-update-manifest\.|lib\/(?:client-release-|release-tool-|update-signing-)))/,
 ];
 const packagingTests = ["apps/desktop/scripts/run-macos-client.test.mjs", "tools/scripts/macos-release/release.test.mjs"];
 const verificationTest = "tools/scripts/verify-capability-scope.test.mjs";
@@ -209,7 +209,9 @@ export function buildPlan({ repo = root, files, cliRepo, live = false, smoke = f
     for (const file of [...packagingTests, verificationTest]) nodeTests.add(file);
   } else if (capabilities.includes("verification") && !nodeTests.size) nodeTests.add(verificationTest);
   if (nodeTests.size) commands.push({ cwd: ".", argv: ["node", "--test", ...sorted(nodeTests)] });
-  if (live && capabilities.some(c => manifest.families.some(f => f.id === c))) commands.push({ check: "local-model-stdio", model: "gemma4:e4b" });
+  if (live && capabilities.some(c => manifest.families.some(f => f.id === c))) {
+    commands.push({ check: "local-model-stdio", origin: resolveLocalModelOrigin(), model: resolveLocalModelId() });
+  }
   if (commands.length === 0 && capabilities.includes("desktop-ui")) {
     commands.push({ cwd: desktop, argv: ["flutter", "analyze"] });
   }
@@ -256,7 +258,7 @@ async function main() {
       let detail;
       if (command.check) {
         const binary = resolveLocalCliBinary(env, { repoRoot: root, siblingRepo: cliRepo });
-        if (command.check === "local-model-stdio") detail = await liveTurn(binary, home);
+        if (command.check === "local-model-stdio") detail = await liveTurn(binary, home, command);
         else detail = await smokeAdapter(binary, home, root, command.agent, cacheHome(process.env.LICOUP_HOME, home), cliRepo);
       } else {
         if (cliRepo) env.LICOUP_CLI_REPO = cliRepo;

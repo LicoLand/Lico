@@ -140,9 +140,9 @@ OpenCode 与现有全局配置合并。Pi 只写入 sidecar `models.licoup-gatew
 适配器加入统一运行时注册表之前一律关闭失败。OpenCode 与 Pi 的 apply 通过私有
 stdin 接收 plan 中的精确模型快照，因此预览后的上游目录变化不会改变已确认内容。
 
-开发者一键脚本（同样的 sidecar 语义）：
+在 LicoUp-CLI 检出的根目录中，按所用智能体选择对应脚本：
 
 ```bash
-npm run client:opencode:add-gateway
-npm run client:pi:add-gateway
+node tools/scripts/opencode-add-licoup-gateway.mjs  # OpenCode
+node tools/scripts/pi-add-licoup-gateway.mjs        # Pi
 ```

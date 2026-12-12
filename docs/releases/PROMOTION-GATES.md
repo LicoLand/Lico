@@ -23,28 +23,37 @@ of the exact ref updates. Rulesets, required check names, and the default branch
 not changed during a release cut. Once a snapshot is cut, do not promote a
 later `nightly` tip into the same in-flight publication.
 
-## Updating the CLI pin
+## Matching Desktop and CLI releases
 
-Run `npm run client:pin:cli` to verify and pin the latest stable CLI release.
-Use `-- --version X.Y.Z --stage` to select a specific version and stage the
-verified sidecar for the current host. The command requires a dual-signed stable
-manifest and matching archive checksums, and refuses to drop an already pinned
-target unless you pass `--allow-target-drop`. Review the pin diff before committing.
+Publish the official stable `LicoLand/LicoUp-CLI` release `v<version>` before
+packaging Desktop, where `<version>` is `productVersion` in
+`tools/client-version.json`. Desktop and CLI share the product version but
+number their builds independently. Both Stable and Nightly Desktop builds use
+that exact CLI tag, never `latest`. No CLI digest file is maintained in source.
+
+Run `npm run client:stage:cli` to stage the CLI for the current host. Staging
+and release packaging require an unexpired `licoup-cli-update-1` manifest for
+that version with two valid Ed25519 signatures (offline root and online
+channel). The target archive’s SHA-256 must match both the signed manifest
+and its `.sha256` sidecar. The embedded `contract.json` must match the
+requested target and CLI version. If the release or target is missing or
+verification fails, stop. Release packaging accepts no CLI overrides.
 
 ## Local macOS installation
 
-Stage the pinned LicoUp-CLI sidecar and install the desktop client with:
+For a local install on Apple silicon, build `licoup` from a LicoUp-CLI
+checkout alongside this repository:
 
 ```sh
-npm run client:stage:cli
 npm run client:install:macos -- --launch
 ```
 
 The installer builds the macOS bundle, ad-hoc signs every bundle layer,
 replaces `/Applications/LicoUp.app`, and smoke-checks the installed custody
-helper against a throwaway data home. `LICOUP_CLI_BIN` pins an explicit CLI
-binary; without it the sibling LicoUp-CLI checkout is rebuilt in release mode
-so the installed app never bundles a stale sidecar. Installation preserves
+helper against a throwaway data home. Without a sibling checkout, set
+`LICOUP_CLI_BIN` to a built `licoup` binary outside the installer's staging
+directory. `client:stage:cli` alone does not select the installer's input.
+Installation preserves
 personal histories, settings, keys, and other user data.
 
 ## macOS direct-distribution artifacts
@@ -66,8 +75,11 @@ node --test tools/scripts/macos-release/release.test.mjs &&
 node tools/scripts/macos-release/build.mjs
 ```
 
-1. Verify the bundle identifier, production entitlements, provisioning profile,
-   and embedded privacy manifest. Sign nested code inside-out, then sign
+1. Prepare the app and custody helper for distribution: verify their bundle
+   identifiers and production entitlements and embed the matching provisioning
+   profiles. Include `PrivacyInfo.xcprivacy`, the privacy policy, the license,
+   and the project and third-party notices in the app before signing it.
+   Sign nested code inside-out, then sign
    `LicoUp.app` using **Developer ID Application**, Hardened Runtime, and a
    secure timestamp. Verify all signatures. Notarize the app in a ZIP; after
    acceptance, review the log, staple and validate the ticket on the app, and
@@ -116,9 +128,7 @@ output, and runtime data.
 
 `tools/client-release-package-set.json` declares the first-party package set:
 each entry names the package source and the release payload role its own asset
-would be published as. The release contract tests enumerate the committed
-package directories and the declared sources so the set stays complete by
-construction on both sides of the client/component split. Package payloads are
+would be published as. Package payloads are
 prepared and published in their own authorized step; they are not part of the
 client release draft above, and nothing in the client build signs or publishes
 them.

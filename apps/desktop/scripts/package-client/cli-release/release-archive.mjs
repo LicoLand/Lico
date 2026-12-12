@@ -1,8 +1,21 @@
+import { randomUUID } from "node:crypto";
+import { chmodSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 
 import { packageFailure } from "../cli-policy.mjs";
 
 const BLOCK = 512;
+
+export function writeArtifact(file, bytes, mode) {
+  const partial = `${file}.${randomUUID()}.partial`;
+  try {
+    writeFileSync(partial, bytes, { flag: "wx", mode });
+    if (process.platform !== "win32") chmodSync(partial, mode);
+    renameSync(partial, file);
+  } finally {
+    rmSync(partial, { force: true });
+  }
+}
 
 /**
  * Reads the named regular files from a gzip-compressed tar archive.

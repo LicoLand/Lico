@@ -48,7 +48,7 @@ flowchart TB
 
     subgraph TIER2["[Tier 2] Bridging Contract Layer (Contract Layer)"]
         direction LR
-        RPC_DESK["Desktop JSON-RPC<br/>(licoup.stdio.v1 Frames)"]:::box
+        RPC_DESK["Desktop JSON-RPC<br/>(2.0 over stdio)"]:::box
         RPC_MOBILE["Mobile C-ABI FFI<br/>(Platform Bridges Commands)"]:::box
         RPC_OBSERVER["Bidirectional Observer Stream<br/>(Streaming Parts · State Steps)"]:::box
     end
@@ -115,7 +115,7 @@ flowchart TB
 
 ## 2. L1-L5 Five-Layer Target Architecture
 
-Based on systematic audits of 16 reports covering 50+ cataloged defects, the root cause of conversation flow interruptions is **authority fragmentation — multiple independent synthesizers competing for write authority over the same product** (e.g., "is the turn complete?", "current progress prefix", "is the system waiting for human input?"). The target architecture introduces 5 dedicated layers, each with exclusive ownership of specific products:
+**Authority fragmentation** interrupts conversation flow when multiple independent synthesizers compete to write the same state, such as turn completion, the current progress prefix, or whether the system is waiting for human input. The target architecture introduces 5 dedicated layers, each with exclusive ownership of specific products:
 
 ```mermaid
 flowchart TB
@@ -246,7 +246,7 @@ As a vertical slice, Conversation defines concrete components and duties across 
 
 ### ② Tier 2: Bridging Contract Layer
 - **Communication Protocol**:
-  - Desktop: `licoup.stdio.v1` strongly typed JSON-RPC method frames.
+  - Desktop: JSON-RPC 2.0 method calls over stdio.
   - Mobile: C-ABI memory-safe FFI commands.
 - **Data Carrier Guarantee**:
   - Losslessly transfers `(Principal + Profile + Event)` payloads.

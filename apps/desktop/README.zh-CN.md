@@ -5,8 +5,7 @@
 LicoUp 是本地优先的开源桌面客户端。产品范围以
 [`PRODUCT.md`](../../PRODUCT.md) 和
 [`CLIENT-DESKTOP.md`](../../docs/functionality/CLIENT-DESKTOP.md) 为准。
-Android 与 iOS 实现位于兄弟仓库 LicoUp-Android 与 LicoUp-iOS；本仓库只
-承载 macOS、Windows 和 Linux 外壳。
+本目录包含面向 macOS、Windows 和 Ubuntu 的桌面客户端外壳。
 
 ## 默认产品范围
 
@@ -30,8 +29,8 @@ Android 与 iOS 实现位于兄弟仓库 LicoUp-Android 与 LicoUp-iOS；本仓�
 
 ACP 与 MCP 是内置协议适配基础，不占用独立导航入口。
 
-`Devices` 会话运行在客户端自有 `licoarc-client` 线路上，并由已实现的候选
-`licoarc.relay.v1` 外层 adapter 承载。Lico Arc Protocol 拥有线上可观测的
+`Devices` 会话通过 `licoarc-client` 和候选子协议 `licoarc.mailbox.v1` 连接到
+显式配置的 `BadTower.js` 通讯站。Lico Arc Protocol 拥有线上可观测的
 Pairwise Protection、Generic Message、Reliable Exchange、协商与 Transport
 Profile 语义；LicoUp 继续拥有自己的私钥、Provider 配置、明文、历史、备份、
 信任决定、审批和本地效果。
@@ -98,6 +97,9 @@ npm run client:run:macos
 从仓库根目录运行 `npm run verify:scoped -- --base origin/nightly --plan` 可列出改动影响的检查；
 把 `--plan` 换成 `--run` 即可执行。提交前运行 `npm run verify`，它会依次执行
 `guard:no-slop`、`client:format:check`、`client:analyze` 和 `client:test`。
+
+如需验证真实会话，先在 `127.0.0.1:11434` 启动已安装 `gemma4:e4b` 的 Ollama，
+再运行 `npm run verify:scoped -- --run --live-local-llm`。此检查不访问远程模型，也不会关闭你已启动的服务。
 
 ## 构建与打包
 

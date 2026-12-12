@@ -4,9 +4,8 @@ English (normative) · [简体中文](README.zh-CN.md)
 
 LicoUp is a local-first open-source desktop client. Its product
 boundary is owned by [`PRODUCT.md`](../../PRODUCT.md) and
-[`CLIENT-DESKTOP.md`](../../docs/functionality/CLIENT-DESKTOP.md). The Android
-and iOS implementations live in the sibling LicoUp-Android and LicoUp-iOS
-repositories; this tree carries only the macOS, Windows, and Linux shell.
+[`CLIENT-DESKTOP.md`](../../docs/functionality/CLIENT-DESKTOP.md). This tree
+contains the desktop shell for macOS, Windows, and Ubuntu.
 
 ## Local verification
 
@@ -21,11 +20,12 @@ or `--cli-repo`. To use an already-built matching CLI library test executable,
 set `LICOUP_REPLAY_HARNESS`; otherwise Cargo runs the CLI's test-only recorder
 on temporary fixture copies (`LICOUP_CLI_REPO` selects the checkout for a standalone run).
 
-For a real conversation check, add `--live-local-llm`. Desktop sends a receipt prompt
+For a real conversation check, start Ollama on `127.0.0.1:11434` with the
+`gemma4:e4b` model installed, then add `--live-local-llm`. Desktop sends a receipt prompt
 through its controller and `licoup serve --stdio` to the built-in Lico Agent. A private
 loopback gateway forwards to Ollama `gemma4:e4b` with `think: false`; both the model
 response and Desktop's completed turn must contain the receipt. No remote provider
-or credentials are used. The verifier stops only a model service it started.
+or credentials are used, and the verifier leaves your running Ollama service untouched.
 
 `--smoke-adapters` also probes the selected executable over its native read-only
 interface. A missing executable, unsupported identity exchange or mismatched
@@ -66,8 +66,8 @@ The default interface contains only these user scenarios:
 ACP and MCP are built-in protocol-adaptation foundations, not separate
 navigation entries.
 
-`Devices` sessions execute on the client-owned `licoarc-client` line and are
-carried through the implemented candidate `licoarc.relay.v1` outer adapter.
+`Devices` sessions use `licoarc-client` to connect to an explicitly configured
+`BadTower.js` station over the candidate `licoarc.mailbox.v1` subprotocol.
 Lico Arc Protocol owns stable wire-observable Pairwise Protection, Generic
 Message, Reliable Exchange, negotiation, and Transport Profile semantics while
 LicoUp continues to own its private keys, Provider configuration, plaintext,

@@ -27,16 +27,23 @@ node tools/scripts/macos-release/gate-release-policy.mjs
 ```
 
 `gate-source.mjs` runs the source guard, derives the product identity,
-requires a digest-pinned LicoUp-CLI release
-(`tools/licoup-cli-release.json`), and validates the update public keys
+and validates the update public keys
 (`tools/client-update-public-keys.json`).
 
+For the CLI input, record the official stable `LicoLand/LicoUp-CLI` tag
+`v<version>` corresponding to Desktop’s `productVersion`, not its build number.
+Verify both Ed25519 signatures and the expiry of the CLI manifest, the target
+archive’s SHA-256 against the manifest and `.sha256` sidecar, and the version
+and target in the embedded `contract.json`. A local CLI build cannot substitute
+for this release input.
+
 `gate-release-policy.mjs` asserts, for both the stable and nightly profiles,
-that production entitlements carry the exact application identifier and
-keychain access group, that library validation is never disabled, that debug
-entitlements stay out of every build, that local entitlements carry no
-application identifier, and that the privacy manifest declares no tracking,
-no tracking domains, and no collected data types.
+that the production entitlement template uses the bundle-derived application
+identifier and keychain access group and does not disable library validation.
+It checks that the local release template declares neither identifier nor group,
+that neither release template enables debugging, and that the privacy manifest
+declares no tracking, tracking domains, or collected data types. These checks
+inspect source files, not the signature or entitlements of the finished app.
 
 The policy and negative test suite runs with:
 
@@ -57,8 +64,8 @@ The accepted local-install boundary is:
 | --- | --- | --- |
 | `macos-direct-arm64` | The DMG and update ZIP contain the same stapled `.app`. Verify Developer ID Application signatures, Hardened Runtime, and secure timestamps on the nested code and app; validate notarization tickets and Gatekeeper acceptance on the app and DMG. The updater requires the installed designated requirement and team before replacement. | Direct distribution outside the Mac App Store; a local build does not prove publication. |
 
-Android and iOS artifact receipts are owned by the sibling LicoUp-Android and
-LicoUp-iOS repositories; this receipt surface does not select mobile targets.
+This receipt covers macOS direct distribution only. It does not verify mobile
+builds or other desktop distribution channels.
 
 ## Receipt hygiene
 

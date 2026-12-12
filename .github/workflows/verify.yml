@@ -67,7 +67,7 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Stage pinned LicoUp CLI for contract tests
+      - name: Verify and stage the same-version signed LicoUp CLI for contract tests
         run: npm run client:stage:cli
 
       - name: Verify release inputs and bundle identity

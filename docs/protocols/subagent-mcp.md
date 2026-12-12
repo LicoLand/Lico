@@ -14,9 +14,8 @@ Updated: 2026-11-14
 `crates/licoup-public-gateway` owns the optional public MCP service and stdio connector.
 It is independently buildable using published Rust dependencies and the neutral
 `licoup-foundation` crate for shared data-root resolution and process access leases.
-It has no native, Flutter, or domain-crate dependency. Runtime operations reach
-LicoUp through the public `licoup.stdio.v1` process contract of the installed
-native CLI. The outbound MCP client adapter remains a separate native capability.
+It has no native, Flutter, or domain-crate dependency. The service starts `licoup serve --stdio` and sends JSON-RPC 2.0
+`cli.execute` requests to the installed CLI. The outbound MCP client adapter remains a separate native capability.
 
 MCP transport credentials retain their independent `private_state` owner. They
 are not a facade over Foundation's generic private-file helpers. In particular,
@@ -65,9 +64,8 @@ routes callers to the appropriate interface.
 
 ## Independent lifecycle and development
 
-Codex and other external MCP callers connect through the generic local MCP
-entrypoint rather than a provider-specific plugin repository (`LicoUp-Plugins`
-and `lico-up-codex` are retired):
+Codex and other external MCP callers use the generic local MCP entrypoint.
+They do not need a provider-specific plugin:
 
 1. **Generic local stdio entrypoint (`licoup mcp stdio`)**: serves the closed
    five-tool Subagent MCP surface directly over local stdio through the
@@ -88,7 +86,7 @@ For independent module development (the Rust workspace lives in the
 LicoUp-CLI repository):
 
 ```sh
-node tools/scripts/cargo-client.mjs build -p licoup-public-gateway
+cargo build -p licoup-public-gateway --bin lico-subagent-mcp
 licoup mcp reload --binary <built-lico-subagent-mcp>
 ```
 
@@ -154,7 +152,6 @@ their existing authority.
 
 | Scope | Maintained route |
 | --- | --- |
-| Public transport and tool expectations | `tests/product-e2e/cli/subagent-mcp/interop-manifest.yaml` (LicoUp-CLI) |
-| Caller-side protocol acceptance | `tests/product-e2e/cli/subagent-mcp/upstream.mjs` (LicoUp-CLI) |
-| Native target execution and control | `tests/product-e2e/cli/subagent-mcp/downstream.mjs` (LicoUp-CLI) |
+| Declared tools and transport contract | `schemas/subagent_mcp/subagent_mcp.schema.json` and `tests/contract/client/lico-subagent-mcp.test.mjs` (LicoUp-CLI) |
+| Native dispatch authority and session admission | `crates/licoup/src/domain/subagents/tests_dispatch_authority.rs` and `tests_session_admission.rs` (LicoUp-CLI) |
 | Independent process lifecycle, recovery and cancellation isolation | `crates/licoup-public-gateway/tests/lifecycle.rs` (LicoUp-CLI) |

@@ -11,7 +11,7 @@
 [English](README.md) · 简体中文
 
 [![许可证：AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue?style=flat-square)](LICENSE)
-[![版本：0.3.1](https://img.shields.io/badge/version-0.3.1-e9bc4c?style=flat-square)](CHANGELOG.md)
+[![最新发布版本](https://img.shields.io/github/v/release/LicoLand/LicoUp?style=flat-square)](https://github.com/LicoLand/LicoUp/releases/latest)
 [![平台：macOS（Apple 芯片）](https://img.shields.io/badge/platform-macOS_%28Apple_silicon%29-3a2d84?style=flat-square)](docs/platforms/MACOS-DIRECT-DISTRIBUTION.zh-CN.md)
 
 </div>
@@ -46,17 +46,18 @@ LicoUp 是一款开源、本地优先的通讯客户端（Messenger），把人�
 ```bash
 npm ci
 (cd apps/desktop && flutter pub get)
-npm run client:stage:cli  # 准备摘要钉定的 LicoUp-CLI sidecar
+npm run client:stage:cli  # 校验并暂存与桌面端同版本的 LicoUp-CLI
 npm run verify            # 源码守卫、格式检查、静态分析与测试
 npm run client:run:macos  # 在隔离的开发数据目录中启动
 ```
 
-本客户端内嵌的原生 sidecar 由
-[LicoUp-CLI](https://github.com/LicoLand/LicoUp-CLI) 组件仓库交付——本仓库
-不再携带生成它们的 Rust 工作区。若要针对本机的 LicoUp-CLI 检出进行开发，请将
-`LICOUP_CLI_BIN` 指向你构建出的 `licoup` 二进制。Android 与 iOS 实现位于兄弟
-仓库 [LicoUp-Android](https://github.com/LicoLand/LicoUp-Android) 与
-[LicoUp-iOS](https://github.com/LicoLand/LicoUp-iOS)。
+桌面端从 `tools/client-version.json` 读取 `productVersion`，暂存
+[LicoUp-CLI](https://github.com/LicoLand/LicoUp-CLI) 对应的官方稳定版 `v<version>`。
+两者的构建号各自独立。Rust 工作区位于 CLI 仓库。仅在本地开发时，可以跳过暂存，
+将 `LICOUP_CLI_BIN` 指向版本匹配的 `licoup` 构建。
+[发布打包](docs/releases/PROMOTION-GATES.zh-CN.md) 必须使用校验通过的官方归档，不允许替换 CLI。
+
+本仓库维护面向 macOS、Windows 和 Ubuntu 的桌面客户端，不包含移动客户端。
 
 > [!NOTE]
 > `macos-arm64` 客户端 shell 为“支持”状态；`devices` 对端传输模块为“预览”。

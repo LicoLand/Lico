@@ -14,8 +14,7 @@ Communication Channel 层已不在此进程内：Telegram 通道是
 
 ## 进程
 
-- 二进制：`licoup gateway run`。两者都是可选包自有的程序
-  （`crates/licoup-private-gateway/entry`，LicoUp-CLI），由包清单以 `runtime.entry = "bin/licoup"` 声明；
+- 可执行文件为 `licoup`。`gateway run` 子命令启动网关运行时（LicoUp-CLI 的 `crates/licoup`），可选网关包声明 `runtime.entry = "bin/licoup"`；
   内核不声明任何 gateway 目标。
 - 启动：由程序自身启动。它接受 `--port`、`--config`、`--usage`、`--state-root`、
   `--credentials-fd`、`--credentials-control`、`--client-token-file` 与 `--check`；未指定路径时自行解析自身状态布局，在尚无配置时物化默认 provider 配置，

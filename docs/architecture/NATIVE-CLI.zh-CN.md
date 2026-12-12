@@ -42,15 +42,15 @@ licoup subagents execute --stdin-json true < invocation.json
 
 ## 持久方法与流
 
-`licoup commands` → `rpc.methods` 中的每个方法都可通过下列入口调用：
+调用原生宿主方法（如 `catalog.status`）时，使用：
 
 ```sh
 licoup rpc call METHOD --stdin-json true < params.json
 ```
 
-请求体为方法的原生 `params` 对象。通用 `execute` 方法的请求体还包含
+请求体为方法的原生 `params` 对象。通用 `cli.execute` 方法的请求体还包含
 `args`，即已注册命令的参数数组。`rpc call` 先验证生成的方法，再连接
-宿主。它输出原始 `licoup.stdio.v1` NDJSON 帧，事件到达即刷新输出，
+宿主。它以 NDJSON 输出宿主的原始 JSON-RPC 2.0 帧，事件到达即刷新输出，
 收到响应或终态帧后结束。沿用协议既有的单帧大小边界，不增加总输出截断或
 任务期限。观察者断开不会向 Agent 发送中断。
 
@@ -84,7 +84,7 @@ attach、活跃 turn 查询、会话动作、目录观察和策略执行均保�
 | 关注点 | 源码 |
 | --- | --- |
 | 准入、帮助与命令目录 | `crates/licoup/src/ffi/commands/mod.rs`（LicoUp-CLI） |
-| 生成的 RPC 方法权威 | `schemas/conversation_protocol/conversation_protocol.schema.json` |
+| 生成的 RPC 方法权威 | `crates/licoup/src/contracts/conversation_protocol.rs`（LicoUp-CLI） |
 | CLI 请求投影 | `crates/licoup/src/ffi/commands/native_rpc.rs`（LicoUp-CLI） |
 | 原生宿主帧与流式输出 | `crates/licoup/src/platform/conversation_host_client.rs`（LicoUp-CLI） |
 | 原生可执行程序与宿主启动 | `crates/licoup/src/bin/licoup.rs` 与 `bin/licoup/conversation_host.rs`（均为 LicoUp-CLI） |

@@ -18,9 +18,11 @@ ssh -o BatchMode=yes -o StrictHostKeyChecking=yes <user>@<host> <command>
 ```
 It passes one fixed, shell-quoted guest command. Both ACP and Hermes TUI gateway protocols use bounded JSON-RPC over stdin/stdout.
 
-## 2. Retiring Endpoint-Protection Preview Layers
+## 2. Endpoint protection
 
-The current retiring endpoint-protection Preview uses a fixed security profile:
+The [active Devices session](../STATUS.md) runs on `licoarc-client`. The
+following diagram describes the retired client-specific preview, not the
+current wire protocol:
 
 ```mermaid
 flowchart TB
@@ -36,7 +38,7 @@ Algorithms are combined only when they have distinct roles and validated composi
 
 The client probes platform capabilities and selects system secure storage when available, otherwise explicitly falling back to ephemeral in-memory storage. Private key custody and local Provider selection remain LicoUp responsibilities; wire-observable profiles and negotiation belong to the fixed Lico Arc Protocol Line.
 
-The canonical five-field Lico Arc envelope, bounded carrier, private-header format, mailbox derivation, and authenticated-padding bucket validator have one implementation in `licoup-protocol-bindings`. Native endpoint callers supply ratchet/header material and retain content encryption, bucket selection and padding effects, key custody, persistence, and Station I/O; they consume the shared codec directly.
+In the earlier relay adapter, the five-field Lico Arc envelope, bounded carrier, private-header format, mailbox derivation, and authenticated-padding bucket validator have one implementation in `licoup-protocol-bindings`. Native endpoint callers supply ratchet/header material and retain content encryption, bucket selection and padding effects, key custody, persistence, and Station I/O; they consume the shared codec directly.
 
 ## 4. Provider-Managed History and Recovery
 
@@ -79,7 +81,7 @@ sequenceDiagram
     participant B as Client B
     A->>A: User selects B and approves content
     A->>A: Encrypt for B
-    A->>R: 5-field Lico Arc envelope
+    A->>R: Ciphertext and minimum routing data
     R->>B: Forward opaque protected payload
     B->>B: Authenticate, verify freshness/replay, and decrypt
 ```

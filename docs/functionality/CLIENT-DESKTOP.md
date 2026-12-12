@@ -23,7 +23,7 @@ Built-in capabilities are limited to:
 1. a lightweight Rust local task queue;
 2. ACP adaptation for local agents and encrypted remote relay;
 3. MCP request and response adaptation;
-4. macOS, Windows, and Ubuntu platform adaptation (the Android and iOS implementations live in the sibling LicoUp-Android and LicoUp-iOS repositories);
+4. platform adaptation for macOS, Windows, and Ubuntu;
 5. the six product scenarios defined below.
 
 Capabilities outside this scope are not built into the client, registered as
@@ -108,7 +108,8 @@ shared facade.
 | macOS | App discovery, executable launch, sandbox/path boundaries, Keychain/LocalAuthentication, packaging, build, and launch. |
 | Windows | Registry/application discovery, process/path boundaries, owner-only secret storage, x64/arm64 packaging, build, and launch. |
 | Ubuntu | Desktop/package/binary discovery, process/path boundaries, Secret Service or memory-only custody, package build, and launch. |
-| Android/iOS | Implemented in the sibling LicoUp-Android and LicoUp-iOS repositories; secure storage, biometric authorization, lifecycle-safe sessions, build, install, and launch remain their acceptance boundary. |
+
+Mobile clients are outside the scope of these desktop checks.
 
 Platform code may implement OS mechanics only. ACP, MCP, queue semantics, target
 business rules, and encryption algorithms remain platform-neutral.

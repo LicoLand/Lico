@@ -21,26 +21,32 @@
 检查名称或默认分支。一份快照切分后，不得把更晚的 `nightly` 再并入同一轮
 正在进行的公开发布。
 
-## 更新 CLI 锁定版本
+## 桌面端与 CLI 同版本发布
 
-运行 `npm run client:pin:cli` 验证并锁定最新的稳定版 CLI。加上
-`-- --version X.Y.Z --stage` 可选择指定版本，并为当前主机暂存已验证的伴生二进制。
-命令要求稳定版清单具有双重签名，且归档摘要相符。若已锁定的目标不再发布，命令会拒绝更新，
-除非传入 `--allow-target-drop`。提交前请审查锁定文件的改动。
+桌面端打包前，须先在 `LicoLand/LicoUp-CLI` 发布官方稳定版 `v<version>`，其中
+`<version>` 取自 `tools/client-version.json` 的 `productVersion`。桌面端与 CLI
+使用相同的产品版本号，构建号各自独立。桌面端的 Stable 和 Nightly 构建均使用该
+CLI 标签，不使用 `latest`，也无需在源码中维护 CLI 摘要文件。
+
+运行 `npm run client:stage:cli` 为当前主机暂存 CLI。暂存和发布打包时，须确认该版本的
+`licoup-cli-update-1` 清单未过期，且离线根和在线通道的两份 Ed25519 签名均有效。
+目标平台归档的 SHA-256 必须同时与签名清单和随附的 `.sha256` 文件一致，归档内
+`contract.json` 中的目标平台和 CLI 版本也必须与请求一致。若缺少对应版本或目标平台的
+归档，或任一校验失败，应停止操作。发布打包不允许覆盖 CLI 来源或版本。
 
 ## macOS 本地安装
 
-先暂存锁定的 LicoUp-CLI 伴生二进制，再安装桌面客户端：
+在 Apple 芯片 Mac 上本地安装时，将 LicoUp-CLI 检出到本仓库旁边，再运行：
 
 ```sh
-npm run client:stage:cli
 npm run client:install:macos -- --launch
 ```
 
 安装器构建 macOS 应用包、对每一层执行 ad-hoc 签名、替换
 `/Applications/LicoUp.app`，并用一次性数据目录对装好的 custody 助手做冒烟
-检查。`LICOUP_CLI_BIN` 可指定确切的 CLI 二进制；未指定时会重新以 release
-模式构建同目录的 LicoUp-CLI 检出，确保安装的应用不会打包过期伴生二进制。
+检查。默认情况下，安装器以 release 模式构建相邻检出中的 `licoup`。没有相邻检出时，
+请将 `LICOUP_CLI_BIN` 指向安装器暂存目录之外已构建的 `licoup`。只运行
+`client:stage:cli` 不会为安装器选定输入。
 安装保留个人历史、设置、密钥及其他用户数据。
 
 ## macOS 直发制品
@@ -60,7 +66,9 @@ node --test tools/scripts/macos-release/release.test.mjs &&
 node tools/scripts/macos-release/build.mjs
 ```
 
-1. 核对应用包标识、生产授权项、描述文件及内嵌隐私清单。由内向外签名所有嵌套代码，
+1. 核对主应用与密钥托管 helper 的包标识和生产授权项，分别嵌入匹配的描述文件。
+   签名前将 `PrivacyInfo.xcprivacy`、隐私政策、许可证、项目及第三方开源声明放入应用包。
+   由内向外签名所有嵌套代码，
    最后签名 `LicoUp.app`；使用 **Developer ID Application**，启用 Hardened Runtime
    并附安全时间戳。验证全部签名后，将应用打包为 ZIP 提交公证。获接受后审阅日志，
    在应用上装订并验证票据，确认应用通过 Gatekeeper 检查。
@@ -97,7 +105,6 @@ node tools/scripts/macos-release/build.mjs
 ## 独立软件包资产
 
 `tools/client-release-package-set.json` 声明第一方软件包集合：每项都给出
-软件包来源及其独立资产发布时使用的载荷角色。发布契约测试会枚举已提交的
-软件包目录与声明来源，使集合在客户端/组件仓库拆分两侧都保持构造上的完备。
+软件包来源及其作为独立资产发布时使用的载荷角色。
 软件包载荷在各自独立授权的步骤中准备与发布；它们不属于上述客户端发布
 草稿，客户端构建也不会签名或发布它们。
