@@ -14,10 +14,22 @@ merge commit. `release` refuses deletion and non-fast-forward updates and
 requires the `verify` check on that exact commit. If fast-forward is not
 possible, stop; do not rewrite either branch.
 
+Pushes and pull requests for `nightly` and `main` run `verify-core`. Before
+promoting, run the full `verify` check on the exact commit by pushing it to
+`macos-release-candidate` or a branch under `release-candidate/`.
+
 Push each promotion from a clean local checkout only after pre-push verification
 of the exact ref updates. Rulesets, required check names, and the default branch are
 not changed during a release cut. Once a snapshot is cut, do not promote a
 later `nightly` tip into the same in-flight publication.
+
+## Updating the CLI pin
+
+Run `npm run client:pin:cli` to verify and pin the latest stable CLI release.
+Use `-- --version X.Y.Z --stage` to select a specific version and stage the
+verified sidecar for the current host. The command requires a dual-signed stable
+manifest and matching archive checksums, and refuses to drop an already pinned
+target unless you pass `--allow-target-drop`. Review the pin diff before committing.
 
 ## Local macOS installation
 
@@ -39,7 +51,8 @@ personal histories, settings, keys, and other user data.
 
 For the Stable update track, build from a clean `release` checkout at the
 accepted `origin/release` revision. For Nightly, use `nightly` at the accepted
-`origin/nightly` revision. Confirm that `verify` passed on that exact commit.
+`origin/nightly` revision. Confirm that `verify` passed on that exact commit,
+using a candidate branch to run it for a Nightly publication.
 Both manifests identify the track and migration frontier. A Nightly installation
 can move to Stable only for a strictly newer, non-prerelease version.
 

@@ -12,10 +12,21 @@
 不做 squash、不做 rebase、不生成 merge commit。`release` 拒绝删除和非快进更新，
 并要求该提交通过 `verify` 检查。若无法快进，应停止晋升，不得改写任一分支的历史。
 
+推送到 `nightly` 或 `main`，或向这两个分支发起 Pull Request 时，会运行 `verify-core`。
+晋升前，将同一提交推送到 `macos-release-candidate` 或 `release-candidate/` 下的分支，
+并在该提交上通过完整的 `verify` 检查。
+
 每次晋升前须核验本次推送的确切引用变更，通过后方可从干净的本地检出推送。
 发布切分期间不得改动 Rulesets、必需
 检查名称或默认分支。一份快照切分后，不得把更晚的 `nightly` 再并入同一轮
 正在进行的公开发布。
+
+## 更新 CLI 锁定版本
+
+运行 `npm run client:pin:cli` 验证并锁定最新的稳定版 CLI。加上
+`-- --version X.Y.Z --stage` 可选择指定版本，并为当前主机暂存已验证的伴生二进制。
+命令要求稳定版清单具有双重签名，且归档摘要相符。若已锁定的目标不再发布，命令会拒绝更新，
+除非传入 `--allow-target-drop`。提交前请审查锁定文件的改动。
 
 ## macOS 本地安装
 
@@ -36,7 +47,8 @@ npm run client:install:macos -- --launch
 
 Stable 更新通道从干净的 `release` 检出构建，提交必须与已接受的 `origin/release`
 修订一致。Nightly 从干净的 `nightly` 检出构建，对应已接受的 `origin/nightly` 修订。
-确认 `verify` 已在该提交上通过。两份更新清单都标明通道和迁移边界。只有当 Stable
+确认 `verify` 已在该提交上通过；发布 Nightly 时，在候选分支上运行此检查。
+两份更新清单都标明通道和迁移边界。只有当 Stable
 版本严格高于已安装的 Nightly 版本且不是预发布版本时，客户端才可切换至 Stable。
 
 在 macOS 上从仓库根目录运行本地预检和测试，前三条命令全部通过后才构建应用包：

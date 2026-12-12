@@ -49,14 +49,7 @@ export function stageCliRelease({
   const archive = localArchive
     ? readLocalArchive(localArchive)
     : pinnedArchive({ pin, target, repositoryRoot, download });
-  const members = readArchiveMembers(archive, [
-    ...CLI_RELEASE_BINARIES.map((name) => `${name}${binarySuffix(platform)}`),
-    CONTRACT_MEMBER,
-  ]);
-  const contract = verifyCliReleaseContract(
-    parseContract(members.get(CONTRACT_MEMBER)),
-    { pin, target },
-  );
+  const { members, contract } = verifyCliReleaseArchive(archive, { pin, target });
   mkdirSync(stagingDirectory, { recursive: true });
   for (const [name, bytes] of members) {
     const staged = path.join(stagingDirectory, name);
@@ -72,6 +65,19 @@ export function stageCliRelease({
     digestPinVerified: !localArchive,
     members: Object.freeze([...CLI_RELEASE_BINARIES]),
   });
+}
+
+export function verifyCliReleaseArchive(archive, { pin, target }) {
+  const suffix = target.endsWith("-windows-msvc") ? ".exe" : "";
+  const members = readArchiveMembers(archive, [
+    ...CLI_RELEASE_BINARIES.map((name) => `${name}${suffix}`),
+    CONTRACT_MEMBER,
+  ]);
+  const contract = verifyCliReleaseContract(
+    parseContract(members.get(CONTRACT_MEMBER)),
+    { pin, target },
+  );
+  return { members, contract };
 }
 
 export function verifyCliReleaseContract(contract, { pin, target }) {
@@ -153,8 +159,4 @@ function downloadArchive(url, destination) {
 
 function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
-}
-
-function binarySuffix(platform) {
-  return platform === "windows" ? ".exe" : "";
 }
