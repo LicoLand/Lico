@@ -143,16 +143,19 @@ function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-export async function signedCliArchive({ repositoryRoot, version, target, fetchImpl, now }) {
+export async function signedCliArchive({ repositoryRoot, version, target, fetchImpl, now, metadataToken }) {
   const keys = loadCliReleaseKeys(repositoryRoot);
   const api = new URL(`https://api.github.com/repos/${REPO}/releases/tags/v${version}`);
   const metadata = await fetchResponse(fetchImpl, api, {
-    headers: { Accept: "application/vnd.github+json" },
+    headers: {
+      Accept: "application/vnd.github+json",
+      ...(metadataToken ? { Authorization: `Bearer ${metadataToken}` } : {}),
+    },
     redirect: "error",
   });
   if (metadata.status !== 200) {
     await metadata.body?.cancel();
-    packageFailure("cli_release_unavailable");
+    packageFailure("cli_release_unavailable", { httpStatus: metadata.status });
   }
   const release = await metadata.json();
   if (

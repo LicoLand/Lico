@@ -190,6 +190,48 @@ test("rejects unpublished or mismatched releases before fetching assets", async 
   }
 });
 
+test("Actions authenticates only the exact release API request, never downloads or redirects", async (t) => {
+  const f = fixture(t);
+  const { fetchImpl } = f.options;
+  const environment = { GITHUB_ACTIONS: "true", CLI_RELEASE_METADATA_TOKEN: "test-value" };
+  const seen = [];
+  const redirected = `https://release-assets.githubusercontent.com/${manifestName}`;
+  await stageCliRelease({
+    ...f.options,
+    environment,
+    fetchImpl: (url, options) => {
+      seen.push([url.href, new Headers(options.headers).get("authorization"), options.redirect]);
+      if (url.href === downloadBase + manifestName) return Response.redirect(redirected);
+      if (url.href === redirected) return new Response(f.assets.get(manifestName));
+      return fetchImpl(url, options);
+    },
+  });
+  assert.deepEqual(seen, [
+    [api, "Bearer test-value", "error"],
+    [downloadBase + manifestName, null, "manual"],
+    [redirected, null, "manual"],
+    [downloadBase + nameFor(mac) + ".sha256", null, "manual"],
+    [downloadBase + nameFor(mac), null, "manual"],
+  ]);
+});
+
+test("metadata errors expose only the HTTP status and never send ambient credentials", async (t) => {
+  const f = fixture(t);
+  for (const httpStatus of [403, 404, 429, 503]) {
+    const seen = [];
+    await assert.rejects(stageCliRelease({
+      ...f.options,
+      environment: { CLI_RELEASE_METADATA_TOKEN: "unused", GITHUB_TOKEN: "unused" },
+      fetchImpl: (url, options) => {
+        seen.push([url.href, new Headers(options.headers).get("authorization")]);
+        return new Response("sensitive response", { status: httpStatus });
+      },
+    }), { code: "cli_release_unavailable", details: { httpStatus } });
+    assert.deepEqual(seen, [[api, null]]);
+    assert.equal(existsSync(f.options.stagingDirectory), false);
+  }
+});
+
 test("an unavailable exact tag never falls back to cached or staged bytes", async (t) => {
   const f = fixture(t);
   await stageCliRelease(f.options);
