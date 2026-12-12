@@ -5,7 +5,7 @@
     "host": "the single local development host that recorded the measurements",
     "clock": "virtual widget clock",
     "claim": "counted work only: no latency, frame-duration or frame-rate claim",
-    "engineFrames": "real engine frame phases stay in the profile harness: npm run client:test:ui -- --profile --device <local-target>",
+    "engineFrames": "engine frame durations require a separate profile-mode run on a real target",
     "evidence": [
       "apps/desktop/test/presentation/shell_performance_seams/interaction_navigation_switch_test.dart",
       "apps/desktop/test/presentation/shell_performance_seams/interaction_navigation_reselect_test.dart",

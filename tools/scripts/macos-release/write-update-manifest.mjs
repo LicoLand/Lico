@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import { clientProductIdentity } from "../../../apps/desktop/scripts/package-client/product-identity.mjs";
 import { signClientRelease } from "../client-update-manifest.mjs";
 import { resolveContainedExistingPath, stableHashFileSnapshot } from "../lib/client-release-artifact-digest.mjs";
-import { loadClientReleaseTargetCatalog } from "../lib/client-release-targets.mjs";
 import { releaseProfile, workspace } from "./profile.mjs";
 
 export function writeUpdateManifest(argv, root = workspace, env = process.env) {
@@ -19,11 +18,7 @@ export function writeUpdateManifest(argv, root = workspace, env = process.env) {
       (releaseTrack === "stable" && version.includes("-"))) throw new Error("Release identity mismatch");
   const archive = config.artifacts.find((a) => a.role === "update-archive");
   const output = config.artifacts.find((a) => a.role === "update-manifest");
-  const target = loadClientReleaseTargetCatalog().targets.find((t) => t.id === config.apple.target);
-  if (target?.update.kind !== "signed-http-manifest" ||
-      target.artifacts.find((a) => a.role === target.update.artifactRole)?.file !== archive.publicName) {
-    throw new Error("Update archive does not match release catalog");
-  }
+  const { target } = config;
   const archivePath = resolveContainedExistingPath(root, path.join(root, archive.path), { expectedKind: "file" });
   const outputDirectory = resolveContainedExistingPath(root, path.dirname(path.join(root, output.path)), {
     expectedKind: "directory",

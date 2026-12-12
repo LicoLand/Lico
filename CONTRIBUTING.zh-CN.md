@@ -9,72 +9,25 @@ Updated: 2026-10-12
 
 ## 环境准备
 
-源码策略只需要 Node.js 22 或 24。按下文验证范围，使用本机已有的 Flutter、
-Rust 工具链执行受影响检查。
+桌面开发使用 Node.js 22 或 24 和 Flutter 稳定版。只有构建 LicoUp-CLI 源码或运行其 Rust 测试时才需要 Rust 工具链。开发时请将 `LICOUP_HOME` 设为 `~/.lico-up` 以外的专用目录。
 
 ```bash
 npm ci
 ```
 
-开发过程中运行负责本次改动的最小已注册检查。所有改动均确认有效后，运行下方唯一
-交付入口。它先执行完整宿主档案，再构建、安装并打开客户端。公开发布仍是独立的
-`stable` → `release` 义务，具体见
-[客户端晋升权威](docs/releases/PROMOTION-GATES.zh-CN.md)。
+## 本地验证
 
-维护中的完整客户端回归是一张限并发依赖图：共享基础只运行一次，前端与后端重叠执行；
-同级任务即使有失败也会全部收口，之后才进入接口联测、核心场景，以及按本机能力激活的
-平台与 Agent 并行兼容性前沿。定向开发使用独立的
-`client:regression:frontend`、`:backend` 和 `:integration` 入口。进入实时兼容性目标前，
-使用 `client:regression:environment -- --platform <id>` 或 `--agent <id>` 做增量环境检查。
-使用 `client:regression -- --retry-report build/reports/client-module-regression.json`
-仅重派发失败证据，避免重复运行无关成功项。
-一次共享清单/模式检查后，每个 Agent 的静态检查都独立调度；合并的
-Node 测试通过匿名输入索引定位失败，因此单个 Agent 或测试文件不会连带整个
-同级批次。
-
-所有预定改动、源码审阅、范围内修复和定向检查完成后，只执行一次选定的完整回归。
-在负责的边界诊断失败，直接修复范围内的普通错误，包括格式、类型和静态检查遗漏。
-复用仍有效的通过证据，只重跑受影响的检查。若修复改变已批准目标、已发布契约或风险
-边界，应提供具体调查和选项，由开发者决策；仅暂停依赖该决定的工作。晋升失败遵循
-独立的[晋升门禁规则](docs/releases/PROMOTION-GATES.zh-CN.md)。
+从仓库根目录预览相对 `origin/nightly` 的改动涉及哪些检查，再执行这些检查：
 
 ```bash
-npm run client:gate:step -- <module-id>
-npm run client:gate:verify -- --base origin/nightly --head HEAD --target delivery
+npm run verify:scoped -- --base origin/nightly --plan
+npm run verify:scoped -- --base origin/nightly --run
 ```
 
-### 验证覆盖与漏检缺陷
-
-持续维护的注册表是覆盖权威。它将每项必需检查归入对应的功能模块和故障类别，注明
-所属子检查与依赖，并记录该检查在哪些阶段运行：本地定向开发、最终本地工作流、提交和
-推送 Hook、Pull Request、CI 或发布晋升。每个条目必须说明它能证明什么。未注册、
-未接入所有适用阶段、未执行或受阻的测试、脚本和平台检查，均不能作为合并就绪的证据。
-
-最终本地命令执行完整宿主档案：宿主支持的每项通用检查加宿主平台的每项专属检查。
-它绝不运行其他平台的检查。相互独立的检查必须全部收口，并一次汇总各自的失败。真实
-依赖未完成的检查必须报告 `blocked` 并使命令失败；不得在通过的父级结果或只读清单
-结果中隐藏受阻工作。宿主无法执行的通用检查由云端工程任务覆盖。本地环境无法证实的
-平台、设备、凭据、实时服务及其他外部限制，继续明确记录为未验证证据，不能转化为
-通过；设备也不得只因 CI 会运行，就把自身平台的检查推迟到 CI。
-
-合并就绪是各平台证据的云端汇总：通用工程结果，加上仅由变更路径选中的目标任务。
-每个被选中的目标任务在自身平台的运行器上执行，Linux 在 Ubuntu、macOS 在 macOS、
-Windows 在 Windows，且只运行该平台的专属检查。未选中的平台绝不作为必需项，因此
-变更未影响的平台即使有问题也不能阻塞 Pull Request。本地交付成功是独立的、按平台
-分别声明的结果。
-
-缺陷发生漏检时，首先调查工作流为何没有发现它。先修复所属子检查及其注册表和阶段接线，
-再修复产品缺陷。现有类别均不负责该故障时，新增一个边界清晰的已注册子检查。开发修复
-期间可直接运行该子检查。所有范围内修复和定向检查通过后，在本地工作流中完整运行一次
-宿主档案；只有通过后，才能提交、创建 Pull Request 或启动发布流程。只读清单、部分
-通过或启动器成功，均不能替代这一结果。
-
-`client:gate:verify` 是唯一的已验证交付入口，也是每台平台设备上的同一命令。它在真实
-主机上运行权威隐私检查，并执行完整宿主档案：宿主支持的每项通用检查加宿主平台的
-每项专属检查。权威模块报告写入 `build/reports/client-module-regression.json`。实时
-Agent、设备、凭据、签名、安装、启动和发布检查仍属于单独的显式流程，不得转换为工程
-通过。任何验证工具也不得承诺穷尽尚未知晓的缺陷。宿主档案通过后，交付目标使用既有
-属主构建、安装并打开本地客户端；它绝不发布或激活真实数据。
+提交前运行 `npm run verify`。它依次执行源码检查、Dart 格式检查、Flutter 静态分析和桌面测试；
+不会安装客户端、签名或发布。若发现漏检，应在负责该行为的测试中添加回归用例。
+预览计划不等于已运行检查；缺少环境或设备而未运行的检查，不计为通过。
+工具链和打包示例见[桌面开发指南](apps/desktop/README.zh-CN.md)。
 
 ### 跨平台归属
 
@@ -85,28 +38,11 @@ Agent、设备、凭据、签名、安装、启动和发布检查仍属于单独
 平台改动只覆盖真正受影响的目标。单个平台的常规修复不得修改或重新验证无关适配器。
 共享行为或多个适配器发生重构时，必须注册每个受影响目标；每个受影响目标在自身平台的
 设备或运行器上执行必需的工程检查。某个受影响目标未运行时，对应结果记为 `blocked`
-或 `unverified`；Pull Request 只要求其变更路径选中的目标任务。确定性工程检查无法
+或 `unverified`。确定性工程检查无法
 证明的行为仍由独立的实时验收负责。
 
-验证注册表拥有每个模块的平台适用范围，工作流拥有对应的运行环境。选择、定向执行、最终
-本地工作流和 CI 必须消费同一份权威；一台机器绝不运行其他平台的检查。静态源码检查可以
-发现可疑的主机假设，但仅凭关键字或路径扫描，不能证明共享代码可移植，也不能证明平台
-适配器有效。
-
-产生构建输出的测试共用一个受管构建输出根（`apps/desktop/build`）。
-构建使用期间，测试运行器对该受管目标持有活动租约，并保留其产物供增量复用；
-无论测试正常结束还是失败，都会把输出标记为可回收。可用以下命令查看状态或仅清理
-已标记且未被使用的输出：
-
-```bash
-npm run client:artifacts:status
-npm run client:artifacts:prune -- --dry-run
-npm run client:artifacts:prune
-```
-
-清理操作绝不会删除 Pub、SDK 或工具链下载缓存，后续构建仍可复用已经
-下载的依赖。未纳管的目录只会被报告，不会自动删除。测试异常退出后，结构完整的失效
-租约会先经过保护宽限期，之后才进入可回收状态；格式错误或被篡改的记录始终关闭失败。
+静态源码检查可以发现可疑的主机假设，但仅凭关键字或路径扫描，不能证明共享代码可移植，
+也不能证明平台适配器有效。
 
 ## 最终验证前的格式化
 
@@ -114,8 +50,7 @@ npm run client:artifacts:prune
 这是固定的准备步骤，也适用于智能体辅助开发。审阅格式化差异后，再启动选定的检查。
 
 ```bash
-npm run client:format              # Flutter 改动
-npm run client:format:flutter      # 仅 Flutter 改动
+npm run client:format
 ```
 
 统一入口复用 `dart format`，不增加格式化依赖。处理范围
@@ -129,8 +64,7 @@ LicoUp-CLI 仓库。只使用受影响的
 
 本机有什么环境，就用什么环境验证受影响行为。可选设备与实时验收由开发者组织；不得
 为未受影响的改动凭空增加设备矩阵或最低硬件档位。无法执行的可选验收如实记录为未运行，
-且不能据此宣称未测平台已经达标。已注册工程所有者命中的真实目标在自身平台的设备或
-运行器上执行；只有变更路径选中的目标任务会阻塞合并就绪。
+且不能据此宣称未测平台已经达标。本地按路径选择检查；CI 则按目标分支选择 `verify-core` 或完整的 `verify`。
 
 复用已有检查，共享检查只执行一次。不得为满足计划或报告额外叠加审批门禁、验证框架、
 重复回归或设备准备。新增检查必须直接验证用户要求的行为，或防止具体回归。此范围
@@ -138,7 +72,7 @@ LicoUp-CLI 仓库。只使用受影响的
 
 ### 界面验收
 
-修改组件样式时，先按[设计系统视觉参考](docs/functionality/DESIGN-SYSTEM.md#视觉参考与样式审阅)
+修改组件样式时，先按[设计系统的验证要求](docs/functionality/DESIGN-SYSTEM.md#verification)
 制作真实组件展示图。已有批准设计参考的界面（例如交互设计实验室稿），还须与参考
 对照渲染结果并记录对照证据。
 
@@ -162,12 +96,12 @@ controller、renderer 或后端代码。用可见状态、可点击动作和预�
 
 扩展包是客户端启动的程序，双方使用按行分隔的 JSON-RPC 2.0 协议通信。可以用任何语言
 编写：实现握手，以及所服务 Profile 声明的方法，然后打成 ZIP 归档，根目录放置
-`manifest.json`。完整步骤见[扩展平台指南](docs/architecture/EXTENSION-PLATFORM.md#12-build-package-and-import-an-extension)；
+`manifest.json`。包格式及宿主行为见[扩展平台指南](docs/architecture/EXTENSION-PLATFORM.md)；
 它引用的规则位于 `crates/licoup-extension-contracts/`，
 实际运行宿主位于 `crates/licoup/src/platform/extension_packages/`——两者均在
 组件仓库 `LicoUp-CLI` 中。
 
-两个受检样例是最快的起点：`samples/echo-agent/` 是最小的完整 Agent，
+两个受检样例位于 LicoUp-CLI 的 `crates/licoup-extension-contracts/` 下：`samples/echo-agent/` 是最小的完整 Agent，
 `samples/converter-package/` 是最小的完整格式转换器。两者位于 LicoUp-CLI，
 由该 crate 自己的测试读取，因此不会与它们演示的契约脱节。其检查在 LicoUp-CLI
 仓库中运行：
@@ -175,7 +109,6 @@ controller、renderer 或后端代码。用可见状态、可点击动作和预�
 ```bash
 cargo test -p licoup-extension-contracts
 cd crates/licoup-extension-contracts && python3 -B -m unittest discover -s tests -p 'test_*.py'
-npm run repo:docs
 ```
 
 保持平台公布的边界：程序与其所需协议由包自身携带；内核只保留通用 PTY/CLI 适配器和扩展
@@ -185,69 +118,29 @@ npm run repo:docs
 
 ## 本地客户端验证
 
-实现者可以构建、安装、启动并检查本地客户端，用以验证和诊断自己的改动，包括对
-渲染界面的视觉检查。整合候选的交付构建、安装与启动仍由维护者指派给交付负责人，
-由其验证该次安装的准确产物：
+在 macOS arm64 上，只需生成本地应用包时运行：
 
 ```bash
-npm run client:build -- --platform macos
-npm run client:install:macos -- --launch-installed --verify-stable
+npm run client:package -- --platform macos --mode release
 ```
 
-不得用会重新构建的 `client:run:macos` 替代。`npm run client:deliver:macos` 通过同一批
-属主执行单纯的构建、安装和打开，不作任何验证或交付声明；里程碑可用交付声明仍须使用
-统一入口。普通文档修改或不影响产品二进制的测试修改
-无需构建、安装或启动客户端。安装验证本身不会启动下一个里程碑；显式有限程序安排可以
-在当前里程碑通过评审并记录交付后，继续到下一个依赖已满足的工程里程碑。本地安装不
-代表授权签名、公证、源码晋升、公开发布或生产环境变更。
+若要本地安装并启动，请按[macOS 本地安装步骤](docs/releases/PROMOTION-GATES.zh-CN.md#macos-本地安装)
+准备 CLI。安装器会自行构建，无需先运行打包命令。纯文档改动不必安装客户端。
+本地安装不等于签名发行：发布预检使用 `node tools/scripts/macos-release/gate-source.mjs`
+和 `node tools/scripts/macos-release/gate-release-policy.mjs`，随后按
+[macOS 发布指南](docs/releases/PROMOTION-GATES.zh-CN.md)执行测试、构建、签名和公证。
 
-真实响应或传输检查要花真 token，所以使用够用的最便宜模型。每个 Agent 的
-选型只有一个文件：
-`tools/scripts/config/agent-conversation-verification-models.toml`
-（位于组件仓库 `LicoUp-CLI`）。
-要改测试模型只改这里；不得通过继承的环境变量选用更贵的模型或思考档位。响应检查使用
-最低支持的思考档位，只发送一次 `Hi`，接受 Agent 原始回复，不要求指定词语、数字、
-标记或输出格式。只有验证同一会话续接时才增加短回合。
-禁止通过倒数、重复、长列表或无限输出维持付费回合。长时间流式输出、等待与取消竞争
-使用可控的本地夹具验证。真实控制检查可发送短问候；若控制前回复已经结束，该项保持
-未验证，不以此为由加长输出、重复付费探测或升级模型。连通性检查应保持其原定目的。
-本地夹具只证明长流、取消和事件时序等技术行为，不能宣称长任务能力已经通过。长任务端到端
-验收使用既有授权范围内的真实 Issue。执行 Agent 利用可用的探测与评估，自主选择合适且
-成本合理的模型，并根据实际表现调整，不为选模反复请求批准。响应检查的模型配置不约束
-真实 Issue 工作；优先复用已有评估结果，避免没有任务价值的额外探测。
+本地夹具可验证流式输出、取消与事件时序，不会消耗真实模型额度，也不能证明真实会话已通过。
+需要访问真实服务的测试应另行授权，并报告实际运行的范围。
 
 ## Agent 指导
 
-AGENTS.md 只保留稳定边界与任务路由。共享开发 Skill 在 `lico-dev` 维护，本仓库只内置
-指导软件使用的 `licoup-guide`；独立规划 Skill 保留在其自身项目。仅在用户显式要求，或用途及触发条件匹配实际任务时读取
-Skill；项目名或模型名本身不是触发条件。Skill 描述包含用途、触发条件和不适用范围，
-SKILL.md 只做通往按需参考文档或现有工具的最小路由。打包 Skill 必须能通过加载器实际
-提供的资源独立使用。
-
-用户指令优先于 Skill 指南。普通已授权工作无需重复确认；缺失的授权在真正执行受保护
-或不可逆操作前取得。读到运行手册或示例不代表授权其中的操作。若指导导致暂停，指出
-准确来源、引用相关规则，并说明缺少的决定或权限。
-
-规划和验证规模应匹配改动。仅派发有价值且独立的工作，明确归属，禁止快速模式。普通
-子任务至少允许 10 分钟观察窗口，大型任务 30 分钟，按宿主工具限制分段等待并提供进度。
-窗口不是终止期限；等待返回不证明完成，也不构成取消授权。
+桌面开发遵循仓库根目录的 [AGENTS.md](AGENTS.md)。产品随附的 `licoup-guide` 指导
+智能体使用会话与工作流功能；阅读指南不等于授权执行操作。
 
 只传递 Agent 自己的对话。绝不要求 Agent 按 LicoUp 定义的格式回答，也绝不校验它有没有
 遵循某种格式。自然语言的回复，不会因为没有格式就被判成无效、空回复或弃权。连续性只读
 Agent 实际说了什么。
-
-## 本地报告
-
-本地工作流、状态机和架构页面由维护中的报告来源生成：
-
-```bash
-node tools/development/reports.mjs
-node tools/development/reports.mjs --better-plan <local-source>
-```
-
-输出留在被忽略的 `build/reports/`。第二种形式为私有规划工作区增加一个显式选择的
-只读 Better Plan 投影；不带该选项运行会删除生成的计划页面及其导航入口。报告是英文、
-仅在本地使用：不随客户端分发，不运行检查、Agent 或客户端进程，也不是执行权威。修改工作流与报告来源所述的来源，绝不改动生成页面。
 
 ## 系统权限
 
@@ -279,14 +172,9 @@ Agent 可以辅助开发者，但严禁替换、覆盖或抢占开发者署名�
 
 ## 原生接口一致性
 
-Flutter 客户端与 Rust 原生核心共享两类接口：
-
-- 生成的契约类型：由 `schemas/client_bridge/` 中的单一 schema 在本仓库生成到
-  Dart（`apps/desktop/lib/src/contracts/generated/*.g.dart`），并在 LicoUp-CLI
-  仓库生成到 Rust（`crates/licoup/src/ffi/generated/*.rs`）。
-- 原生 CLI 命令面（`licoup.stdio.v1` 帧与一次性参数）。Rust 侧在 LicoUp-CLI 的
-  `crates/licoup/src/ffi/commands/` 通过 `admitted_params` 接纳参数；
-  Flutter 侧在 `apps/desktop/lib/src/platform/native_client/` 发送参数。
+桌面端以 `licoup <subcommand> --json` 调用一次性命令，以 `licoup serve --stdio`
+建立持久 JSON-RPC 2.0 会话。接口改动须同步 `schemas/client_bridge/`、对应的 Dart 类型
+和 LicoUp-CLI 实现，并使用实际 sidecar 验证。见[桌面与原生 CLI 交互契约](docs/architecture/CLIENT-NATIVE-INTERACTION.md)。
 
 打包后的 App 自带 sidecar；不重新打包前，运行中的 App 会一直使用旧的原生二进制。
 任何原生接口改动后都要重新打包并验证客户端。
@@ -300,7 +188,7 @@ Flutter 客户端与 Rust 原生核心共享两类接口：
 - 使用短句和常用词。数据流程难以只用文字解释时，使用简洁的 Mermaid 图。
 - 产品文字应围绕多元、互联、开放、融合和用户控制。设计理念与顶层承诺归入 `PRODUCT.md`。
 - 把 `README.md` 作为产品对外页面，逐条检查其中的声明。
-- 结构化计划保存在 `docs/plans/`。审计报告、临时方案及其他一次性文档统一保存在 `docs/reports/`。这两个路径只在本地使用。
+- 计划、审计报告、临时方案及其他一次性文档只保存在本地，不要提交到仓库。
 - 不要把本地技能或临时脚本加入仓库。
 
 ## 维护的模型与定价表
@@ -311,11 +199,11 @@ Flutter 客户端与 Rust 原生核心共享两类接口：
 带版本的副本。发布前必须复核每个官方 HTTPS 来源、刷新日期，并删除已经停止提供的
 行。当前目录旁不得保留生成文件或兼容定价来源。
 
-## 切分到 `release`，再委托公开发布
+## 源码晋升与 macOS 发布
 
-`nightly` 是唯一的集成主干，也是持续开放的开发分支。产品改动通过带动作前缀的普通
-Pull Request 合入，一份已接受快照再通过 merge commit 从 `nightly` 晋升到 `stable`，
-最后晋升到 `release`。
+产品改动通过普通 Pull Request 合入持续开发的集成主干 `nightly`。
+选定的提交通过 `verify` 后，受保护的 `release` 分支直接快进到同一提交。
+晋升不做 squash、不做 rebase，也不生成 merge commit。
 
 临时分支只活到合并为止。Pull Request 合并且 merge commit 进入 `nightly` 后，立刻删掉它的
 远程分支和本地分支，就在同一次会话里做。只删那一个分支，并且只在确认合并已进入 `nightly`
@@ -325,28 +213,26 @@ Pull Request 合入，一份已接受快照再通过 merge commit 从 `nightly` 
 之前的发布都保留自己的不可变版本、候选证据和制品收据；被跳过或被替换的候选不
 计入发布次数。
 
-完成切分后，可以从精确的 `origin/release` revision 使用
-`npm run client:release:macos` 委托 macOS 发布后流程。服务先运行只读预检；唯一一次
-不可变授权冻结来源与公开安装包契约。委托服务不会创建源码候选、合并 Pull Request，
-也不会改动受保护晋升链。
+发布 Stable 更新时，从已验证的 `origin/release` 修订运行本地预检、构建、签名、
+公证并核验制品。五项 macOS 资产全部就绪后才创建不可变版本标签和 GitHub Release。
+Nightly 更新使用 `origin/nightly` 和 `nightly` 预发布标签。完整步骤见
+[客户端晋升与发布指南](docs/releases/PROMOTION-GATES.zh-CN.md)。
 
 ## 合并请求检查
 
 产品改动、重构、迁移、发布工具、Workflow、Ruleset 和身份策略必须
-分别通过普通 Pull Request 完成。产品改动进入 `nightly`，并且只通过固定的受保护
-晋升链完成切分。公开发布是独立操作，只能来自精确接受的 `origin/release` 来源，
-由 the release plane 负责。
+分别通过普通 Pull Request 完成。确认产品改动进入 `nightly`；晋升只快进分支，
+不会创建标签、上传制品或发布 GitHub Release。
 
-远程构建成功、晋升合并、Workflow 成功或生成草稿都不代表发布成功。只有重新下载
+远程构建成功、源码晋升、Workflow 成功或生成草稿都不代表发布成功。只有重新下载
 最终公开制品、验证绑定的来源和摘要、按公开路径安装、确认稳定启动并验证公开更新
-链路后，才能宣布成功。草稿公开前可以对账；一旦公开，tag、来源 revision 和资产集
+链路后，才能宣布成功。草稿公开前可以对账；Stable 版本一旦公开，标签、来源修订和资产集
 不可变。损坏的公开 Release 必须先获得明确批准的纠正发布计划，并使用新的已验证
 来源及新构建号或版本；严禁原地替换资产。
 
 - 改动只有一个清晰范围。
 - 没有要求 Agent 的回复符合 LicoUp 的格式，也没有把纯自然语言的回复判成无效、空回复或弃权。
-- 真实响应或传输检查使用验证模型权威中够用的最便宜模型；真实 Issue 工作由执行 Agent
-  根据任务自主选模。
+- 将合成测试与真实服务验证分开报告。
 - 原生 CLI 或生成契约的改动，在同一改动内保持 Flutter 与 Rust 两侧一致。
 - 完成迁移时，旧路径和旧名称已经删除。
 - 新增或修改的测试只使用虚构并脱敏的数据。

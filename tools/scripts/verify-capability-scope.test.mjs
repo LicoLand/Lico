@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { cpSync, existsSync, symlinkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, symlinkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { setTimeout as delay } from "node:timers/promises";
 
 import { affectedTests, buildPlan, classify } from "./verify-capability-scope.mjs";
-import { cachedSmoke, smokeAdapter, withLocalModel } from "./lib/capability-live.mjs";
+import { assertLocalModelReady, cachedSmoke, modelMatches, resolveLocalModelId, resolveLocalModelOrigin, smokeAdapter } from "./lib/capability-live.mjs";
 import { manifestDir, shippedAdapters } from "./lib/adapter-owners.mjs";
 import { transcriptDigest } from "./lib/transcript-digest.mjs";
 
@@ -228,210 +228,81 @@ test("package source and directly changed package tests run in the owning Flutte
   assert.ok(source.commands.find(c => c.cwd === cwd)?.argv.includes(file));
 });
 
-test("model lifecycle preserves borrowed services and releases owned ones after success or failure", async t => {
-  const leaseDir = temp(t);
-  for (const running of [true, false]) for (const fail of [true, false]) {
-    const actions = [];
-    const run = withLocalModel(() => running, action => actions.push(action), () => {
-      actions.push("turn");
-      if (fail) throw Error("turn rejected");
-      return "receipt";
-    }, { leaseDir });
-    if (fail) await assert.rejects(run, /turn rejected/);
-    else assert.equal(await run, "receipt");
-    assert.deepEqual(actions, running ? ["turn"] : ["up", "turn", "down"]);
+test("local model URLs resolve to literal loopback origins only", async () => {
+  assert.equal(resolveLocalModelOrigin({
+    LICOUP_LOCAL_LLM_URL: "http://localhost:1234/",
+    LICOUP_LOCAL_LLM_ORIGIN: "http://127.0.0.1:5678",
+  }), "http://127.0.0.1:1234");
+  assert.equal(resolveLocalModelOrigin({ LICOUP_LOCAL_LLM_ORIGIN: "https://[::1]:1234" }), "https://[::1]:1234");
+  for (const origin of [
+    "https://example.invalid:11434", "http://127.0.0.1.example.invalid", "http://127.1",
+    "http://127.0.0.1:99999", "http://@localhost", "ftp://localhost",
+    ...["/subpath", "/path/..", "?probe=1", "?", "#fragment", "#"].map(s => `http://127.0.0.1:11434${s}`),
+  ]) {
+    await assert.rejects(assertLocalModelReady({ origin }), /loopback only/);
   }
 });
 
-for (const external of [false, true]) {
-  test(`overlapping model borrowers respect ${external ? "external" : "pool"} ownership`, async t => {
-    const leaseDir = path.join(temp(t), "leases");
-    const actions = [];
-    let running = external;
-    const launch = action => { actions.push(action); running = action === "up"; };
-    function borrow() {
-      const entered = Promise.withResolvers(), finish = Promise.withResolvers();
-      const task = withLocalModel(() => running, launch, () => {
-        entered.resolve();
-        return finish.promise;
-      }, { leaseDir });
-      return { entered: entered.promise, finish: finish.resolve, task };
-    }
-    const a = borrow();
-    await a.entered;
-    const b = borrow();
-    await b.entered;
-    a.finish();
-    await a.task;
-    assert.equal(running, true);
-    assert.deepEqual(actions, external ? [] : ["up"]);
-    b.finish();
-    await b.task;
-    assert.deepEqual(actions, external ? [] : ["up", "down"]);
-    if (process.getuid) {
-      assert.equal(statSync(leaseDir).mode & 0o777, 0o700);
-      assert.equal(statSync(path.join(leaseDir, "state.json")).mode & 0o777, 0o600);
-    }
-  });
-}
-
-test("a dead lock owner and dead leases cannot hold the next model borrower", async t => {
-  const leaseDir = temp(t);
-  const dead = process.pid + 1;
-  put(leaseDir, `lock/${dead}-abc`, "");
-  put(leaseDir, "state.json", JSON.stringify({ managedByPool: false, serviceIdentity: null, holders: { stale: dead } }));
-  const actions = [];
-  await withLocalModel(() => true, action => actions.push(action), () => actions.push("borrow"), {
-    leaseDir, isPidAlive: pid => pid !== dead,
-  });
-  assert.deepEqual(actions, ["borrow"]);
-  assert.deepEqual(JSON.parse(readFileSync(path.join(leaseDir, "state.json"))), { managedByPool: false, serviceIdentity: null, holders: {} });
-  assert.ok(!existsSync(path.join(leaseDir, "lock")));
-});
-
-test("separate HOME and TMPDIR borrowers start and stop the same helper and watchdog", async t => {
-  const serviceKey = `test-${randomUUID()}`;
-  const account = temp(t);
-  const helperFiles = home => path.join(home, ".ollama", "local-llm");
-  const pool = path.join(helperFiles(account), "licoup-leases", serviceKey);
-  const cwd = temp(t);
-  writeFileSync(path.join(cwd, "local-llm"), `#!/bin/sh
-set -eu
-case "$HOME" in "$FAKE_ACCOUNT"|"$BORROWER_HOME") ;; *) exit 64 ;; esac
-[ "$LICOUP_HOME" = "$EXPECTED_LICOUP_HOME" ]
-dir="$HOME/.ollama/local-llm"
-mkdir -p "$dir"
-case "$1" in
-  up)
-    sleep 60 </dev/null >/dev/null 2>&1 &
-    pid=$!
-    echo "$pid" >"$dir/watchdog.pid"
-    echo "$pid" >"$dir/serve.pid"
-    echo "$pid" >test-watchdog.pid
-    echo 60 >"$dir/deadline"
-    touch running
-    ;;
-  down)
-    kill "$(cat "$dir/watchdog.pid")"
-    rm "$dir/watchdog.pid" "$dir/serve.pid" "$dir/deadline" running
-    ;;
-  *) exit 64 ;;
-esac
-echo "$1:$BORROWER" >>actions
-`, { mode: 0o700 });
-  const actions = () => readFileSync(path.join(cwd, "actions"), "utf8").trim().split("\n");
-  const holders = () => Object.values(JSON.parse(readFileSync(path.join(pool, "state.json"))).holders);
-  const workers = [];
-  const homes = [account];
-  const worker = `
-    import { existsSync } from "node:fs";
-    import { once } from "node:events";
-    import os from "node:os";
-    const user = os.userInfo();
-    os.userInfo = () => ({ ...user, homedir: process.env.FAKE_ACCOUNT });
-    const [module, serviceKey] = process.argv.slice(1);
-    const { withLocalModelHelper } = await import(module);
-    await withLocalModelHelper(process.env, async () => {
-      const finish = once(process, "message");
-      process.send("joined");
-      await finish;
-    }, { serviceKey, checkRunning: () => existsSync("running") });
-    process.disconnect();`;
-  async function join(name) {
-    const module = new URL("./lib/capability-live.mjs", import.meta.url).href;
-    const home = temp(t), isolated = temp(t);
-    homes.push(home);
-    const child = spawn(process.execPath, ["--input-type=module", "-e", worker, module, serviceKey], {
-      cwd, stdio: ["ignore", "ignore", "inherit", "ipc"],
-      env: { ...process.env, HOME: home, TMPDIR: temp(t), LICOUP_HOME: isolated, EXPECTED_LICOUP_HOME: isolated,
-        PATH: cwd + path.delimiter + process.env.PATH, FAKE_ACCOUNT: account, BORROWER: name, BORROWER_HOME: home },
+test("local model errors omit userinfo even for malformed URLs", async () => {
+  for (const host of ["127.0.0.1:11434", "[invalid"]) {
+    const origin = `http://fixture-user:fixture-pass@${host}`;
+    await assert.rejects(assertLocalModelReady({ origin }), error => {
+      assert.match(error.message, /loopback only/);
+      assert.doesNotMatch(error.message, /fixture-user|fixture-pass/);
+      return true;
     });
-    const closed = once(child, "close");
-    workers.push({ child, closed });
-    const [message] = await Promise.race([once(child, "message"), closed]);
-    assert.equal(message, "joined", `${name} must acquire a lease before exiting`);
-    return { pid: child.pid, finish: async () => {
-      child.send("finish");
-      assert.deepEqual(await closed, [0, null]);
-    } };
-  }
-  const pidFile = path.join(cwd, "test-watchdog.pid");
-  const alive = pid => {
-    try { process.kill(pid, 0); return true; } catch (error) { if (error.code !== "ESRCH") throw error; return false; }
-  };
-  let reaped = false;
-  try {
-    const a = await join("A");
-    const pid = Number(readFileSync(pidFile, "utf8"));
-    assert.match(JSON.parse(readFileSync(path.join(pool, "state.json"))).serviceIdentity, new RegExp(`^pid:${pid}:.+`));
-    const b = await join("B");
-    assert.deepEqual(new Set(holders()), new Set([a.pid, b.pid]));
-    await a.finish();
-    assert.deepEqual(holders(), [b.pid]);
-    assert.ok(existsSync(path.join(cwd, "running")));
-    assert.ok(alive(pid));
-    assert.deepEqual(actions(), ["up:A"]);
-    await b.finish();
-    assert.ok(!existsSync(path.join(cwd, "running")));
-    assert.deepEqual(actions(), ["up:A", "down:B"]);
-    for (let tries = 0; tries < 100 && alive(pid); tries++) await delay(20);
-    reaped = !alive(pid);
-    assert.ok(reaped, "watchdog survived teardown");
-    for (const home of homes) for (const file of ["serve.pid", "watchdog.pid", "deadline"]) {
-      assert.ok(!existsSync(path.join(helperFiles(home), file)), `leftover helper file: ${file}`);
-    }
-  } finally {
-    for (const { child } of workers) if (child.exitCode === null && child.signalCode === null) child.kill();
-    await Promise.allSettled(workers.map(w => w.closed));
-    if (!reaped && existsSync(pidFile)) {
-      const pid = Number(readFileSync(pidFile, "utf8"));
-      if (alive(pid)) process.kill(pid);
-    }
   }
 });
 
-for (const replacement of [false, true]) {
-  test(`crashed model lease ${replacement ? "preserves external replacement" : "adopts its original service"}`, t => {
-    const cwd = temp(t), leaseDir = temp(t);
-    const worker = `
-      import { appendFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-      const [module, leaseDir, action] = process.argv.slice(1);
-      const { withLocalModel } = await import(module);
-      await withLocalModel(() => existsSync("running"), event => {
-        if (event === "up") writeFileSync("running", "svc-1", { flag: "wx" });
-        else unlinkSync("running");
-        appendFileSync("actions", event + "\\n");
-      }, () => { if (action === "crash") process.exit(0); }, {
-        leaseDir, serviceIdentity: () => readFileSync("running", "utf8"),
-      });`;
-    const borrow = action => {
-      const module = new URL("./lib/local-model-lease.mjs", import.meta.url).href;
-      const result = spawnSync(process.execPath, ["--input-type=module", "-e", worker, module, leaseDir, action],
-        { cwd, env: { ...process.env, LICOUP_HOME: temp(t) }, encoding: "utf8" });
-      assert.ifError(result.error);
-      assert.equal(result.status, 0, result.stderr);
-      return result.pid;
-    };
-    const owner = borrow("crash");
-    const state = () => JSON.parse(readFileSync(path.join(leaseDir, "state.json")));
-    assert.deepEqual(Object.values(state().holders), [owner]);
-    assert.equal(state().serviceIdentity, "svc-1");
-    if (replacement) put(cwd, "running", "svc-2");
-    borrow("finish");
-    assert.deepEqual(state(), { managedByPool: false, serviceIdentity: null, holders: {} });
-    assert.deepEqual(readFileSync(path.join(cwd, "actions"), "utf8").trim().split("\n"), replacement ? ["up"] : ["up", "down"]);
-    if (replacement) assert.equal(readFileSync(path.join(cwd, "running"), "utf8"), "svc-2");
-    else assert.ok(!existsSync(path.join(cwd, "running")));
-  });
-}
+test("local model matching accepts latest for untagged models and requires exact explicit tags", () => {
+  assert.equal(resolveLocalModelId({ LICOUP_LOCAL_LLM_MODEL: "  qwen3:8b  " }), "qwen3:8b");
+  assert.equal(resolveLocalModelId({ LICOUP_LOCAL_LLM_MODEL: "" }), "gemma4:e4b");
+  assert.ok(modelMatches("gemma4:latest", "gemma4"));
+  assert.ok(modelMatches("gemma4:latest", "gemma4:latest"));
+  assert.ok(modelMatches("gemma4:e4b", "gemma4:e4b"));
+  assert.ok(!modelMatches("gemma4:e4b", "gemma4"));
+  assert.ok(!modelMatches("gemma4:latest", "gemma4:e4b"));
+});
 
-test("a partially started model is cleaned up when first lease acquisition fails", async t => {
-  const actions = [];
-  await assert.rejects(withLocalModel(() => false, action => {
-    actions.push(action);
-    if (action === "up") throw Error("startup failed");
-  }, () => assert.fail("unexpected turn"), { leaseDir: temp(t) }), /startup failed/);
-  assert.deepEqual(actions, ["up", "down"]);
+test("local model readiness checks the installed model and rejects missing or redirected surfaces", async t => {
+  let mode = "ok";
+  const server = createServer((req, res) => {
+    if (mode === "redirect") {
+      res.writeHead(302, { location: "https://example.com" }).end();
+      return;
+    }
+    if (req.url === "/api/version") {
+      res.writeHead(200, { "content-type": "application/json" }).end(
+        JSON.stringify(mode === "bad-version" ? {} : { version: "0.6.2" }),
+      );
+      return;
+    }
+    if (req.url === "/api/tags") {
+      const models = mode === "missing-model" ? [{ name: "other:1b" }] : [{ name: "gemma4:e4b" }];
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ models }));
+      return;
+    }
+    res.writeHead(404).end();
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  t.after(() => new Promise(resolve => server.close(resolve)));
+
+  const ready = await assertLocalModelReady({ origin, model: "gemma4:e4b" });
+  assert.deepEqual(ready, { origin, model: "gemma4:e4b", version: "0.6.2" });
+
+  mode = "missing-model";
+  await assert.rejects(() => assertLocalModelReady({ origin, model: "gemma4:e4b" }), /does not have model gemma4:e4b/);
+
+  mode = "bad-version";
+  await assert.rejects(() => assertLocalModelReady({ origin, model: "gemma4:e4b" }), /Invalid loopback Ollama/);
+
+  mode = "redirect";
+  await assert.rejects(() => assertLocalModelReady({ origin, model: "gemma4:e4b" }), /not reachable/);
+
+  await new Promise(resolve => server.close(resolve));
+  await assert.rejects(() => assertLocalModelReady({ origin, model: "gemma4:e4b" }), /not reachable/);
 });
 
 test("wrong executable cannot populate the native probe cache", async t => {

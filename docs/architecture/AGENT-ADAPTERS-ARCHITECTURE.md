@@ -94,7 +94,7 @@ Regardless of whether an agent speaks standard ACP, CLI PTY, or proprietary Code
 2. **No Heuristic Completion Guessing**: Drivers never guess completion (e.g. 100ms silence); L1 parsers arbitrate completion solely via explicit EOF or terminal transitions.
 3. **Isolated Evolution for Proprietary Protocols**: Protocol changes in Codex, Antigravity or DeepSeek Harness stay inside that Agent's adapter package (`crates/licoup-agent-<agent>/src/`, LicoUp-CLI); a protocol change in an Agent the kernel still holds stays inside its `adapters/<agent>/` directory. Neither pollutes upper domain layers.
 4. **User Terminal Environment Equivalence**: A CLI subagent launched by LicoUp must observe exactly the same environment as when the user starts the same CLI from their own terminal login shell — same proxy variables, same PATH, same login state, same working setup. No global shell/launchd mutation is used to achieve this; the equivalence itself is the invariant, never an injected subset.
-5. **No Imposed Reply Format**: LicoUp shows an Agent's reply as the Agent produced it. It sends no reply schema, response format or output contract that shapes the Agent's own text, and a plain reply is never invalid, empty or an abstention for having no format. Whatever the host needs, it works out from what the Agent said. The source gate enforces this: a reply-format key on a native Agent turn fails `client:verify:agent-native-output`, and the boundary statements above must stay present.
+5. **No Imposed Reply Format**: LicoUp shows an Agent's reply as the Agent produced it. It sends no reply schema, response format or output contract that shapes the Agent's own text, and a plain reply is never invalid, empty or an abstention for having no format. Whatever the host needs, it works out from what the Agent said.
 
 ---
 
@@ -107,8 +107,7 @@ providers.
 
 The client installs a caller registration for Antigravity and Claude Code
 into those Agents' own user MCP configuration, each behind a digest-bound
-single-use approval. For Codex, the retired `codex-plugin` / `LicoUp-Plugins`
-marketplace flow is removed; the ensure surface reports `unsupported` for
+single-use approval. For Codex, the ensure surface reports `unsupported` for
 automatic user-config plugin installation, and Codex connects through the
 generic local MCP entrypoint (`licoup mcp stdio` and the optional
 `org.licoland.feature.mcp` service).

@@ -87,7 +87,7 @@ flowchart TB
 - **技术实现**：
   - **HTTP / SSE Client**：高吞吐、支持反压的流式 HTTP 客户端，用于接收 Agent 厂商 SSE 帧与 API 通信；
   - **安全批处理 SSH 隧道**：以 Batch 模式启动系统原生 SSH（`ssh -o BatchMode=yes -o StrictHostKeyChecking=yes`），用于虚拟机与远程 Agent 接入；
-  - **P2P 加密信封传输**：实现 `licoarc.relay.v1` 五字段信封编解码与零信任通讯站交互。
+  - **P2P 加密信封传输**：Devices 使用 `licoarc-client` 和 `licoarc.mailbox.v1` 子协议，经不可信的候选通讯站交换受保护消息。
 - **边界约束**：
   - 传输层只负责有界字节/帧 IO 与连接生命周期管理，不参与报文内容语义解析或业务状态机决策。
 

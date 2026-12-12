@@ -47,7 +47,7 @@ flowchart TB
 
     subgraph TIER2["【第 2 层】Bridging Contract 桥接协议层 (Contract Layer)"]
         direction LR
-        RPC_DESK["桌面端 JSON-RPC<br/>(licoup.stdio.v1 方法帧)"]:::box
+        RPC_DESK["桌面端 JSON-RPC<br/>(2.0，经 stdio 传输)"]:::box
         RPC_MOBILE["移动端 C-ABI FFI<br/>(Platform Bridges 命令)"]:::box
         RPC_OBSERVER["双向 Observer 事件流<br/>(实时 Parts · 状态机步进)"]:::box
     end
@@ -114,7 +114,7 @@ flowchart TB
 
 ## 2. L1-L5 五层目标架构 (Target Architecture)
 
-基于对 16 份审计报告、50+ 编目缺陷的系统性分析，对话流程中断的根因是**权威分裂——多个独立合成器争夺同一产物的写权限**（如"回合是否结束"、"当前进度前缀"、"是否正在等待用户交互"等）。目标架构引入 5 个专属层，每层独占特定产物的生产权威：
+当多个独立合成器争夺同一状态（如回合是否结束、当前进度前缀、是否正在等待用户交互）的写权限时，**权威分裂**会导致对话流程中断。目标架构引入 5 个专属层，每层独占特定产物的生产权威：
 
 ```mermaid
 flowchart TB
@@ -245,7 +245,7 @@ Conversation 作为一个垂直业务切片，在水平四层中均有明确的�
 
 ### ② 第 2 层：Bridging Contract 桥接协议层（Contract Layer）
 - **通信通道**：
-  - 桌面端：`licoup.stdio.v1` 强类型 JSON-RPC 方法帧；
+  - 桌面端：经 stdio 传输的 JSON-RPC 2.0 方法调用；
   - 移动端：C-ABI 跨语言内存安全 FFI 命令。
 - **数据穿透保证**：
   - 完整透传 `(Principal + Profile + Event)` 强类型数据载荷；

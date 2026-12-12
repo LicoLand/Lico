@@ -49,16 +49,16 @@ the Conversation domain.
 
 ## Persistent methods and streams
 
-Any method in `licoup commands` → `rpc.methods` is callable through:
+For native host methods such as `catalog.status`, use:
 
 ```sh
 licoup rpc call METHOD --stdin-json true < params.json
 ```
 
-The body is the method's native `params` object. For the generic `execute`
+The body is the method's native `params` object. For the generic `cli.execute`
 method it also contains `args`, the registered command argument array.
 `rpc call` validates the generated method before opening a host connection.
-It prints original `licoup.stdio.v1` NDJSON frames, flushes events as they
+It prints the host’s original JSON-RPC 2.0 frames as NDJSON, flushes events as they
 arrive, and finishes on the response or terminal frame. The existing per-frame
 protocol bound applies; no total-output cap or task deadline is added.
 Disconnecting an observer does not send an interrupt to the Agent.
@@ -99,7 +99,7 @@ Rust workspace.
 | Concern | Source |
 | --- | --- |
 | Admission, help, and command catalog | `crates/licoup/src/ffi/commands/mod.rs` (LicoUp-CLI) |
-| Generated RPC method authority | `schemas/conversation_protocol/conversation_protocol.schema.json` |
+| Generated RPC method authority | `crates/licoup/src/contracts/conversation_protocol.rs` (LicoUp-CLI) |
 | CLI request projection | `crates/licoup/src/ffi/commands/native_rpc.rs` (LicoUp-CLI) |
 | Native host frames and stream output | `crates/licoup/src/platform/conversation_host_client.rs` (LicoUp-CLI) |
 | Native executable and host startup | `crates/licoup/src/bin/licoup.rs` and `bin/licoup/conversation_host.rs` (both LicoUp-CLI) |

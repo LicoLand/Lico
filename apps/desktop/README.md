@@ -4,9 +4,8 @@ English (normative) · [简体中文](README.zh-CN.md)
 
 LicoUp is a local-first open-source desktop client. Its product
 boundary is owned by [`PRODUCT.md`](../../PRODUCT.md) and
-[`CLIENT-DESKTOP.md`](../../docs/functionality/CLIENT-DESKTOP.md). The Android
-and iOS implementations live in the sibling LicoUp-Android and LicoUp-iOS
-repositories; this tree carries only the macOS, Windows, and Linux shell.
+[`CLIENT-DESKTOP.md`](../../docs/functionality/CLIENT-DESKTOP.md). This tree
+contains the desktop shell for macOS, Windows, and Ubuntu.
 
 ## Local verification
 
@@ -21,11 +20,12 @@ or `--cli-repo`. To use an already-built matching CLI library test executable,
 set `LICOUP_REPLAY_HARNESS`; otherwise Cargo runs the CLI's test-only recorder
 on temporary fixture copies (`LICOUP_CLI_REPO` selects the checkout for a standalone run).
 
-For a real conversation check, add `--live-local-llm`. Desktop sends a receipt prompt
+For a real conversation check, start Ollama on `127.0.0.1:11434` with the
+`gemma4:e4b` model installed, then add `--live-local-llm`. Desktop sends a receipt prompt
 through its controller and `licoup serve --stdio` to the built-in Lico Agent. A private
 loopback gateway forwards to Ollama `gemma4:e4b` with `think: false`; both the model
 response and Desktop's completed turn must contain the receipt. No remote provider
-or credentials are used. The verifier stops only a model service it started.
+or credentials are used, and the verifier leaves your running Ollama service untouched.
 
 `--smoke-adapters` also probes the selected executable over its native read-only
 interface. A missing executable, unsupported identity exchange or mismatched
@@ -66,8 +66,8 @@ The default interface contains only these user scenarios:
 ACP and MCP are built-in protocol-adaptation foundations, not separate
 navigation entries.
 
-`Devices` sessions execute on the client-owned `licoarc-client` line and are
-carried through the implemented candidate `licoarc.relay.v1` outer adapter.
+`Devices` sessions use `licoarc-client` to connect to an explicitly configured
+`BadTower.js` station over the candidate `licoarc.mailbox.v1` subprotocol.
 Lico Arc Protocol owns stable wire-observable Pairwise Protection, Generic
 Message, Reliable Exchange, negotiation, and Transport Profile semantics while
 LicoUp continues to own its private keys, Provider configuration, plaintext,
@@ -138,7 +138,6 @@ into the VM.
 npm run client:get
 npm run client:analyze
 npm run client:test
-npm run client:native:test
 ```
 
 Run the desktop client:
@@ -152,45 +151,23 @@ cache location must be overridden, use the supported `LICO_CLIENT_*_CACHE`
 environment variables and placeholder paths such as `<cache-root>`; never put
 a workstation path in documentation, logs, or evidence.
 
-## Minimum Regression Closure
+## Verification
 
-Select the affected module during development:
-
-```bash
-npm run client:regression:list
-npm run client:regression -- --changed-from <ref> --dry-run
-npm run client:regression -- --module <module-id>
-```
-
-After all targeted checks and acceptance work pass, run the required source
-policy once and only the affected technology lane:
-
-```bash
-npm run client:gate:source
-npm run client:gate:flutter         # Flutter changes only
-npm run client:gate:rust            # Rust changes only
-npm run client:gate:dependencies    # dependency changes only
-npm run client:gate:release-policy  # release-policy changes only
-```
-
-The source policy requires only Node and does not install Flutter or Rust
-toolchains. Technology lanes are independent and may run in parallel;
-do not chain unaffected platforms. Architecture, ACP/MCP, conversation, skill,
-usage, backup, endpoint protection, and platform adapters use their registered
-module-specific regression entry points.
+From the repository root, use `npm run verify:scoped -- --base origin/nightly --plan`
+to list the checks affected by your changes. Replace `--plan` with `--run` to
+execute them. Before submitting, run `npm run verify`: it runs `guard:no-slop`,
+`client:format:check`, `client:analyze`, and `client:test`.
 
 ## Build And Packaging
 
 ```bash
-npm run client:package:plan
-npm run client:build -- --platform macos
-npm run client:build -- --platform windows
-npm run client:build -- --platform linux
+npm run client:package -- --platform macos --mode release --dry-run
+npm run client:package -- --platform macos --mode release
 ```
 
-`client:build` is the only build entry. It automatically removes inactive
-compiler output and temporary Flutter build caches without removing runnable
-or packaged output needed by installers.
+Select `windows` or `linux` instead on the corresponding host. A local package
+is not a signed release. For the macOS preflight, signing, and publication
+steps, follow the [release guide](../../docs/releases/PROMOTION-GATES.md).
 
 Builds for macOS, Windows, and Ubuntu; ordinary verification;
 GitHub Release; and each platform store are independent claims. Missing
@@ -200,6 +177,4 @@ platform.
 
 Public artifacts contain only the minimum digest, signature or proof, and
 public verification material needed by consumers; they exclude user and
-client runtime information. Each GitHub Release dispatch selects one supported
-target. Different targets may build concurrently; only the same-tag asset
-manifest update is briefly serialized.
+client runtime information.

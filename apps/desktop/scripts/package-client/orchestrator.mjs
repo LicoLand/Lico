@@ -65,10 +65,14 @@ export function packageClient(
   }
 
   preflight(options);
+  return buildPackage(config, selected, skipped, options, emit);
+}
+
+async function buildPackage(config, selected, skipped, options, emit) {
   const capturedSource = captureReleaseSourceState(options);
   const flutterBuildAttempted = !options.skipFlutterBuild;
   try {
-    const cliRelease = stageNativeSidecars(selected, options);
+    const cliRelease = await stageNativeSidecars(selected, options);
     // Optional release tools are target-catalog capabilities, never bundle resources.
     // Platforms without such a declaration do not execute this build stage.
     const releaseTool = selectReleaseToolDescriptor(options.platform);
@@ -164,8 +168,6 @@ function packageSuccessRecord(result, options) {
       ? publicWorkspacePath(result.windowsManifestPath)
       : "",
     installed: Boolean(result.installedAppPath),
-    // The CLI release identity, and whether its digest pin was verified or
-    // skipped by the local archive override.
     cliRelease: result.cliRelease,
     packagedArtifactRefs: result.copiedArtifacts.map((artifact) =>
       publicWorkspacePath(artifact, "<packaged-artifact>"),

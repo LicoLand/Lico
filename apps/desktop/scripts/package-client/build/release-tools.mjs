@@ -13,11 +13,11 @@ import {
   binarySuffix,
   nativeArtifactsDirectory,
 } from "./native.mjs";
-import { CLI_RELEASE_MIGRATION_TOOL } from "../cli-release/release-pin.mjs";
+import { CLI_RELEASE_MIGRATION_TOOL } from "../cli-release/targets.mjs";
 import { clientProductIdentity } from "../product-identity.mjs";
 
 // The standalone migration tool is a release asset, not a bundle resource. Its
-// binary arrives in the pinned LicoUp-CLI release archive beside the sidecars
+// binary arrives in the signed LicoUp-CLI release archive beside the sidecars
 // and is taken only from that staged release; it is staged outside every
 // bundle so a permanent client installation never carries a migrator and the
 // running client never selects one. The release target catalog picks the

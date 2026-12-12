@@ -5,8 +5,7 @@
 LicoUp 是本地优先的开源桌面客户端。产品范围以
 [`PRODUCT.md`](../../PRODUCT.md) 和
 [`CLIENT-DESKTOP.md`](../../docs/functionality/CLIENT-DESKTOP.md) 为准。
-Android 与 iOS 实现位于兄弟仓库 LicoUp-Android 与 LicoUp-iOS；本仓库只
-承载 macOS、Windows 和 Linux 外壳。
+本目录包含面向 macOS、Windows 和 Ubuntu 的桌面客户端外壳。
 
 ## 默认产品范围
 
@@ -30,8 +29,8 @@ Android 与 iOS 实现位于兄弟仓库 LicoUp-Android 与 LicoUp-iOS；本仓�
 
 ACP 与 MCP 是内置协议适配基础，不占用独立导航入口。
 
-`Devices` 会话运行在客户端自有 `licoarc-client` 线路上，并由已实现的候选
-`licoarc.relay.v1` 外层 adapter 承载。Lico Arc Protocol 拥有线上可观测的
+`Devices` 会话通过 `licoarc-client` 和候选子协议 `licoarc.mailbox.v1` 连接到
+显式配置的 `BadTower.js` 通讯站。Lico Arc Protocol 拥有线上可观测的
 Pairwise Protection、Generic Message、Reliable Exchange、协商与 Transport
 Profile 语义；LicoUp 继续拥有自己的私钥、Provider 配置、明文、历史、备份、
 信任决定、审批和本地效果。
@@ -81,7 +80,6 @@ canonical Conversation Event 是持久重放权威，每个活动轮次的 16 Mi
 npm run client:get
 npm run client:analyze
 npm run client:test
-npm run client:native:test
 ```
 
 启动桌面端：
@@ -94,45 +92,26 @@ npm run client:run:macos
 `LICO_CLIENT_*_CACHE` 环境变量，并用 `<cache-root>` 一类占位路径，不把工作站路径写入
 文档、日志或证据。
 
-## 最小回归闭环
+## 验证
 
-开发期先选择受影响模块：
+从仓库根目录运行 `npm run verify:scoped -- --base origin/nightly --plan` 可列出改动影响的检查；
+把 `--plan` 换成 `--run` 即可执行。提交前运行 `npm run verify`，它会依次执行
+`guard:no-slop`、`client:format:check`、`client:analyze` 和 `client:test`。
 
-```bash
-npm run client:regression:list
-npm run client:regression -- --changed-from <ref> --dry-run
-npm run client:regression -- --module <module-id>
-```
-
-所有模块快测与定向验收均确认有效后，运行一次必需的源码策略，并且只运行受影响的
-技术通道：
-
-```bash
-npm run client:gate:source
-npm run client:gate:flutter         # 仅 Flutter 改动
-npm run client:gate:rust            # 仅 Rust 改动
-npm run client:gate:dependencies    # 仅依赖改动
-npm run client:gate:release-policy  # 仅发布策略改动
-```
-
-源码策略只需要 Node，不安装 Flutter 或 Rust 工具链。各技术通道彼此独立并
-可并行；不要串联未受影响平台。架构、ACP/MCP、对话、技能、用量、备份、端点保护
-和各平台适配分别使用模块目录登记的专属回归入口。
+如需验证真实会话，先在 `127.0.0.1:11434` 启动已安装 `gemma4:e4b` 的 Ollama，
+再运行 `npm run verify:scoped -- --run --live-local-llm`。此检查不访问远程模型，也不会关闭你已启动的服务。
 
 ## 构建与打包
 
 ```bash
-npm run client:package:plan
-npm run client:build -- --platform macos
-npm run client:build -- --platform windows
-npm run client:build -- --platform linux
+npm run client:package -- --platform macos --mode release --dry-run
+npm run client:package -- --platform macos --mode release
 ```
 
-`client:build` 是唯一构建入口。它会自动清理空闲的编译产物和临时 Flutter 构建缓存，
-但不会删除安装流程所需的可运行或已打包产物。
+在相应宿主上可将平台换为 `windows` 或 `linux`。本地打包不等于签名发行。
+macOS 预检、签名与发布步骤见[发布指南](../../docs/releases/PROMOTION-GATES.zh-CN.md)。
 
 macOS、Windows 和 Ubuntu 的构建、普通验证、GitHub Release 以及各平台
 商店发布是互相独立的声明。缺少某个商店的发布身份或签名条件，只阻断该渠道，不阻断
 源码开发、普通构建或其它已验证平台。公开制品只包含消费者验证所需的最小摘要、签名
-或证明及公开验证材料，不包含用户或客户端运行信息。每次 GitHub Release 调度只选择
-一个受支持目标；不同目标可并行构建，仅同一标签的资产清单追加操作短暂串行。
+或证明及公开验证材料，不包含用户或客户端运行信息。

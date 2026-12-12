@@ -8,12 +8,20 @@ feature for important work.
 
 ## Start the client
 
-Install Node.js 22 or 24, Flutter stable, and Rust stable. Then run:
+Install Node.js 22 or 24 and Flutter stable. To develop on an Apple silicon
+Mac with the matching stable CLI, run these commands from the repository root:
 
 ```bash
 npm ci
 npm run client:get
+npm run client:stage:cli
 ```
+
+Staging verifies the official stable `LicoLand/LicoUp-CLI` release `v<version>`
+for the `productVersion` in `tools/client-version.json`. If that archive is
+unavailable, you can skip staging and set `LICOUP_CLI_BIN` to a matching
+development build of `licoup` for a local macOS launch only.
+[Release packaging](../releases/PROMOTION-GATES.md) accepts no CLI overrides.
 
 Common launch and build commands are:
 
@@ -23,14 +31,9 @@ npm run client:package -- --platform macos    # on an Apple silicon Mac
 npm run client:package -- --platform windows  # on a Windows host (windows-x64)
 ```
 
-The Android and iOS implementations live in the sibling LicoUp-Android and
-LicoUp-iOS repositories.
-
-The single build entry automatically reclaims inactive compiler output and
-temporary Flutter build caches. Runnable and packaged output remains available
-for installation, including the macOS Applications workflow.
-
-A command being present does not mean that its platform is fully supported.
+These commands target the desktop client, not mobile devices. Packaging on
+Windows or Ubuntu requires the same CLI release to provide an archive for that target; a build
+command alone does not establish platform support.
 
 ## Work with local agents
 
@@ -246,13 +249,11 @@ Do not attach raw logs, histories, paths, or device details to a public issue.
 
 ## Preview a protected transfer to another client
 
-This flow uses the
-[current retiring endpoint-protection Preview](../STATUS.md). It can be
-carried through the candidate `licoarc.relay.v1` outer adapter, and one bounded
-two-fresh-endpoint scenario has been locally verified through an actual
-BadTower candidate. This does not establish a Published Lico Arc Protocol
-Line, stable neutral-station support, release, or hosted operation. Only use
-the protected peer flow for test or explicitly accepted preview content:
+This [preview](../STATUS.md) uses `licoarc-client` and the candidate
+`licoarc.mailbox.v1` subprotocol. Configure a `BadTower.js` candidate station;
+no hosted station is supplied. The earlier local exchange with a BadTower
+candidate used a different adapter and does not establish release support for
+this one. Use test content or content you explicitly accept for the preview:
 
 1. Choose the receiving LicoUp client.
 2. Review the exact message or file and its destination.
@@ -262,10 +263,7 @@ the protected peer flow for test or explicitly accepted preview content:
 
 The current transport is not trusted with plaintext. LicoUp sends it only
 encrypted content and the minimum routing data needed for the transfer.
-Changing the peer or content requires a new approval. The current inner
-preview is not a Lico Arc Profile and has no future compatibility promise; it
-is to be retired directly when a complete pinned Lico Arc Protocol Line
-replaces it.
+Changing the peer or content requires a new approval.
 
 ## Verify a release file
 

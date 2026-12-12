@@ -7,12 +7,19 @@ LicoUp 仍处于早期 Alpha 阶段。在重要场景中使用某个平台或功
 
 ## 启动客户端
 
-请先安装 Node.js 22 或 24、Flutter stable 和 Rust stable，然后运行：
+请先安装 Node.js 22 或 24 和 Flutter 稳定版。在 Apple 芯片 Mac 上使用与桌面端
+同版本的稳定版 CLI 开发时，从仓库根目录运行：
 
 ```bash
 npm ci
 npm run client:get
+npm run client:stage:cli
 ```
+
+暂存时会校验 `LicoLand/LicoUp-CLI` 的官方稳定版 `v<version>`，其中 `<version>`
+取自 `tools/client-version.json` 的 `productVersion`。若对应归档不可用，仅在 macOS
+本地开发启动时可跳过暂存，将 `LICOUP_CLI_BIN` 指向版本匹配的 `licoup` 开发构建。
+[发布打包](../releases/PROMOTION-GATES.zh-CN.md) 不允许替换 CLI。
 
 常用启动和构建命令：
 
@@ -22,12 +29,8 @@ npm run client:package -- --platform macos    # 在 Apple silicon Mac 上
 npm run client:package -- --platform windows  # 在 Windows 主机上（windows-x64）
 ```
 
-Android 与 iOS 实现位于兄弟仓库 LicoUp-Android 与 LicoUp-iOS。
-
-这个唯一构建入口会自动回收空闲的编译产物和临时 Flutter 构建缓存，同时保留可运行及
-可打包产物供安装流程使用，包括 macOS Applications 安装流程。
-
-存在构建命令，不代表对应平台已经完整支持。
+这些命令用于桌面客户端，不用于移动设备。在 Windows 或 Ubuntu 上打包时，同版本的
+CLI 必须提供对应目标平台的归档。存在构建命令并不代表该平台已获支持。
 
 ## 使用本机智能体
 
@@ -191,10 +194,10 @@ LicoUp Adaptive Bridge 负责针对该目标的交互适配。只有目录条目
 
 ## 预览发往另一个客户端的受保护传输
 
-该流程使用[当前正在退役的端点保护预览](../STATUS.zh-CN.md)，可以通过候选
-`licoarc.relay.v1` 外层 adapter 承载，并已有一项有界双全新端点场景通过实际
-BadTower 候选完成本机验证。这不建立已发布 Lico Arc Protocol Line、稳定中立
-通讯站支持、产品发布或托管运营。只应用于测试内容或用户明确接受的预览内容：
+[预览功能](../STATUS.zh-CN.md)使用 `licoarc-client` 和候选子协议 `licoarc.mailbox.v1`。
+请自行配置 `BadTower.js` 候选通讯站；客户端不提供托管通讯站。早期与 BadTower 候选
+通讯站的本机交换使用的是另一套适配器，不能证明当前适配器已达到发布要求。
+请只使用测试内容或你明确同意用于预览的内容：
 
 1. 选择接收内容的 LicoUp 客户端。
 2. 检查具体消息或文件以及目标客户端。
@@ -203,9 +206,7 @@ BadTower 候选完成本机验证。这不建立已发布 Lico Arc Protocol Line
 5. 接收客户端校验并解密。
 
 LicoUp 不信任当前运输服务处理明文，只向它发送密文和完成本次传输所需的最少
-路由信息。更换目标或修改内容后，必须重新确认。当前内层预览不是 Lico Arc
-Profile，也不承诺未来兼容；完整固定 Lico Arc Protocol Line 替换它时会直接
-退役。
+路由信息。更换目标或修改内容后，必须重新确认。
 
 ## 校验发布文件
 

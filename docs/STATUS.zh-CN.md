@@ -24,10 +24,10 @@
 | --- | --- | --- |
 | 本机智能体发现与会话 | 源码中已实现 | 桌面与原生客户端包含本机和明确配置的智能体适配及会话流程。 |
 | 统一 Conversation 后端 | 源码中已实现 | Rust 以一个带索引的 SQLite/WAL 存储作为单聊与群聊、对等 Human/Agent Membership、显式 Assistant 指定、带版本的每 Membership Profile intent、结构化 Event/Part、拓扑中立的不可变 Graph 快照及私有运行时绑定的唯一权威。生成的 Rust/Dart 契约与群聊界面投影同一组封闭事实。归档一个群聊会在一个事务中级联归档其整棵 Continuity 子会话子树，并把该群真正涉及的成员原生会话全部标记为已归档——浏览目录从此不再展示它们，而各 Agent 自己的磁盘历史从不删除；带 `reopen` 时，同一事务创建全新的后续会话（同名、同成员、同 Assistant 资料，静默复制、不产生成员进出事件），并以一条纯文本 `conversation-reset` 通知开启它，被退役的原生 transport 在响应路径之外断开。唯一的例外是保留的默认本地群聊：它不可能保持归档状态，因此归档请求会原地重置它——子会话与成员原生会话同样归档、可见 Event 历史按 `conversation.clear` 相同的在途拒绝规则清空、Assistant membership 轮换，并以一条 `conversation-reset` 通知重新开启同一个仍处于活跃与置顶的会话——后续会话与重复副本都不会产生。`conversation.clear` 仍用于原地清空一个群的 Event 历史；进行中的 turn 或未 finalize 的 Event 会拒绝该写入。 |
-| Assistant 工作流与下属智能体 MCP | 源码中已实现 | [Assistant 工作流](functionality/USER-GUIDE.zh-CN.md)使用原生 CLI。独立的[下属智能体 MCP 适配器](protocols/subagent-mcp.zh-CN.md)通过通用本地 MCP 入口（`licoup mcp stdio`）和可选 `org.licoland.feature.mcp` 服务暴露五个 subagent 操作；`LicoUp-Plugins`（`codex-plugin`）已退役。持久化 Conversation 宿主仍是 run、turn 与 transcript 属主。 |
+| Assistant 工作流与下属智能体 MCP | 源码中已实现 | [Assistant 工作流](functionality/USER-GUIDE.zh-CN.md)使用原生 CLI。独立的[下属智能体 MCP 适配器](protocols/subagent-mcp.zh-CN.md)通过通用本地 MCP 入口（`licoup mcp stdio`）和可选 `org.licoland.feature.mcp` 服务暴露五个 subagent 操作。持久化 Conversation 宿主仍是 run、turn 与 transcript 属主。 |
 | 纯工作流编译器与 machine | 源码中已实现；定向测试通过 | `licoup-workflow` 拥有现有定义、诊断、不可变编译索引和纯状态转换机，native 导入、预检和执行直接消费它。历史路由转换留在数据/包边界，并有身份保留测试。队列控制、计划缓存、后继交接及分发二进制验证尚待完成；见[工作流控制](architecture/ASSISTANT-WORKFLOW-CONTROL.zh-CN.md)。 |
 | Assistant 适配与 target 加载 | 源码中已实现，发布证据未验证 | 群聊“自动适配”通过与一对一相同的 Membership 作用域原生通道寻址指定 Assistant。Acativa 角色与 Assistant model 目录使用一次有界并发的 Rust 选中 target batch。DeepSeek Harness 通过官方 SDK JSON-RPC carrier 打包，且只声明原生协议实际提供的能力；readiness 仍为 unverified。 |
-| Gateway Runtime（LLM + Communication Channel） | 源码中已实现 | 单一 `licoup` 进程（`gateway run`）托管 LLM Gateway 回环层与 Telegram Communication Channel（已配对私聊、`/agent` `/session`、conversation lane）。verified readiness 变更走局部热加载（`gateway inventory reload` / `inventory.sock`：新 ready 准入，绑定/会话保留，不重启进程）。`gateway` CLI 驱动生命周期。Channel 仅私聊；发布证据尚未包含对真实 BotFather bot 的验证。 |
+| Gateway Runtime（LLM + Communication Channel） | 源码中已实现 | `licoup gateway run` 提供回环 LLM 网关服务。可选的 `lico-telegram-channel` 进程处理已配对的私聊以及 `/agent` 和 `/session` 命令。verified readiness 变更走局部热加载（`gateway inventory reload` / `inventory.sock`：新 ready 准入，绑定/会话保留，不重启进程）。`gateway` CLI 驱动生命周期。Channel 仅私聊；发布证据尚未包含对真实 BotFather bot 的验证。 |
 | 技能、本机智能体历史、备份与用量 | 源码中已实现 | 当前第一阶段存在相应本机客户端模块。 |
 | 可信历史与恢复核心 | 已测试的服务商中立核心 | 核心覆盖服务商授权、无需调用恢复密钥的默认可读历史路径、显式客户端加密选择、全部保留且可用对象的恢复、不可用对象处理、通讯站排除，以及与身份恢复的分离。当前没有云端登录、厂商 adapter、实时同步或 UI 接线。 |
 | 完整 Lico Arc 端点 Protocol Line | 未实现 | LicoUp 当前没有可执行的 Lico Arc 自有 Pairwise Protection、Generic Message、Reliable Exchange、协商或 Transport Profile。下方候选外层信封 adapter 不是这条完整端点线路。 |
@@ -67,10 +67,9 @@
 
 | 维度或渠道 | 状态 |
 | --- | --- |
-| 产品版本元数据 | `0.3.1`（build 4），由 `tools/client-version.json` 拥有 |
-| 当前受治理版本 | `0.3.1`；其 `CHANGELOG.md` 条目记录本次交付 |
-| 已归档发布历史 | `CHANGELOG.md` 在更早的 `0.3.0` 与 `0.2.x` 条目之上记录 `0.3.1` 条目 |
-| GitHub Release 发布 | 待发布 `v0.3.1` |
+| 源码版本 | `0.4.0`（构建号 6），见 [`tools/client-version.json`](../tools/client-version.json) |
+| 变更记录 | [更新日志](../CHANGELOG.md) |
+| 已发布构建 | [GitHub Releases](https://github.com/LicoLand/LicoUp/releases) |
 | 平台商店发布 | 未声明 |
 
 版本元数据与其 CHANGELOG 条目记录交付内容，不等于每个渠道的发布都已完成。
@@ -80,7 +79,7 @@
 ## 支持
 
 - 平台与 adapter 支持以 `tools/agent-conversation-readiness.json` 中的准确生成
-  适配行与受治理平台发布面为准（当前 `macos-arm64` 客户端 shell 为“支持”、
+  适配行及 `tools/client-support-matrix.json` 中的平台目标为准（当前 `macos-arm64` 客户端 shell 为“支持”、
   `devices` 为“预览”；智能体适配器为 `0/12` 已验证）。
 - “支持”只表示具名当前检查接受该目标，不代表可分发或已上架。
 - “预览”表示能力仍在变化，不是稳定互操作声明。

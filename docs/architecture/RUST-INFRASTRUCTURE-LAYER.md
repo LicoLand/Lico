@@ -88,7 +88,7 @@ flowchart TB
 - **Implementation Highlights**:
   - **HTTP / SSE Client**: High-throughput, backpressure-aware client for SSE streaming and vendor APIs.
   - **Secure Batch SSH Tunnels**: Launches system SSH in batch mode (`ssh -o BatchMode=yes -o StrictHostKeyChecking=yes`) for VM and remote agent bridges.
-  - **P2P Encrypted Envelopes**: Implements `licoarc.relay.v1` 5-field envelope framing and zero-trust relay interactions.
+  - **P2P Encrypted Envelopes**: Devices uses `licoarc-client` over `licoarc.mailbox.v1` to exchange protected messages through an untrusted candidate station.
 - **Invariants**:
   - Manages byte/frame IO and connection lifecycles without inspecting semantic business state.
 

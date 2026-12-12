@@ -8,7 +8,9 @@ state projection. The Rust sources for the native-side layers (`crates/` paths b
 in the LicoUp-CLI repository, which owns the Rust workspace.
 
 **Authority**: This specification owns the data-flow contract between layers. Each layer's
-internal implementation is owned by its respective code module.
+internal implementation is owned by its respective code module. The Command and StateDelta
+examples describe the proposed binding, not the current wire API. For shipped commands,
+notifications and cancellation, see [Desktop client and native CLI](CLIENT-NATIVE-INTERACTION.md).
 
 ---
 
@@ -359,7 +361,9 @@ Frame {
 
 ### Codegen Contract
 
-- Schema definition location: `schemas/conversation_protocol/`
+- The proposed Command/StateDelta schema is not a shipped contract. Current bridge DTO
+  schemas live in `schemas/client_bridge/`; the desktop method list is in
+  `apps/desktop/lib/src/contracts/generated/conversation_protocol.g.dart`.
 - Generates Dart: typed Command builders + ConversationDelta decoders
 - Generates Rust: typed Command decoders + ConversationDelta builders
 - Schema changes require version bump; mismatched frames rejected at L2
@@ -807,7 +811,7 @@ Extending to `Vec<TurnState>` requires only a delta enum addition, not an archit
 
 ## Implementation Priority
 
-1. **Schema + Codegen** — Define `schemas/conversation_protocol/` and generate both sides
+1. **Schema + Codegen** — Specify the proposed Command and StateDelta types on both sides
 2. **L3 Projection completeness** — Ensure every Rust state change emits projection
 3. **L5 Settlement rules** — Remove false-completion/false-failure logic
 4. **L6 Faithful rendering** — Delete Flutter state fabrication

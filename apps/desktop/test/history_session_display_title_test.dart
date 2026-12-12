@@ -8,8 +8,8 @@ void main() {
 
   test('keeps human-readable titles untouched', () {
     expect(
-      historySessionDisplayTitle('阅读这份规划，转换成 Better Plan', fallback: fallback),
-      '阅读这份规划，转换成 Better Plan',
+      historySessionDisplayTitle('阅读这份规划，整理成 Markdown', fallback: fallback),
+      '阅读这份规划，整理成 Markdown',
     );
     expect(
       historySessionDisplayTitle('  Fix the sidebar  ', fallback: fallback),

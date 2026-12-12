@@ -2,17 +2,18 @@ name: verify
 
 on:
   pull_request:
+    branches: [nightly, main, release]
   push:
-    branches:
-      - nightly
-      - main
-      - release
+    branches: [nightly, main, release, macos-release-candidate, 'release-candidate/**']
 
 permissions:
   contents: read
 
 jobs:
-  verify:
+  verify-core:
+    if: >-
+      (github.event_name == 'push' && (github.ref_name == 'nightly' || github.ref_name == 'main')) ||
+      (github.event_name == 'pull_request' && (github.base_ref == 'nightly' || github.base_ref == 'main'))
     runs-on: macos-26
     steps:
       - name: Checkout Repository
@@ -30,14 +31,50 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Stage pinned LicoUp CLI for contract tests
+      - name: Verify source and release contracts
+        run: |
+          npm run guard:no-slop
+          node tools/scripts/macos-release/gate-source.mjs
+          node tools/scripts/macos-release/gate-release-policy.mjs
+          node --test apps/desktop/scripts/package-client/*.test.mjs tools/scripts/macos-release/release.test.mjs
+
+      - name: Format and Analyze Desktop
+        working-directory: apps/desktop
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed lib test
+          flutter analyze
+
+  verify:
+    if: >-
+      (github.event_name == 'push' && (github.ref_name == 'release' ||
+      github.ref_name == 'macos-release-candidate' || startsWith(github.ref_name, 'release-candidate/'))) ||
+      (github.event_name == 'pull_request' && github.base_ref == 'release')
+    runs-on: macos-26
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.2'
+          channel: 'stable'
+          cache: true
+
+      - name: Verify and stage the same-version signed LicoUp CLI for contract tests
         run: npm run client:stage:cli
 
       - name: Verify release inputs and bundle identity
         run: |
           node tools/scripts/macos-release/gate-source.mjs
           node tools/scripts/macos-release/gate-release-policy.mjs
-          LICOUP_CLI_BIN="$GITHUB_WORKSPACE/build/native-artifacts/macos-arm64/licoup" node --test tools/scripts/macos-release/release.test.mjs
+          LICOUP_CLI_BIN="$GITHUB_WORKSPACE/build/native-artifacts/macos-arm64/licoup" node --test apps/desktop/scripts/package-client/*.test.mjs tools/scripts/macos-release/release.test.mjs
 
       - name: Format, Analyze & Test Desktop
         run: |

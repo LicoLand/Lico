@@ -27,10 +27,10 @@ readiness details remain authoritative in
 | --- | --- | --- |
 | Local-agent discovery and conversation | implemented in source | Desktop and native client code contains local and explicitly configured agent adapters and conversation flows. |
 | Canonical Conversation backend | implemented in source | Rust owns one indexed SQLite/WAL authority for one-to-one and group Conversations, peer Human/Agent Memberships, the explicit Assistant designation, revisioned per-Membership Profile intent, structured Events/Parts, topology-neutral immutable Graph snapshots, and private runtime bindings. Generated Rust/Dart contracts and the group Conversation UI project the same closed facts. Archiving a group Conversation cascades in one transaction to its whole Continuity child subtree and marks every member native session the group involved as archived, so browse catalogs stop surfacing them while the agents' own on-disk history is never deleted; with `reopen` the same transaction creates a fresh successor Conversation — same title, members, and Assistant profile, copied silently without member-churn events — and opens it with one plain `conversation-reset` notice, while the retired native transports are disconnected off the response path. The reserved default local group is the one exception: it can never stay archived, so an archive request resets it in place — children and member native sessions archived the same way, visible Event history cleared with the same in-flight refusal as `conversation.clear`, Assistant membership rotated, and one `conversation-reset` notice reopening the same active, pinned Conversation — so no successor or duplicate ever survives. `conversation.clear` remains for emptying one group's Event history in place; an in-flight turn or unfinalized Event refuses the write. |
-| Assistant workflow and Subagent MCP | implemented in source | [Assistant workflows](functionality/USER-GUIDE.md) use the native CLI. The independent [Subagent MCP adapter](protocols/subagent-mcp.md) exposes the five subagent operations via the generic local MCP entrypoint (`licoup mcp stdio`) and optional `org.licoland.feature.mcp` service; `LicoUp-Plugins` (`codex-plugin`) is retired. The persistent Conversation host remains the run, turn, and transcript owner. |
+| Assistant workflow and Subagent MCP | implemented in source | [Assistant workflows](functionality/USER-GUIDE.md) use the native CLI. The independent [Subagent MCP adapter](protocols/subagent-mcp.md) exposes the five subagent operations via the generic local MCP entrypoint (`licoup mcp stdio`) and optional `org.licoland.feature.mcp` service. The persistent Conversation host remains the run, turn, and transcript owner. |
 | Pure workflow compiler and machine | implemented in source; targeted tests passed | `licoup-workflow` owns the existing definition, diagnostics, immutable compiler indexes and pure transition machine. Native import, preflight and execution consume it. Historical routing conversion stays at the data/package boundary with identity-preservation tests. Queue control, plan caching, successor handoff and distributed-binary verification remain pending; see [Workflow control](architecture/ASSISTANT-WORKFLOW-CONTROL.md). |
 | Assistant adaptation and target loading | implemented in source, release evidence unverified | Group Automatic adaptation addresses the designated Assistant through the same Membership-scoped native lane as one-to-one chat. Acativa roles and Assistant model catalogs use one selected-target Rust batch with bounded discovery concurrency. DeepSeek Harness is packaged through its official SDK JSON-RPC carrier with only its declared native capabilities; readiness remains unverified. |
-| Gateway Runtime (LLM + Communication Channel) | implemented in source | Single `licoup` process (`gateway run`) hosts the LLM Gateway loopback layer and the Telegram Communication Channel (paired DMs, `/agent` `/session`, conversation lane). Verified readiness changes use partial hot-reload via `gateway inventory reload` / `inventory.sock` (new ready agents admitted; bindings/sessions preserved; no process restart). `gateway` CLI drives lifecycle. DM-only channel; not verified against a live BotFather bot in release evidence. |
+| Gateway Runtime (LLM + Communication Channel) | implemented in source | `licoup gateway run` serves the loopback LLM Gateway. The optional `lico-telegram-channel` process handles paired DMs and the `/agent` and `/session` commands. Verified readiness changes use partial hot-reload via `gateway inventory reload` / `inventory.sock` (new ready agents admitted; bindings/sessions preserved; no process restart). `gateway` CLI drives lifecycle. DM-only channel; not verified against a live BotFather bot in release evidence. |
 | Skill, local-agent history, backup, and usage surfaces | implemented in source | Local client modules exist for these first-stage workflows. |
 | Trusted history and recovery core | tested provider-neutral core | The core covers provider authorization, the default-readable history path without a recovery-key call, explicit client-encryption opt-in, recovery of all retained available objects, unavailable-object handling, Station exclusion, and separation from identity recovery. Cloud login, vendor adapter, live sync, and UI wiring are not present. |
 | Complete Lico Arc endpoint Protocol Line | not implemented | LicoUp currently has no Lico Arc-owned Pairwise Protection, Generic Message, Reliable Exchange, negotiation, or Transport Profile to execute. The candidate outer-envelope adapter below is not that complete endpoint line. |
@@ -80,10 +80,9 @@ hosted operation.
 
 | Dimension or channel | Status |
 | --- | --- |
-| Product version metadata | `0.3.1` (build 4), owned by `tools/client-version.json` |
-| Current governed release | `0.3.1`; its `CHANGELOG.md` entry records the delivery |
-| Archived release history | `CHANGELOG.md` records the `0.3.1` entry above the earlier `0.3.0` and `0.2.x` entries |
-| GitHub Release publication | pending `v0.3.1` |
+| Source version | `0.4.0` (build 6), from [`tools/client-version.json`](../tools/client-version.json) |
+| Change history | [Changelog](../CHANGELOG.md) |
+| Published builds | [GitHub Releases](https://github.com/LicoLand/LicoUp/releases) |
 | Platform-store publication | not claimed |
 
 Version metadata and its CHANGELOG entry record the delivery, not each
@@ -94,8 +93,8 @@ GitHub Release, and store channel is an independent claim.
 ## Support
 
 - Platform and adapter support is limited to the exact generated adapter rows
-  in `tools/agent-conversation-readiness.json` and the governed platform
-  release planes (currently `macos-arm64` client shell `supported`, `devices`
+  in `tools/agent-conversation-readiness.json` and the targets in
+  `tools/client-support-matrix.json` (currently `macos-arm64` client shell `supported`, `devices`
   `preview`; `0/12` agent adapters verified).
 - `supported` means the named current checks accept that target; it does not
   mean distribution or store readiness.

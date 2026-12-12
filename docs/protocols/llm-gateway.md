@@ -176,9 +176,9 @@ registry. OpenCode and Pi apply receive the plan's exact model snapshot through
 private stdin, so upstream catalog drift after preview cannot change confirmed
 content.
 
-Developer one-click helpers (same sidecar semantics):
+From a LicoUp-CLI checkout, run the helper for your agent:
 
 ```bash
-npm run client:opencode:add-gateway
-npm run client:pi:add-gateway
+node tools/scripts/opencode-add-licoup-gateway.mjs  # OpenCode
+node tools/scripts/pi-add-licoup-gateway.mjs        # Pi
 ```

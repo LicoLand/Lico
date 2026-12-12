@@ -3,10 +3,10 @@
 [English（规范版本）](licoarc-station-adapter.md) ·
 简体中文（本地化） · [协议索引](README.md)
 
-本文描述 LicoUp 如何通过客户端自有 adapter，把端点保护内容映射到候选
-`licoarc.relay.v1` 通讯站外层契约。线路权威仍属于 Lico Arc Protocol；
-BadTower 仍是独立实现、明确不可信的通讯站。LicoUp 的运行或发布不依赖这两个
-仓库。
+[当前 Devices 预览](../STATUS.zh-CN.md)通过 `licoarc-client` 和候选子协议
+`licoarc.mailbox.v1` 连接到显式配置的 `BadTower.js` 通讯站。本文记录的是早期
+`licoarc.relay.v1` 适配器及其与 BadTower 候选通讯站的本机交换。五字段信封和当时的
+验证结果均不适用于当前的传输实现。
 
 ## 协议与端点权威
 
@@ -14,10 +14,8 @@ Lico Arc Protocol 拥有所有稳定、线上可观测的 Pairwise Protection、
 Message、Reliable Exchange、协商与 Transport Profile 契约。LicoUp 拥有合规
 本地执行、私钥、Provider 配置、明文、历史、备份、用户信任、审批和本地效果。
 
-[当前正在退役的端点保护预览](../STATUS.zh-CN.md)是 LicoUp 实现，不是
-Lico Arc Profile。它不承诺未来互操作；完整固定 Lico Arc Protocol Line
-替换它时会直接退役。这与下文当前 `licoarc.relay.v1` 外层 adapter 相互独立；
-后者仍是已经实现并在本机验证的候选 adapter。
+早期交换使用 LicoUp 专用的端点保护预览。它不是 Lico Arc Profile，Devices 也不再
+使用它。以下各节描述的是当时的交换过程。
 
 ## 封闭外层边界
 
@@ -33,8 +31,8 @@ Adapter 只生成并接受固定候选定义的五个字段：
 超限值都会关闭失败。外层对象没有明文字段。
 
 端点保护载体是 `ciphertext` 内的一项规范值。LicoUp 把完整外层路由上下文
-绑定为认证数据，并使用 XChaCha20-Poly1305 保护私有头。端点内容继续由当前
-端点保护预览会话与棘轮保护。这些内层载体、会话与棘轮细节描述的是当前
+绑定为认证数据，并使用 XChaCha20-Poly1305 保护私有头。端点内容由当时的
+预览会话与棘轮保护。这些内层载体、会话与棘轮细节描述的是早期的
 LicoUp 预览，不是规范 Lico Arc Pairwise Protection 或 Transport Profile，
 也不是 BadTower 算法。
 
@@ -85,6 +83,4 @@ BadTower，不声明平台支持，也不证明官方网络正在运营。
 ## 迁移状态
 
 退役的客户端专用通讯站信封/API、路由族、服务会话 scope、配置、夹具和文档均已
-移除。不存在双通讯站线路兼容模式或通讯站翻译网关。这项已完成
-的通讯站迁移不表示当前正在退役的端点保护预览已经移除或已被接受为 Lico Arc
-Profile。
+移除。不存在双通讯站线路兼容模式或通讯站翻译网关。早期端点保护预览从未成为 Lico Arc Profile。

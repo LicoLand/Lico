@@ -183,8 +183,20 @@ export function validateReleaseBuildPolicy(options) {
   return true;
 }
 
+export function assertCliReleaseEnvironment(mode, environment) {
+  if (mode === "debug") return;
+  if (environment.LICO_CLI_RELEASE_ARCHIVE?.trim()) {
+    packageFailure("cli_release_local_archive_release_refused");
+  }
+  if (["LICO_CLI_ARTIFACTS_DIR", "LICOUP_CLI_BIN", "LICO_CLIENT_PATH", "LICOUP_CLI_REPO"]
+    .some((key) => environment[key]?.trim())) {
+    packageFailure("cli_release_override_not_permitted");
+  }
+}
+
 export function validatePackagingOptions(options, environment = process.env) {
   validateMacosPackagingHost(options);
+  assertCliReleaseEnvironment(options.mode, environment);
   if (options.platform === "windows") {
     options.targetId ||= String(
       environment.LICO_WINDOWS_TARGET || packageClientRuntime.windowsX64TargetId,

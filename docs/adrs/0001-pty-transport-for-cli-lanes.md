@@ -57,7 +57,7 @@ the Antigravity turn lane:
    session resume mechanics are unchanged.
 8. **Non-unix platforms keep the historical pipe implementation** (a `cfg`
    variant per driver); Windows ConPTY is a separate future lane.
-10. **Registry**: `agent-conversation-drivers.json` flips Antigravity's
+9. **Registry**: `agent-conversation-drivers.json` flips Antigravity's
     `capabilityMatrix.streaming` to `true` and `lifecycleEvidence.accepted` /
     `responding` to `true`. `processing` intentionally stays `false` — every
     driver with `processing: true` emits `agent.turn.processing` evidence;
@@ -112,7 +112,7 @@ fallback keeps the change bounded and reviewable.
 
 ## Implementation evidence
 
-- New module `crates/licoup/src/platform/pty_transport.rs` with 11 unit
+- PTY module (now `crates/licoup-foundation/src/platform/pty_transport.rs` in LicoUp-CLI) with 11 unit
   tests (stripper state machine, incremental streaming, byte-cap truncation,
   EOF/EIO semantics, terminate unblock, stdin write, winsize default).
 - `antigravity_driver/` — 12 tests, including
@@ -122,12 +122,7 @@ fallback keeps the change bounded and reviewable.
 - `runtime_adapters/tests/registry.rs` — profile test asserts
   `capabilityMatrix.streaming == true` for Antigravity and the registry JSON
   keeps `lifecycleEvidence.processing == false`.
-- Gates: `npm run client:native:test` (1678 passed; the 6 failures in
-  `core::secure_mesh_*` / `domain::mobile_relay` are pre-existing at HEAD —
-  verified in a clean worktree — and unrelated to this change),
-  `client:native:clippy` (`-D warnings`), `client:native:fmt:check`,
-  `client:native:smoke` — all green for this change.
+These are Rust tests in LicoUp-CLI, not npm scripts in the desktop checkout.
 
 Current technical facts remain owned by code and the driver registry:
-`resources/agent-conversation-drivers.json` (contract version CL-06) is the
-authority for driver capabilities.
+the desktop projection is [`tools/agent-conversation-drivers.json`](../../tools/agent-conversation-drivers.json).

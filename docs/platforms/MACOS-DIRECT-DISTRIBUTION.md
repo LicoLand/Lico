@@ -12,14 +12,14 @@ and submission model is a different product boundary.
 
 | Requirement | Repository control | Current status |
 | --- | --- | --- |
-| Use `Developer ID Application` for an app distributed outside the Mac App Store | The local platform-channel coordinator verifies the certificate type, team, application identifier, and profile authorization before packaging | Implemented; real release proof pending |
-| Sign every executable, enable Hardened Runtime, include a secure timestamp, and omit `get-task-allow` | Nested code is inventoried and signed before the outer app; post-sign checks require Developer ID, runtime, timestamp, bounded entitlements, and exact nested-code closure | Implemented; real release proof pending |
-| Submit Developer ID software to Apple notarization and staple the ticket | The app and final DMG are submitted with `notarytool`, stapled, revalidated, and assessed with `spctl`; a failure prevents the ready manifest | Implemented; real release proof pending |
+| Use `Developer ID Application` for an app distributed outside the Mac App Store | Before signing, check that the certificate type, team and application identifier match the bundle's provisioning profile | Verification required for each release |
+| Sign every executable, enable Hardened Runtime, include a secure timestamp, and omit `get-task-allow` | Inventory and sign nested code before the outer app; verify the signatures, entitlements, runtime flags, and timestamps on the finished bundle | Required for each release |
+| Submit Developer ID software to Apple notarization and staple the ticket | Submit the app and final DMG separately with `notarytool`, then staple, validate, and assess each with Gatekeeper | Required for each release; the packager does not notarize |
 | Request only resources the macOS app actually needs, and only when the current user action needs them | Camera purpose strings stay out of the macOS target. Automatic discovery probes only the Agent Scan Path Manifest, does not execute third-party Agent binaries at launch, resolves home from the environment (including firmlink-equivalent home paths), and classifies personal library roots, photo/music libraries, network volumes, iCloud containers, and other-app containers lexically without stating them. Token usage waits until Monitoring is opened. Opening an Agent's conversation interface may still read that Agent's own store | Implemented |
-| Accurately disclose privacy behavior and bundled SDK practices | `PrivacyInfo.xcprivacy` and the bilingual privacy policy are inserted only into the macOS app/DMG release path. The manifest declares no tracking or project-operated collection and records the evidenced File Timestamp, System Boot Time, and User Defaults required-reason API uses | Implemented; must be re-audited when dependencies or data flows change |
+| Accurately disclose privacy behavior and bundled SDK practices | The policy gate checks `PrivacyInfo.xcprivacy`; the manifest declares no tracking or project-operated collection and lists File Timestamp, System Boot Time, and User Defaults API reasons. The DMG packager includes the bilingual privacy policy. | Check the disclosures in the finished app and DMG for each release |
 | Protect users from changed or substituted update code | A macOS update must match the installed app's exact Developer ID designated requirement and team and pass code-signing, Hardened Runtime, timestamp, stapled-ticket, and Gatekeeper checks before replacement; the replacement script repeats the checks | Implemented; real update proof pending |
 | Take responsibility for distributed code and dependencies | LicoUp no longer downloads, installs, updates, rolls back, or synchronizes skills. It only discovers local skills and can move a selected local directory to the system Trash. The release bundles the AGPL license, project notice, Flutter/Dart notices, and a target-filtered inventory plus available license texts from the locked Rust dependency graph | Implemented for skills and bundled notices |
-| Keep protected credentials out of source and remote publication jobs | Signing and notarization inputs are local-only, secret-like files are rejected by repository gates and Rulesets, and the old GitHub/local-identity macOS archive and install entry points are disabled | Implemented |
+| Keep protected credentials out of source and remote verification jobs | The verification workflow does not sign or notarize releases. Local install and custody-signing modes do not produce a notarized release. | Required for each release |
 
 ## Direct distribution versus the Mac App Store
 
@@ -47,21 +47,20 @@ following in a single local release run:
 2. Every nested executable and the outer app are signed with Developer ID,
    Hardened Runtime, and a secure timestamp.
 3. The app is notarized, stapled, and accepted by Gatekeeper.
-4. Create the update ZIP only after the app passes Gatekeeper.
-   `tools/scripts/macos-release/write-update-manifest.mjs` verifies the
-   offline-root and online-channel Ed25519 signing keys against
-   `tools/client-update-public-keys.json` and signs the update manifest.
-   Publish the signed manifest as the fifth release asset.
+4. Package that stapled app into the update ZIP and DMG. Check the bundled
+   privacy disclosures and third-party notices and the license, notice, and
+   privacy policy at the DMG root.
 5. The final DMG is signed, notarized, stapled, verified, and accepted by
    Gatekeeper.
-6. Privacy, license, open-source notice, and third-party notices exist in the
-   app resources and readable DMG root.
-7. The digest-bound Apple session advances only after each preceding check;
-   the public receipt is written only after public download, install, and
-   stable-launch verification.
+6. Refresh the final DMG and ZIP checksums, then sign the update manifest
+   covering the ZIP with the trusted offline-root and online-channel Ed25519 keys.
+7. After publication, download all five assets anonymously and verify their
+   digests. Install the downloaded DMG and confirm a stable launch before
+   recording the public receipt.
 
-No remote workflow may build, sign, notarize, or publish a macOS direct
-artifact. Publish only from a clean local `release` checkout after all gates pass.
+For Stable, publish from a clean `release` checkout. For a Nightly prerelease,
+use a clean `nightly` checkout. The exact commit must pass `verify` and all
+local gates. Follow the [macOS release guide](../releases/PROMOTION-GATES.md).
 
 ## Local custody validation
 
@@ -71,8 +70,7 @@ The sole custody binary is `licoup` inside
 The app ships no `Contents/MacOS/licoup` alias; the single signed binary lives in the helper's
 executable, preserving existing launch agents and provider token helpers
 without rewriting private configuration. Flutter invokes the helper directly
-and does not fall back to an external or old sibling binary. The layout and
-public alias are owned by `package-client/macos/metadata.mjs` and
+and does not fall back to an external or old sibling binary. The helper layout is defined by `package-client/macos/metadata.mjs` and
 `package-client/resource-assembly.mjs` under the desktop scripts directory.
 
 Explicitly authorized local Data Protection validation uses
@@ -91,8 +89,8 @@ publication, or release acceptance. It does not load update-signing or notary
 credentials. Ordinary local builds remain ad hoc and do not claim Data
 Protection authorization; `--production-entitlements` alone does not grant it.
 The release acceptance boundary above remains unchanged. Real validation must
-exercise protected synthetic items through both the direct helper and public
-CLI alias; a valid signature alone does not prove one-prompt credential
+exercise protected synthetic items through the installed helper and any
+configured terminal entry that invokes it; a valid signature alone does not prove one-prompt credential
 authorization. Existing classic ACLs are never broadened.
 
 Apple documents [app-like provisioning for command-line executables](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles)

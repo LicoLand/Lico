@@ -11,7 +11,7 @@
 English · [简体中文](README.zh-CN.md)
 
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue?style=flat-square)](LICENSE)
-[![Version: 0.3.1](https://img.shields.io/badge/version-0.3.1-e9bc4c?style=flat-square)](CHANGELOG.md)
+[![Latest release](https://img.shields.io/github/v/release/LicoLand/LicoUp?style=flat-square)](https://github.com/LicoLand/LicoUp/releases/latest)
 [![Platform: macOS (Apple silicon)](https://img.shields.io/badge/platform-macOS_%28Apple_silicon%29-3a2d84?style=flat-square)](docs/platforms/MACOS-DIRECT-DISTRIBUTION.md)
 
 </div>
@@ -52,18 +52,21 @@ To build and run from source instead:
 ```bash
 npm ci
 (cd apps/desktop && flutter pub get)
-npm run client:stage:cli  # stage the digest-pinned LicoUp-CLI sidecar
+npm run client:stage:cli  # verify and stage the matching LicoUp-CLI release
 npm run verify            # source guard, format check, analysis, and tests
 npm run client:run:macos  # launch against an isolated development home
 ```
 
-The native sidecar this client embeds is delivered by the
-[LicoUp-CLI](https://github.com/LicoLand/LicoUp-CLI) component repository —
-this repository does not carry the Rust workspace that produces it. To develop
-against a local LicoUp-CLI checkout instead, set `LICOUP_CLI_BIN` to your
-built `licoup` binary. The Android and iOS implementations live in the sibling
-[LicoUp-Android](https://github.com/LicoLand/LicoUp-Android) and
-[LicoUp-iOS](https://github.com/LicoLand/LicoUp-iOS) repositories.
+Desktop reads `productVersion` from `tools/client-version.json` and stages
+the official stable [LicoUp-CLI](https://github.com/LicoLand/LicoUp-CLI)
+release `v<version>` for that product version. Build numbers are independent.
+The Rust workspace lives in the CLI repository. For local development only,
+you can skip staging and set `LICOUP_CLI_BIN` to a matching `licoup` build.
+[Release packaging](docs/releases/PROMOTION-GATES.md) requires the verified
+official archive and accepts no CLI overrides.
+
+This repository contains the desktop client for macOS, Windows, and Ubuntu.
+Mobile clients are outside its scope.
 
 > [!NOTE]
 > The `macos-arm64` client shell is `supported`; the `devices` peer-transfer

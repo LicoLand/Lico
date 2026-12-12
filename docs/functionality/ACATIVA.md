@@ -52,10 +52,6 @@ Reading it grants no execution authority and selects no development process
 or model preset. Exact Agent catalogs and active Membership Profiles remain
 authoritative for availability, models, reasoning effort, and permissions.
 
-Development Skills are maintained in lico-dev. Independent planning frameworks,
-including Better Plan, are installed
-and maintained separately; LicoUp does not embed their instructions or presets.
-
 ## Graph and execution
 
 The workflow document declares metadata, resource limits, actor/runtime/

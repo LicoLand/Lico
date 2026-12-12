@@ -20,11 +20,11 @@
 本仓库承载 LicoUp 桌面客户端及其验证工具链：
 
 - **Flutter 客户端** — `apps/desktop/`（contracts、平台服务、后端服务、应用用例、composition、presentation/projections 与 frontend 各层）。
-- **Node 工具链与共享套件** — `tools/`（构建与验证脚本）与 `tests/`（客户端 contract 套件）。`docs/`、`schemas/`、`packages/` 是低变更率的横切目录。
+- **Node 工具链与共享套件** — `tools/scripts/` 和 `apps/desktop/scripts/` 包含构建脚本及其测试。`docs/`、`schemas/`、`packages/` 是低变更率的横切目录。
 
-Rust workspace——`crates/licoup/` 及其集成的组件 crate——位于兄弟组件仓库 [LicoUp-CLI](https://github.com/LicoLand/LicoUp-CLI)，Rust 构建归其所有。本仓库消费 `tools/licoup-cli-release.json` 记录的固定版本 sidecar 发布产物，不携带任何 Rust 源码；因此本仓库的任何改动与 LicoUp-CLI 的任何改动在构造上必然文件不相交。
+Rust workspace——`crates/licoup/` 及其集成的组件 crate——位于兄弟组件仓库 [LicoUp-CLI](https://github.com/LicoLand/LicoUp-CLI)，Rust 构建归其所有。桌面端从 `tools/client-version.json` 读取 `productVersion`，选择对应的 CLI 官方稳定版 `v<version>`。两者的构建号各自独立。本仓库不携带 Rust 源码，因此两个仓库的改动不会涉及同一文件。
 
-唯一的跨仓库面是客户端–原生桥接契约：与已暂存 sidecar 通信的 `licoup.stdio.v1` 帧、`schemas/conversation_protocol/` 下镜像的对话协议，以及 `apps/desktop/lib/src/contracts/generated/` 下的 Dart 生成契约。
+两个仓库还共享客户端–原生桥接契约：与已暂存 sidecar 通信的 JSON-RPC 2.0 消息、`schemas/client_bridge/` 下的桥接契约，以及 `apps/desktop/lib/src/contracts/generated/` 下的 Dart 生成契约。
 
 ```mermaid
 flowchart TB
@@ -42,7 +42,7 @@ flowchart TB
         CONTRACTS --> INFRA --> BACKEND --> APP --> COMPOSITION --> UI
     end
 
-    COMPOSITION <-->|"licoup.stdio.v1 stdio 帧"| NATIVE
+    COMPOSITION <-->|"基于 stdio 的 JSON-RPC 2.0"| NATIVE
 ```
 
 ---
@@ -68,7 +68,7 @@ flowchart TB
 Rust workspace——包括 `licoup` 宿主 crate、其命令模块、平台驱动与领域模块——位于兄弟仓库 LicoUp-CLI，Rust 工作的 crate 级并行安全规则归其所有。从本仓库视角看：
 
 - **所有 LicoUp-CLI 工作与本仓库所有工作文件不相交。** 两个智能体可以并行持有两个检出，不存在合并面。
-- **耦合面是固定发布清单 `tools/licoup-cli-release.json`、镜像协议 `schemas/conversation_protocol/` 与生成桥接契约。** 新的原生方法面只能通过 LicoUp-CLI 发布版本升级加契约重新生成到达本仓库；将这一对操作视为一次串行变更。
+- **协调产品版本、`schemas/client_bridge/` 下的桥接 schema 与生成的桥接契约。** 新增原生方法时，同步规划 CLI 实现与调用它的 Dart 代码。
 - **Rust 内部结构超出本地图范围。** crate 布局、`src/ffi/commands/`、`src/domain/` 与 `src/platform/` 的并行安全性归 LicoUp-CLI 仓库自己的文档所有。
 
 ---
@@ -115,20 +115,20 @@ Flutter 客户端按**纵向功能域切片**组织，贯穿 `contracts/` → `p
 | `apps/desktop/lib/src/composition/built_in_layout_composition.dart` | 唯一允许组装 renderer 所有权 surface bundle 的文件 |
 | `apps/desktop/lib/src/application/controller/assembly/*_component_assembly.dart` | 按域拆分的组装点，但集中存放且互相引用 |
 | `apps/desktop/lib/src/application/controller/client_component_assembly.dart` | 组件组装根 |
-| `apps/desktop/lib/src/contracts/generated/*` | 生成桥接契约 — 必须串行重新生成，绝不手改 |
-| `schemas/conversation_protocol/` 与 `tools/licoup-cli-release.json` | 跨仓库镜像协议与固定 sidecar 发布版本 — 串行推进 |
-| `tools/verify-documentation.mjs`、`tools/verify-client-boundary.mjs` | 中央验证门禁 |
+| `apps/desktop/lib/src/contracts/generated/*` | Dart 桥接契约 — 对同一类型的改动须串行集成 |
+| `schemas/client_bridge/` 与 `tools/client-version.json` | 共享桥接契约与产品版本的改动须串行集成 |
+| `tools/scripts/verify-capability-scope.mjs` | 按改动范围选择验证项 |
 | `docs/README.md` | 文档索引 — 每份新文档都在这里加一行 |
 
-生成契约目录与镜像协议是单写者面：必须串行重新生成，并与触发重新生成的 schema 或发布改动落在同一变更中。
+桥接 schema 的变更须与对应的 Dart 类型及契约测试一起落地。
 
 ---
 
 ## 6. 跨仓库与生成契约规则
 
-- Flutter–原生边界是**桥接契约**：由固定版本 LicoUp-CLI sidecar 承载的 `licoup.stdio.v1` 帧。修改方法形状就是跨仓库契约变更：LicoUp-CLI 发布、镜像的 `schemas/conversation_protocol/` 源与 Dart 侧生成契约必须按严格顺序落地 — 先发布，再在本仓库镜像并重新生成。
-- **生成文件**（`apps/desktop/lib/src/contracts/generated/`）由 `npm run client:contracts:generate` 从 `schemas/client_bridge/` 产出，不得手改。两个并行改动若都触发重新生成会冲突；应在一方 schema 变更落地后串行重新生成。
-- 功能需要新客户端桥接契约时，先在 `schemas/client_bridge/` 定义 schema，重新生成，再基于生成类型实现。归原生协议注册表所有的方法面经由固定版本 LicoUp-CLI 发布与镜像的 `schemas/conversation_protocol/` 源到达本仓库。
+- 桌面端通过 `licoup serve --stdio` 使用 JSON-RPC 2.0。引入新的原生方法时，先发布提供该方法的 CLI 稳定版，再打包相同产品版本的桌面端。
+- `apps/desktop/lib/src/contracts/generated/` 下的 Dart 类型须与 `schemas/client_bridge/` 中的 schema 和同版本的 CLI 一致。同一契约的改动应串行集成，使两端使用相同的报文结构。
+- 功能需要新客户端桥接契约时，在 `schemas/client_bridge/` 中定义 schema，并同步消费它的 Dart 类型。原生协议注册表管理的方法由同版本的 LicoUp-CLI 提供。
 
 ---
 
@@ -137,10 +137,10 @@ Flutter 客户端按**纵向功能域切片**组织，贯穿 `contracts/` → `p
 测试按功能域组织，与源码一样文件不相交：
 
 - **Flutter widget/单元测试** — `apps/desktop/test/`（400+ 文件）镜像功能域切片：`agent_conversation_*`、`skill_hub_*`、`devices_*`，另有按切片划分的子目录（`devices/`、`messaging/`、`layout/`、`agent_usage_timeline/`、`goldens/`）。
-- **Node contract 测试** — `tests/contract/client/` 覆盖客户端工具与打包契约；是本仓库最慢、最依赖环境的套件。
+- **Node contract 测试** — `apps/desktop/scripts/package-client/*.test.mjs` 验证打包，`tools/scripts/macos-release/release.test.mjs` 验证 macOS 发布契约。
 - **Rust 与产品端到端套件** — 随其测试的 workspace 一起位于 LicoUp-CLI 仓库。
 
-并行**测试执行**策略已由 `CONTRIBUTING.md` 定义（先共享基础，再并行 frontend/backend，再并行 platform/Agent frontier），含容量上限与无 shell 约束。
+运行 `npm run verify:scoped -- --plan` 可查看本次改动命中的本地检查。
 
 对并行开发而言规则是：某功能域的测试位于该域自己的测试目录，因此测试工作与源码工作遵循同样的并行边界。唯一的共享例外是 `apps/desktop/test/flutter_test_config.dart` 与任何 golden 文件清单更新 — 视为串行。
 
@@ -155,7 +155,7 @@ Flutter 客户端按**纵向功能域切片**组织，贯穿 `contracts/` → `p
 | Flutter `devices` 切片（application + frontend + backend） | Flutter `skill_hub` 切片 | 全部层零文件重叠 |
 | Flutter `agents` 切片 UI（`frontend/features/agents/`） | Flutter `settings` 切片 | 功能目录不相交 |
 | `application/features/mcp`（单层） | `application/features/messaging`（单层） | 仅应用层，不相交 |
-| `frontend/features/*` 的 Flutter UI 工作 | LicoUp-CLI 检出中的任何改动 | 不同仓库；仅发布固定与镜像协议耦合 |
+| `frontend/features/*` 的 Flutter UI 工作 | LicoUp-CLI 检出中的任何改动 | 不同仓库；须协调产品版本与桥接契约 |
 | 功能域测试工作（`apps/desktop/test/skill_hub_*` 等） | 任意其他功能域测试工作 | 测试文件镜像功能域切片 |
 | 文档工作 | 任意非文档工作 | `docs/` 与代码目录不相交 |
 
@@ -163,11 +163,11 @@ Flutter 客户端按**纵向功能域切片**组织，贯穿 `contracts/` → `p
 
 | 工作项 A | 工作项 B | 为什么冲突 |
 |:---|:---|:---|
-| 两个都重新生成 `contracts/generated/` 的改动 | 彼此 | 生成文件是单写者 |
+| 两个修改 `contracts/generated/` 中同一类型的改动 | 彼此 | 生成文件是单写者 |
 | 两个都编辑 `client_controller.dart` / `built_in_layout_composition.dart` 的改动 | 彼此 | 全局集成文件 |
 | 网关接口公开 API 改动 | 任何消费该 API 的 `composition/` 工作 | 消费者必须晚于（或随）API 改动落地 |
-| `schemas/` 契约改动 | 任何其他重新生成同一契约产物的改动 | 契约改动与其生成文件一起落地 |
-| `tools/licoup-cli-release.json` 固定版本升级加 `schemas/conversation_protocol/` 镜像更新 | 任何其他暂存不同发布版本的改动 | 同一时间只有一个固定 sidecar 发布版本 |
+| `schemas/` 契约改动 | 任何其他修改同一 Dart 类型的改动 | 契约改动与其生成文件一起落地 |
+| 修改 `tools/client-version.json` 的 `productVersion` | 另一项要求不同 CLI 版本的改动 | 桌面端与 CLI 必须使用同一产品版本 |
 
 ---
 
@@ -179,4 +179,4 @@ Flutter 客户端按**纵向功能域切片**组织，贯穿 `contracts/` → `p
 2. **绝不共享瓶颈文件**（第 5 节）。若你的计划改动触碰瓶颈文件，要么等待对方，要么显式协调。
 3. **优先做契约优先的改动** — 先引入或扩展网关接口或 `schemas/` 契约，再集成。这把串行依赖变成两个基于冻结契约的并行实现。
 4. **遵守 [CONTRIBUTING.md](../../CONTRIBUTING.md) 的提交身份规则**：每个提交恰好携带一个已验证的人类身份；智能体可以协助，但绝不能取代、覆盖或冒认开发者的作者身份，仓库 hooks 不得绕过。
-5. **交接前先验证** — 运行你所属切片的门禁（文档用 `npm run repo:docs`，客户端代码用 `npm run client:test`；契约改动还需重跑 `npm run client:contracts:generate`），确保集成点不会被双重破坏。门禁细节见 [docs/RUNBOOK.md](../RUNBOOK.md)。
+5. **交接前先验证** — 运行你所属切片的门禁（核对文档链接、运行受影响的客户端测试；若改动原生契约，还需针对所选 CLI 运行进程契约测试），确保集成点不会被双重破坏。门禁细节见 [docs/RUNBOOK.md](../RUNBOOK.md)。

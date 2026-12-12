@@ -13,8 +13,7 @@ import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/presentation/chrome/chrome_projection.dart';
 import 'package:licoup/src/presentation/presentation_semantics.dart';
 
-/// Unified floating toast system for desktop layout shells (frozen contract:
-/// better-plan layout-redesign, contract 3).
+/// Floating toast notifications shared by the desktop layouts.
 ///
 /// One caller-facing entry — [showLicoToast] — surfaces copy confirmations,
 /// errors, and chrome notification notices through [LicoToastHost], which

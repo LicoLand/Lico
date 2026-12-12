@@ -31,22 +31,20 @@ verifies it:
 - **Flutter client** — `apps/desktop/` (contracts, platform services, backend
   services, application use cases, composition, presentation/projections and
   frontend layers).
-- **Node tooling and shared suites** — `tools/` (build and verification
-  scripts) and `tests/` (client contract suites). `docs/`, `schemas/`,
+- **Node tooling and tests** — `tools/scripts/` and `apps/desktop/scripts/`. `docs/`, `schemas/`,
   and `packages/` are low-churn, cross-cutting directories.
 
 The Rust workspace — `crates/licoup/` and the component crates it
 integrates — lives in the sibling
 [LicoUp-CLI](https://github.com/LicoLand/LicoUp-CLI) component repository,
-which owns the Rust build. This repository consumes the pinned sidecar
-release recorded in `tools/licoup-cli-release.json` and carries no Rust
-sources, so every change here is file-disjoint from every LicoUp-CLI change
-by construction.
+which owns the Rust build. Desktop reads `productVersion` from
+`tools/client-version.json` to select the official stable CLI release
+`v<version>`. Build numbers are independent. This repository carries no Rust
+sources, so changes here and in LicoUp-CLI never edit the same files.
 
-The only cross-repository surface is the client–native bridge contract:
-`licoup.stdio.v1` frames spoken to the staged sidecar, the mirrored
-conversation protocol under `schemas/conversation_protocol/`, and the
-generated Dart contracts under `apps/desktop/lib/src/contracts/generated/`.
+The two repositories also share the client–native bridge contract:
+JSON-RPC 2.0 over stdio to the staged sidecar, the bridge schemas under
+`schemas/client_bridge/`, and the Dart contracts under `apps/desktop/lib/src/contracts/generated/`.
 
 ```mermaid
 flowchart TB
@@ -64,7 +62,7 @@ flowchart TB
         CONTRACTS --> INFRA --> BACKEND --> APP --> COMPOSITION --> UI
     end
 
-    COMPOSITION <-->|"licoup.stdio.v1 stdio frames"| NATIVE
+    COMPOSITION <-->|"JSON-RPC 2.0 over stdio"| NATIVE
 ```
 
 ---
@@ -106,12 +104,9 @@ Rust work. From this repository's perspective:
 
 - **All LicoUp-CLI work is file-disjoint with all work here.** Two agents
   can hold the two checkouts in parallel with no merge surface.
-- **The coupling surfaces are the pinned release manifest
-  `tools/licoup-cli-release.json`, the mirrored protocol
-  `schemas/conversation_protocol/`, and the generated bridge contracts.** A
-  new native method surface reaches this repository only through a
-  LicoUp-CLI release bump plus contract regeneration; treat that pair as
-  one serial change.
+- **Coordinate the product version, bridge schemas in `schemas/client_bridge/`,
+  and generated bridge contracts.** Plan new native methods with the CLI
+  implementation and the Dart code that calls them.
 - **Rust internals are out of scope for this map.** Crate layout,
   `src/ffi/commands/`, `src/domain/` and `src/platform/` parallel-safety
   are owned by the LicoUp-CLI repository's own documentation.
@@ -172,35 +167,24 @@ must never both edit them; assign them to one owner or serialize them:
 | `apps/desktop/lib/src/composition/built_in_layout_composition.dart` | Sole file allowed to assemble renderer ownership surface bundles |
 | `apps/desktop/lib/src/application/controller/assembly/*_component_assembly.dart` | Per-domain assembly points, but co-located and cross-referenced |
 | `apps/desktop/lib/src/application/controller/client_component_assembly.dart` | Component assembly root |
-| `apps/desktop/lib/src/contracts/generated/*` | Generated bridge contracts — regenerate serially, never hand-edit |
-| `schemas/conversation_protocol/` and `tools/licoup-cli-release.json` | Mirrored cross-repository protocol and the pinned sidecar release — advance serially |
-| `tools/verify-documentation.mjs`, `tools/verify-client-boundary.mjs` | Central verification gates |
+| `apps/desktop/lib/src/contracts/generated/*` | Dart bridge contracts — serialize changes to the same type |
+| `schemas/client_bridge/` and `tools/client-version.json` | Serialize changes to shared bridge schemas and the product version |
+| `tools/scripts/verify-capability-scope.mjs` | Scoped verification plan |
 | `docs/README.md` | Documentation index — every new doc adds a line here |
 
-The generated contract directory and the mirrored protocol are single-writer
-surfaces: regenerate them serially, in the same change as the schema or
-release edit that caused the regeneration.
+Land a schema change together with the corresponding Dart type and its contract test.
 
 ---
 
 ## 6. Cross-Repository and Generated-Contract Rules
 
-- The Flutter–native boundary is the **bridge contract**: `licoup.stdio.v1`
-  frames carried by the pinned LicoUp-CLI sidecar. Changing a method shape is
-  a cross-repository contract change: the LicoUp-CLI release, the mirrored
-  `schemas/conversation_protocol/` sources and the Dart-side generated
-  contract land in a strictly ordered sequence — release first, then mirror
-  and regenerate here.
-- **Generated files** (`apps/desktop/lib/src/contracts/generated/`) are
-  produced by `npm run client:contracts:generate` from
-  `schemas/client_bridge/`. They must not be hand-edited. Two parallel
-  changes that both regenerate will conflict; regenerate serially after each
-  side's schema change lands.
+- Desktop uses JSON-RPC 2.0 over `licoup serve --stdio`. Publish the stable CLI that supplies a new method before packaging Desktop at the same product version.
+- Keep the Dart types in `apps/desktop/lib/src/contracts/generated/` in sync
+  with the schemas in `schemas/client_bridge/` and the matching CLI. Serialize
+  changes to the same contract so its consumers agree on one wire shape.
 - When a feature needs a new client-bridge contract, define the schema in
-  `schemas/client_bridge/` first, regenerate, then implement against the
-  generated types. Methods owned by the native protocol registry reach this
-  repository through the pinned LicoUp-CLI release and the mirrored
-  `schemas/conversation_protocol/` sources.
+  `schemas/client_bridge/` and keep its Dart consumers in sync. Methods owned by the native protocol registry reach this
+  repository through the matching LicoUp-CLI release.
 
 ---
 
@@ -212,16 +196,13 @@ Tests are organized by domain and are file-disjoint just like source:
   the domain slices: `agent_conversation_*`, `skill_hub_*`, `devices_*`,
   plus per-slice subdirectories (`devices/`, `messaging/`, `layout/`,
   `agent_usage_timeline/`, `goldens/`).
-- **Node contract tests** — `tests/contract/client/` exercises the client
-  tool and packaging contracts; it is the slowest and most
-  environment-dependent suite in this repository.
+- **Node contract tests** — `apps/desktop/scripts/package-client/*.test.mjs`
+  checks packaging, and `tools/scripts/macos-release/release.test.mjs` checks
+  the macOS release contracts.
 - **Rust and product end-to-end suites** — live in the LicoUp-CLI repository
   with the workspace they test.
 
-Parallel test strategy is already defined by
-`CONTRIBUTING.md` — it governs **parallel test execution** (shared
-foundation first, then parallel frontend/backend, then parallel
-platform/agent frontier) with capacity caps and no-shell constraints.
+Use `npm run verify:scoped -- --plan` to see which local checks a change selects.
 
 For parallel development, the rule is: a domain's tests live in that domain's
 test directories, so test work parallelizes with the same boundaries as source
@@ -239,7 +220,7 @@ and any golden-file manifest updates — treat them as serial.
 | Flutter `devices` slice (application + frontend + backend) | Flutter `skill_hub` slice | Zero overlapping files across all layers |
 | Flutter `agents` slice UI (`frontend/features/agents/`) | Flutter `settings` slice | Disjoint feature directories |
 | `application/features/mcp` (single-layer) | `application/features/messaging` (single-layer) | Application-layer only, disjoint |
-| Flutter UI work in `frontend/features/*` | Any change in the LicoUp-CLI checkout | Different repositories; only the release pin and mirrored protocol couple them |
+| Flutter UI work in `frontend/features/*` | Any change in the LicoUp-CLI checkout | Different repositories; coordinate the product version and bridge contracts |
 | Domain test work (`apps/desktop/test/skill_hub_*` etc.) | Any other domain test work | Test files mirror domain slices |
 | Documentation work | Any non-documentation work | `docs/` is disjoint from code directories |
 
@@ -247,11 +228,11 @@ and any golden-file manifest updates — treat them as serial.
 
 | Work item A | Work item B | Why they conflict |
 |:---|:---|:---|
-| Two changes regenerating `contracts/generated/` | each other | Generated files are single-writer |
+| Two changes to the same type in `contracts/generated/` | each other | Generated files are single-writer |
 | Two changes editing `client_controller.dart` / `built_in_layout_composition.dart` | each other | Global integration files |
 | A gateway-interface public API change | Any `composition/` work consuming that API | Consumer must land after (or with) the API change |
-| A `schemas/` contract change | Any other change regenerating the same contract outputs | Contract change and its generated files land together |
-| A `tools/licoup-cli-release.json` pin bump plus `schemas/conversation_protocol/` mirror update | Any other change staging a different release pin | One pinned sidecar release at a time |
+| A `schemas/` contract change | Any other change to the same Dart type | Contract change and its generated files land together |
+| A `productVersion` change in `tools/client-version.json` | Another change targeting a different CLI version | Desktop and CLI must share one product version |
 
 ---
 
@@ -274,7 +255,7 @@ repository:
    or claim the developer's authorship, and repository hooks must not be
    bypassed.
 5. **Verify before handing off** — run the relevant gates for your slice
-   (`npm run repo:docs` for documentation, `npm run client:test` for client
-   code; contract changes also rerun `npm run client:contracts:generate`)
+   (check documentation links and run the affected client tests; for native
+   contracts, include the CLI process contract test against the selected sidecar)
    so the integration point is never double-broken. Gate details live in
    [docs/RUNBOOK.md](../RUNBOOK.md).

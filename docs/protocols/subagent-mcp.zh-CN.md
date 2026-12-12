@@ -13,8 +13,8 @@ Updated: 2026-11-14
 
 `crates/licoup-public-gateway` 独立拥有可选公共 MCP 服务和 stdio 连接器。它使用公开
 Rust 依赖及中立的 `licoup-foundation` crate 独立构建，后者负责共享数据根目录
-解析和进程访问租约。它不依赖 native、Flutter 或领域 crate；运行时操作
-通过已安装原生 CLI 的公开 `licoup.stdio.v1` 进程契约调用 LicoUp。
+解析和进程访问租约。它不依赖 native、Flutter 或领域 crate；服务启动已安装的 `licoup serve --stdio`，
+通过 JSON-RPC 2.0 向 CLI 发送 `cli.execute` 请求。
 原生出站 MCP 客户端适配器仍是独立能力。
 
 MCP 传输凭据继续由独立的 `private_state` 模块负责，不是 Foundation 通用
@@ -50,8 +50,7 @@ Assistant Profiles、Assistant 工作流、完整 Conversation 及其他原生�
 
 ## 独立生命周期与开发
 
-Codex 与其他外部 MCP 调用方通过通用本地 MCP 入口连接，不再使用供应商专用插件仓库
-（`LicoUp-Plugins` 与 `lico-up-codex` 已退役）：
+Codex 与其他外部 MCP 调用方通过通用本地 MCP 入口连接，不需要供应商专用插件：
 
 1. **通用本地 stdio 入口（`licoup mcp stdio`）**：通过已安装的 `licoup` 二进制
    直接经本地 stdio 提供封闭五工具 Subagent MCP 服务，无需单独的插件包或后台监听。
@@ -65,7 +64,7 @@ Codex 与其他外部 MCP 调用方通过通用本地 MCP 入口连接，不再�
 独立模块开发（Rust 工作区位于 LicoUp-CLI 仓库）：
 
 ```sh
-node tools/scripts/cargo-client.mjs build -p licoup-public-gateway
+cargo build -p licoup-public-gateway --bin lico-subagent-mcp
 licoup mcp reload --binary <built-lico-subagent-mcp>
 ```
 
@@ -115,7 +114,6 @@ Provider 注册继续要求既有摘要绑定、一次性批准。命名空间�
 
 | 范围 | 维护入口 |
 | --- | --- |
-| 公共传输与工具契约 | `tests/product-e2e/cli/subagent-mcp/interop-manifest.yaml`（LicoUp-CLI） |
-| 调用方协议验收 | `tests/product-e2e/cli/subagent-mcp/upstream.mjs`（LicoUp-CLI） |
-| 原生目标执行与控制 | `tests/product-e2e/cli/subagent-mcp/downstream.mjs`（LicoUp-CLI） |
+| 已声明的工具和传输契约 | `schemas/subagent_mcp/subagent_mcp.schema.json` 和 `tests/contract/client/lico-subagent-mcp.test.mjs`（LicoUp-CLI） |
+| 原生派发权限与会话准入 | `crates/licoup/src/domain/subagents/tests_dispatch_authority.rs` 和 `tests_session_admission.rs`（LicoUp-CLI） |
 | 独立进程生命周期、恢复及取消隔离 | `crates/licoup-public-gateway/tests/lifecycle.rs`（LicoUp-CLI） |

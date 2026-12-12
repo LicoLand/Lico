@@ -18,9 +18,10 @@ ssh -o BatchMode=yes -o StrictHostKeyChecking=yes <user>@<host> <command>
 ```
 它只传入一条经过 shell 引号保护的固定虚拟机命令。OpenClaw 启动 ACP；Hermes 在可选 ACP 包通过固定能力检查时启动 ACP，否则自动发现会用安装器虚拟环境的 Python 启动 `tui_gateway.entry`。两种协议都通过 stdin/stdout 交换有界 JSON-RPC。本机协作 MCP 描述不会发送到虚拟机。会话发现和回读使用所选协议的会话列出/加载操作；客户端不会扫描、挂载或复制虚拟机历史存储。
 
-## 2. 端点保护预览分层
+## 2. 端点保护
 
-当前正在退役的端点保护预览使用一个固定安全配置：
+[当前 Devices 会话](../STATUS.zh-CN.md)运行在 `licoarc-client` 上。下图说明已退役的
+客户端专用端点保护预览，不代表当前线路协议：
 
 ```mermaid
 flowchart TB
@@ -38,7 +39,7 @@ flowchart TB
 
 当前平台适配器保护密封后的秘密数据。私钥保管与本地 Provider 选择由 LicoUp 负责；线上可观测的 profile 与协商规则属于固定的 Lico Arc Protocol Line。平台支持声明必须有当前测量证据。
 
-规范的五字段 Lico Arc 信封、受限载体、私有头部格式、邮箱派生和认证填充桶校验由 `licoup-protocol-bindings` 单独实现。原生端点调用方提供棘轮/头部材料，并继续负责内容加密、填充桶选择与填充效果、密钥保管、持久化和通讯站 I/O；调用方直接使用这份共享编解码器。
+在早期中继适配器中，五字段 Lico Arc 信封、受限载体、私有头部格式、邮箱派生和认证填充桶校验由 `licoup-protocol-bindings` 单独实现。原生端点调用方提供棘轮/头部材料，并继续负责内容加密、填充桶选择与填充效果、密钥保管、持久化和通讯站 I/O；调用方直接使用这份共享编解码器。
 
 ## 4. 服务商管理的历史与恢复
 
@@ -75,7 +76,7 @@ sequenceDiagram
     participant B as 客户端 B
     A->>A: 用户选择 B 并批准一次内容
     A->>A: 为 B 加密
-    A->>R: 五字段 Lico Arc 信封
+    A->>R: 密文和最少路由信息
     R->>B: 转发不透明受保护载体
     B->>B: 认证、检查新鲜性/重放并解密
 ```

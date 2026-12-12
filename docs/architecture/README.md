@@ -13,7 +13,7 @@
 | **Workflow control and compiler** | [ASSISTANT-WORKFLOW-CONTROL.md](ASSISTANT-WORKFLOW-CONTROL.md) | Target compiler layers, Proxy, node publish/subscribe and graceful intervention |
 | **Global Model Registry** | [MODEL-REGISTRY.md](MODEL-REGISTRY.md) | Canonical model identity, dynamic directory, and actual usage controls |
 
-[`PRODUCT.md`](../../PRODUCT.md) owns the durable product goal and boundary. [`../STATUS.md`](../STATUS.md) owns current status. Current component and dependency facts are owned by the Rust/Flutter module trees, `apps/desktop/packaging.modules.json`, and the architecture verifier under `apps/desktop/scripts/client-architecture/`. This document is their public architectural projection.
+[`PRODUCT.md`](../../PRODUCT.md) owns the durable product goal and boundary. [`../STATUS.md`](../STATUS.md) owns current status. Current component and dependency facts are owned by the native modules in LicoUp-CLI, the Flutter modules in this repository, and `apps/desktop/packaging.modules.json`. This document is their public architectural projection.
 
 ---
 
@@ -21,7 +21,7 @@
 
 [Security & Data Boundaries](SECURITY-AND-DATA-BOUNDARY.md) owns the detailed mechanics. This entry preserves their cross-document invariants:
 
-- A Compatible untrusted station is transport only. The sender emits a Five-field Lico Arc envelope; peer identity, freshness, replay rejection, and authenticated final receipt remain endpoint decisions.
+- An untrusted station supplies transport only. Devices use the candidate `licoarc.mailbox.v1` subprotocol; peer identity, freshness, replay rejection, and authenticated final receipt remain endpoint decisions.
 - Local paths, logs, histories, usage records, credentials, and raw runtime data stay on the device. Only approved protected peer content and the protocol's minimal routing fields cross the station boundary.
 - Current platform key custody uses operating-system secure storage when available or explicit memory-only custody. Caller-supplied flags or ordinary state files are not proof of approval; protected effects require a platform-held authorization session.
 - For an approved peer transfer, the sender encrypts before network I/O; the relay never receives plaintext or endpoint keys.
@@ -39,11 +39,11 @@ LicoUp is structured across **Horizontal Platform Tiers** and **Vertical Domain 
 
 ### 1. Four Horizontal Platform Tiers
 1. **Tier 1: Flutter Presentation / Shell Layer** — Pure user appearance, navigation, and interaction views without core business processing logic (any legacy processing logic will be progressively decoupled downward).
-2. **Tier 2: Bridging Contract / RPC Protocol Layer** — Bidirectional communication contract between Flutter and Rust (`licoup.stdio.v1` structured method frames and mobile platform FFI commands), strictly precluding raw CLI argument array pass-through.
+2. **Tier 2: Bridging Contract / RPC Protocol Layer** — Bidirectional communication contract between Flutter and Rust (JSON-RPC 2.0 over `licoup serve --stdio` on desktop). Feature widgets do not construct CLI argument arrays.
 3. **Tier 3: Rust Functional Core & Infrastructure Layer** — Explicitly bifurcated into:
    - **Rust Domain Core**: Hosts `Canonical Conversation` (dispatch door & turn host), `Acativa` (strategy graphs and route selection), and `Agent Adapters & Runtime` (registry-listed agent vendor protocols and dispatch).
    - **Rust Infrastructure & External Boundary Gateway**: Serves as the clear boundary between internal domain logic and the external physical world, encompassing **Database Storage (SQLite WAL)**, **Dynamic Configuration**, **Secret & Key Custody Facade (Layered atop Native OS)**, **Network & Transport**, and **PTY / TTY & Subprocess Management**.
-4. **Tier 4: Native OS / System Adaptation Layer** — Low-level operating system and platform script/API adaptations (macOS Keychain/PTY/launchd; Windows WinCred/ConPTY/PowerShell; Linux Secret Service/XDG; Android JNI/Keystore/SAF; iOS Secure Enclave/FaceID, etc.).
+4. **Tier 4: Native OS / System Adaptation Layer** — Low-level operating system and platform script/API adaptations (macOS Keychain/PTY/launchd; Windows WinCred/ConPTY/PowerShell; Linux Secret Service/XDG).
 
 ### 2. Vertical Domain Slices
 Vertical business capabilities such as **Conversation** operate as end-to-end vertical architectural slices cutting across Flutter presentation views, bridging contracts, Rust domain dispatching, infrastructure persistence, and native operating system environments.
@@ -61,7 +61,7 @@ flowchart TB
     end
 
     subgraph LAYER2["2. Bridging Contract / RPC Protocol Layer"]
-        BRIDGE["licoup.stdio.v1 Structured Method Frames (Desktop RPC)<br/>Platform FFI Commands (Mobile Bridge) · Strict Bidirectional Contract"]
+        BRIDGE["JSON-RPC 2.0 over stdio (desktop)"]
     end
 
     subgraph LAYER3["3. Rust Functional Core & Infrastructure Layer"]
@@ -91,8 +91,6 @@ flowchart TB
         MACOS["macOS / Darwin<br/>Swift/ObjC · Keychain · LocalAuth · Launchd · POSIX PTY · Firmlink · OrbStack"]
         WINDOWS["Windows / Win32<br/>PowerShell · MSVC · WinCred · ConPTY/NamedPipe · Registry · %APPDATA%"]
         LINUX["Linux / Ubuntu<br/>GNU Toolchain · D-Bus Secret Service · XDG Specs · Linux PTY · Signals"]
-        ANDROID["Android<br/>Kotlin/Java · JNI/FFI · Keystore · BiometricPrompt · SAF · Android Shell"]
-        IOS["iOS<br/>Swift · C-ABI FFI · Secure Enclave · FaceID/TouchID · Sandbox Container"]
         COMMON_OS["Cross-Platform System Tooling<br/>OpenSSH Batch Tunnels · Process Supervision (SIGTERM/KILL) · Env Sanitization"]
     end
 
@@ -112,19 +110,18 @@ flowchart TB
 | Tier | Architectural Module | Responsibility Boundary |
 |:---|:---|:---|
 | **Tier 1: Flutter Presentation Layer** | Flutter User Interface (Shell / UI) | Navigation, views, user interactions, visual styling, and security summaries. Must not contain core business processing logic. |
-| **Tier 2: Bridging Contract Layer** | RPC / FFI Communication Contract | Governs Flutter ↔ Rust contract. Desktop uses `licoup.stdio.v1` structured method frames, mobile uses C-ABI FFI commands; strictly prohibits CLI argument array pass-through. |
+| **Tier 2: Bridging Contract Layer** | Desktop RPC contract | Governs Flutter ↔ Rust contract. Desktop uses typed methods over JSON-RPC 2.0. The native client layer handles command encoding. |
 | **Tier 3: Rust Domain Core** | Canonical Conversation Domain | Sole durable authority for direct/group chat, Human/Agent Memberships, structured Events, and Membership-scoped dispatch; native runtime locations stay private. |
 | | Acativa Strategy Domain | Immutable package revisions, JSON Graph validation, bindings, exact authorization, durable run reduction, and bounded effect scheduling independent from Conversation history. |
 | | Agent Adapters & Runtime | Translates the registry-listed local agent interfaces (ACP, app-server, CLI, RPC) and discovered VM protocol connections. |
 | **Tier 3: Rust Infrastructure Layer** | Database Storage (SQLite WAL) | Sole persistence engine providing ACID transactions, typed migrations, and compound indexed query access. |
 | | Dynamic Configuration System | Runtime config parsing, dynamic reload/perception, deterministic precedence (CLI > Env > Manifest > Platform defaults). |
-| | Secret & Key Custody Facade | Unified security facade directly layered atop Tier 4 Native OS keyrings (Keychain/WinCred/Keystore/Secure Enclave). |
+| | Secret & Key Custody Facade | Unified security facade directly layered atop Tier 4 Native OS keyrings (Keychain/WinCred/Secret Service). |
 | | Network & Transport | HTTP/SSE streaming client, system batch SSH tunnels, P2P encrypted envelope transport, and connection lifecycles. |
 | | PTY / TTY Subprocess Transport | Cross-platform pseudo-terminal abstraction, window size synchronization, ANSI streaming, and process supervision ladders (Grace $\to$ SIGTERM $\to$ SIGKILL). |
-| **Tier 4: Native OS Adaptation Layer** | macOS / iOS Adaptation | Swift/ObjC bridge, Keychain secure storage, `LocalAuthentication` biometric confirmation, Launchd autostart, APFS/Firmlink path normalization, OrbStack CLI discovery. |
+| **Tier 4: Native OS Adaptation Layer** | macOS Adaptation | Swift/ObjC bridge, Keychain secure storage, `LocalAuthentication` biometric confirmation, Launchd autostart, APFS/Firmlink path normalization, OrbStack CLI discovery. |
 | | Windows Adaptation | PowerShell/Cmd script wrapping, WinCred credential management, ConPTY pseudo console and named pipes, registry autostart, wide-character paths. |
 | | Linux / Ubuntu Adaptation | GNU toolchain, D-Bus Secret Service (with ephemeral fallback), XDG Base Directory/Autostart specs, POSIX PTY, and signal supervisor. |
-| | Android Adaptation | Kotlin/Java host integration, `android_ffi.rs` lifecycle bridge, Android Keystore, `BiometricPrompt`, SAF storage, and Android Shell sandbox interaction. |
 | | Cross-Platform Tooling & Sandbox | OpenSSH batch tunnels, `process_supervisor.rs` supervision ladders (Grace Period $\to$ SIGTERM $\to$ SIGKILL), and environment variable sanitization allowlists. |
 
 ---
@@ -138,8 +135,6 @@ The shared Rust functional core and Flutter presentation layer remain platform-n
 | **macOS (Darwin / Swift / Unix)** | 1. **Security & Presence**: `Security.framework` (Keychain Services) and `LocalAuthentication.framework` (Touch ID / Apple Watch auth);<br>2. **Daemons & Autostart**: `~/Library/LaunchAgents/` launchd plist management and `launchctl bootstrap / bootout` scheduling;<br>3. **Terminal & Sandbox**: POSIX PTY (`openpty`, `termios`, `ioctl(TIOCSCTTY)`, `winsize`), APFS Firmlink system and data volume mapping;<br>4. **VM Probing**: OrbStack local Unix Domain Socket probing and `orb` CLI discovery. |
 | **Windows (Win32 / PowerShell / MSVC)** | 1. **Credentials & Storage**: Windows Credential Manager (WinCred `CredReadW`/`CredWriteW`) secure custody;<br>2. **Terminal & Console**: Windows Pseudo Console API (ConPTY: `CreatePseudoConsole`) and Windows Named Pipes;<br>3. **Autostart & Registry**: Windows Registry Run key (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) and Task Scheduler;<br>4. **Script Wrapping**: PowerShell / Cmd script wrapping (`Get-Command`, `.cmd`/`.ps1`), safe argument quoting, and wide-character path resolution. |
 | **Linux / Ubuntu (GNU / POSIX / D-Bus)** | 1. **Secret Service**: D-Bus Freedesktop Secret Service spec (libsecret / GNOME Keyring / KWallet) with ephemeral in-memory fallback;<br>2. **System Standards**: XDG Base Directory spec (`$XDG_DATA_HOME`, `$XDG_CONFIG_HOME`) and XDG Autostart (`~/.config/autostart/*.desktop`);<br>3. **Terminal & Processes**: Linux PTY (`forkpty`, `ptsname`, `grantpt`), standard signal trapping, and `/proc` process-tree tracking. |
-| **Android (Kotlin / Java / Android Shell)** | 1. **Host & Lifecycle**: `android_ffi.rs` JNI bridge, managing lifecycle across Android Activity/Service events and memory trimming;<br>2. **Hardware Keys & Auth**: Android Keystore System and `BiometricPrompt` hardware fingerprint/face confirmation;<br>3. **Storage & Shell**: Storage Access Framework (SAF), app private sandbox directories, and Android Toybox/Termux Shell sandbox interaction. |
-| **iOS (Swift / ObjC / C-ABI FFI)** | 1. **FFI Integration**: `ios_ffi.rs` C-ABI memory-safe bridge, managing single-process restricted execution lifecycle;<br>2. **Hardware Storage & Auth**: Apple Secure Enclave hardware Keychain access and `LocalAuthentication` (Face ID / Touch ID);<br>3. **Sandbox & Container**: `NSApplicationSupportDirectory` sandbox paths and background execution constraints handling. |
 | **Cross-Platform System Tooling** | 1. **Network Tunnels**: OpenSSH batch mode (`ssh -o BatchMode=yes -o StrictHostKeyChecking=yes`) interactive-free secure tunnels;<br>2. **Process Supervision**: `process_supervisor.rs` supervision ladders (Grace Period $\to$ SIGTERM $\to$ SIGKILL) and environment variable sanitization allowlists. |
 
 ---
@@ -150,7 +145,7 @@ To maintain clarity across the four primary architectural tiers, detailed domain
 
 | Architecture Domain | Architectural Tier | Specification Document | Domain Responsibilities |
 |:---|:---|:---|:---|
-| **Client-Native Interaction** | Tier 2: Bridging Contract Layer | [CLIENT-NATIVE-INTERACTION.md](CLIENT-NATIVE-INTERACTION.md) | `licoup.stdio.v1` structured method frames and mobile FFI command contracts |
+| **Client-Native Interaction** | Tier 2: Bridging Contract Layer | [CLIENT-NATIVE-INTERACTION.md](CLIENT-NATIVE-INTERACTION.md) | Desktop commands and JSON-RPC 2.0 over stdio |
 | **Native CLI** | Tier 2: Local Application Boundary | [NATIVE-CLI.md](NATIVE-CLI.md) | Registry-derived commands, persistent native methods, and independent MCP process lifecycle |
 | **Canonical Conversation Vertical** | Vertical Slice (Tiers 1 ~ 4) | [CONVERSATION-DOMAIN.md](CONVERSATION-DOMAIN.md) | Bidirectional binding, direct chat base with group orchestration encapsulation, state machine & end-to-end flows |
 | **Agent Adapters & Runtime Architecture** | Tier 3: Rust Functional Core | [AGENT-ADAPTERS-ARCHITECTURE.md](AGENT-ADAPTERS-ARCHITECTURE.md) | Registry-derived driver taxonomy, standard protocols (ACP/RPC/PTY) vs proprietary (Codex/OpenCode) normalization |
@@ -161,7 +156,7 @@ To maintain clarity across the four primary architectural tiers, detailed domain
 | **Security & Data Boundaries** | Tier 3: Rust Functional Core | [SECURITY-AND-DATA-BOUNDARY.md](SECURITY-AND-DATA-BOUNDARY.md) | VM discovery isolation, endpoint protection preview, platform secret custody, zero-trust data |
 | **Extension Platform** | Tier 3: Rust Functional Core | [EXTENSION-PLATFORM.md](EXTENSION-PLATFORM.md) | Extension contract, profiles, carrier, lifecycle, the kernel decision and the package compatibility list |
 | **Deployment Profiles** | Tier 3: Rust Functional Core | [DEPLOYMENT-PROFILES.md](DEPLOYMENT-PROFILES.md) | Installation profiles, install closure, per-capability ownership and the first-party package rule |
-| **Platform System Bridges** | Tier 4: Native OS Adaptation | `crates/licoup/src/platform/` (LicoUp-CLI) | Low-level OS APIs and system tooling for macOS, Windows, Linux, Android, iOS |
+| **Platform System Bridges** | Tier 4: Native OS Adaptation | `crates/licoup/src/platform/` (LicoUp-CLI) | Low-level OS APIs and system tooling for macOS, Windows and Linux |
 
 ---
 
@@ -169,7 +164,7 @@ To maintain clarity across the four primary architectural tiers, detailed domain
 
 | Path | Purpose |
 |:---|:---|
-| `apps/desktop/` | Flutter desktop and mobile client (Tier 1 and parts of Tier 2) |
+| `apps/desktop/` | Flutter desktop client (Tier 1 and parts of Tier 2) |
 | `packages/` | Client-owned package tooling and contracts (Tier 2) |
 | `schemas/client_bridge/` | Desktop-owned client bridge contract schemas |
 | `tests/` | Contract and boundary tests with synthetic data |
@@ -370,7 +365,7 @@ crates/
 │   ├── src/bin/                # licoup: the single shipped binary
 │   │   │                     # (agent run / migrate / gateway run are
 │   │   │                     #  process entries, not executables)
-│   └── src/ffi/                # Mobile platform FFI (Android/iOS)
+│   └── src/ffi/                # Command admission and generated DTOs
 ├── licoup-private-gateway/     # Private Gateway Runtime: loopback model server
 │   │                           # the gateway service runs inside licoup
 │   └── package/                # The release source the host installs as a package

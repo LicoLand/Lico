@@ -174,8 +174,7 @@ function recipeFor(target, version) {
 
   switch (target.id) {
     case "macos-direct-arm64":
-      // Direct macOS distribution is local-only and must enter through the
-      // explicit Developer ID platform-channel coordinator.
+      // Developer ID packages use the stapled app, so tools/scripts/macos-release/ handles this target separately.
       break;
     case "macos-app-store-arm64":
       add("xcodebuild", ["-version"], { label: "xcode-version" });

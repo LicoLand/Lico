@@ -93,7 +93,7 @@ flowchart TB
 2. **禁止驱动擅自判定完成**：禁止驱动自行推测完成（如依赖 100ms 静默），完成判定必须由 L1 解析器根据协议显式信号或传输 EOF 独占裁决。
 3. **私有协议隔离演进**：Codex、Antigravity 与 DeepSeek Harness 的私有协议变化只影响其适配器包（`crates/licoup-agent-<agent>/src/`，LicoUp-CLI）；内核仍持有的智能体的协议变化只影响其 `adapters/<agent>/` 目录。两者都不扩散至统一 Conversation 领域层。
 4. **用户终端环境等价**：LicoUp 调起的 CLI 子智能体，其可见环境必须与用户从自身 ZSH 登录终端启动同一 CLI 时完全一致——代理变量、PATH、登录态、工作目录设置均不缺失、不增加、不筛选。禁止通过全局 shell export 或 `launchctl setenv` 实现该等价；等价本身是铁律，而非注入某个子集。
-5. **禁止强制回复格式**：LicoUp 只按 Agent 原本产出的样子显示它的回复。不下发任何要求 Agent 自身文本形状的 schema、响应格式或输出契约；纯自然语言的回复，不会因为没有格式就被判成无效、空回复或弃权。宿主需要什么，都从 Agent 说了什么里得出。源码门禁强制这条：原生 Agent 回合上出现回复格式键，`client:verify:agent-native-output` 就会失败；上面各处边界声明也必须一直存在。
+5. **禁止强制回复格式**：LicoUp 只按 Agent 原本产出的样子显示它的回复。不下发任何要求 Agent 自身文本形状的 schema、响应格式或输出契约；纯自然语言的回复，不会因为没有格式就被判成无效、空回复或弃权。宿主需要什么，都从 Agent 说了什么里得出。
 
 ---
 
@@ -104,10 +104,9 @@ Codex、Antigravity 与 Claude Code 还会以 Membership 作用域 target 身份
 一个 caller 集成。
 
 客户端为 Antigravity 与 Claude Code 把 caller 注册写进这些 Agent 各自的用户
-MCP 配置，每次写入都需要 digest 绑定的一次性批准。对于 Codex，已退役的
-`codex-plugin` / `LicoUp-Plugins` 插件市场流程已移除；ensure 面对 Codex 报告
-`unsupported`（不执行自动插件仓库安装），Codex 通过通用本地 MCP 入口
-（`licoup mcp stdio` 与可选 `org.licoland.feature.mcp` 服务）连接。
+MCP 配置，每次写入都需要 digest 绑定的一次性批准。对于 Codex，ensure 接口不支持自动向用户配置安装插件（返回
+`unsupported`），Codex 通过通用本地 MCP 入口（`licoup mcp stdio` 与可选的
+`org.licoland.feature.mcp` 服务）连接。
 
 ```mermaid
 flowchart LR

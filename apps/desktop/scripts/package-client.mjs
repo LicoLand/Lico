@@ -16,7 +16,7 @@ export { packageClient } from "./package-client/orchestrator.mjs";
 
 if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] || "")) {
   try {
-    packageClient();
+    await packageClient();
   } catch (error) {
     console.error(JSON.stringify(publicPackageFailure(error)));
     process.exitCode = 1;

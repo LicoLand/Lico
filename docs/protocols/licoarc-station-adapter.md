@@ -4,11 +4,11 @@ English (normative) ·
 [简体中文](licoarc-station-adapter.zh-CN.md) ·
 [Protocol index](README.md)
 
-This document describes LicoUp's client-owned adaptation of endpoint-protected
-content to the candidate `licoarc.relay.v1` station-facing contract. Lico Arc
-Protocol remains the wire authority. BadTower remains an independently
-implemented, intentionally untrusted station. Neither repository is a runtime
-or release dependency of LicoUp.
+The [current Devices preview](../STATUS.md) uses `licoarc-client` and the
+candidate `licoarc.mailbox.v1` subprotocol with an explicitly configured
+`BadTower.js` station. This document records the *earlier* `licoarc.relay.v1`
+adapter and its bounded local exchange with a BadTower candidate. Its five-field
+envelope and test results do not describe or verify the active transport.
 
 ## Protocol and endpoint authority
 
@@ -18,12 +18,9 @@ contract. LicoUp owns conforming local execution, private keys, Provider
 configuration, plaintext, history, backups, user trust, approvals, and local
 effects.
 
-The [current retiring endpoint-protection Preview](../STATUS.md) is a LicoUp
-implementation, not a Lico Arc Profile. It has no future interoperability
-promise and is to be retired directly when a complete pinned Lico Arc Protocol
-Line replaces it. This is independent of the current `licoarc.relay.v1` outer
-adapter described below, which remains an implemented and locally verified
-Candidate adapter.
+The endpoint-protection preview used in the earlier exchange was specific to
+LicoUp. It was not a Lico Arc Profile and is no longer used by Devices.
+The following sections describe that historical exchange.
 
 ## Closed outer boundary
 
@@ -43,9 +40,9 @@ over-limit value. The outer object contains no plaintext field.
 The endpoint-protected carrier is one canonical value inside `ciphertext`.
 LicoUp binds the complete outer routing context as authenticated data and
 protects the private header with XChaCha20-Poly1305. The endpoint content
-remains protected by the current endpoint-protection Preview session and
-ratchet. Those inner carrier, session, and ratchet details describe the current
-LicoUp preview; they are not a normative Lico Arc Pairwise Protection or
+remains protected by the endpoint-protection preview session and
+ratchet used for that exchange. Those inner carrier, session, and ratchet
+details describe the earlier LicoUp preview; they are not a normative Lico Arc Pairwise Protection or
 Transport Profile and are not BadTower algorithms.
 
 ## Four station operations
@@ -104,6 +101,4 @@ prove that an official network is operating.
 The retired client-specific station envelope/API, route family,
 service-session scope, configuration, fixtures, and documentation are removed.
 There is no dual station-wire compatibility mode or station translation
-gateway. That completed station migration does not mean that the
-current retiring endpoint-protection Preview has already been removed or
-accepted as a Lico Arc Profile.
+gateway. The earlier endpoint-protection preview was never accepted as a Lico Arc Profile.

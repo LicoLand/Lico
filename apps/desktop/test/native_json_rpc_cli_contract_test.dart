@@ -45,6 +45,8 @@ void main() {
   });
 
   if (Platform.environment['LICOUP_VERIFY_RECEIPT'] case final String receipt) {
+    final expectedModel =
+        Platform.environment['LICOUP_VERIFY_MODEL'] ?? 'gemma4:e4b';
     test(
       'built-in Agent echoes a live model receipt',
       () async {
@@ -62,7 +64,7 @@ void main() {
           sessionId: '',
           bind: AgentDispatchBind(
             workingDirectory: await project.resolveSymbolicLinks(),
-            model: 'gemma4:e4b',
+            model: expectedModel,
             licoProfile: 'base',
             gatewayPort: int.parse(
               Platform.environment['LICOUP_VERIFY_GATEWAY_PORT']!,
@@ -76,7 +78,7 @@ void main() {
         );
         expect(result.raw['driverId'], 'lico-agent-rpc');
         expect(result.raw['agentId'], 'lico-agent');
-        expect(result.raw['model'], 'gemma4:e4b');
+        expect(result.raw['model'], expectedModel);
         expect(result.raw['output'], contains(receipt));
         expect(result.sessionId, isNotEmpty);
         expect(sandbox.starts, [
