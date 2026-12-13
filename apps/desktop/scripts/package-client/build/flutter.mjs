@@ -56,6 +56,15 @@ export function buildFlutterApp(options) {
     pubCache: pubCacheRoot,
   });
   runFlutterPubGet(stagedRoot, flutterEnv, options);
+  if (options.platform === "macos" && options.mode === "release") {
+    // Let Flutter resolve the generated registrant as a package URI, not a staging file URL.
+    const file = path.join(stagedRoot, ".dart_tool", "package_config.json");
+    const config = readPackageJson(file);
+    const name = "licoup_generated_registrant";
+    if (config.packages.some((pkg) => pkg.name === name)) packageFailure("flutter_registrant_package_conflict");
+    config.packages.push({ name, rootUri: "flutter_build/", packageUri: "" });
+    writeFileSync(file, JSON.stringify(config));
+  }
   const args = ["build", options.platform, `--${options.mode}`, "--no-pub"];
   if (options.mode === "release") {
     const symbolsDir = path.join(buildSymbolsRoot(options), "dart");

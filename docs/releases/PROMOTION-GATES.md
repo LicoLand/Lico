@@ -58,6 +58,12 @@ personal histories, settings, keys, and other user data.
 
 ## macOS direct-distribution artifacts
 
+The macOS Release build remaps native Rust source paths, strips Xcode debug
+maps and gives the generated Flutter registrant a package URI. Stage only
+the application, not adjacent Xcode build products. Packaging rejects build
+paths in the assembled app before signing. This does not replace the final
+release asset review.
+
 For the Stable update track, build from a clean `release` checkout at the
 accepted `origin/release` revision. For Nightly, use `nightly` at the accepted
 `origin/nightly` revision. Confirm that `verify` passed on that exact commit,

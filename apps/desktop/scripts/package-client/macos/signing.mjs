@@ -5,13 +5,16 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  readlinkSync,
   rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import process from "node:process";
+import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 
 import {
@@ -57,11 +60,31 @@ export function packageSigningPolicyRecord(options) {
   });
 }
 
+function assertNoBuildPaths(appDir, stagedRoot) {
+  const roots = [os.homedir(), packageClientRuntime.workspaceRoot, process.env.CARGO_HOME, process.env.RUSTUP_HOME, stagedRoot];
+  const needles = [...new Set(roots.filter((root) => root && path.isAbsolute(root) && root !== path.parse(root).root))]
+    .flatMap((root) => [Buffer.from(root), Buffer.from(pathToFileURL(root).href)]);
+  function inspect(dir) {
+    for (const item of readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, item.name);
+      if (item.isDirectory()) {
+        inspect(file);
+        continue;
+      }
+      if (!item.isFile() && !item.isSymbolicLink()) packageFailure("macos_bundle_entry_invalid");
+      const bytes = item.isSymbolicLink() ? readlinkSync(file, { encoding: "buffer" }) : readFileSync(file);
+      if (needles.some((needle) => bytes.includes(needle))) packageFailure("macos_bundle_contains_build_path");
+    }
+  }
+  inspect(appDir);
+}
+
 export function signMacosBundle(bundle, copiedArtifacts, options, dependencies = {}) {
   if (options.platform !== "macos") return;
+  const appDir = macosAppDirFromBundle(bundle);
+  if (options.mode === "release") assertNoBuildPaths(appDir, options.flutterBuildProjectRoot);
   const signing = options.macosCustodySigning
     ? macosCustodySigningConfiguration(dependencies) : null;
-  const appDir = macosAppDirFromBundle(bundle);
   const helper = macosCustodyHelperPaths(appDir);
   prepareMacosProfiles(appDir, signing);
   const entitlementsPath = macosEntitlementsPathForSigning(options, signing?.prefix, dependencies.signingRoot);
