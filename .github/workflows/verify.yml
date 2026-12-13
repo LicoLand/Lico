@@ -68,6 +68,8 @@ jobs:
           cache: true
 
       - name: Verify and stage the same-version signed LicoUp CLI for contract tests
+        env:
+          CLI_RELEASE_METADATA_TOKEN: ${{ github.token }}
         run: npm run client:stage:cli
 
       - name: Verify release inputs and bundle identity

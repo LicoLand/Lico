@@ -25,7 +25,14 @@ export async function stageCliRelease({
   const localArchive = environment.LICO_CLI_RELEASE_ARCHIVE?.trim();
   const { archive, digest } = localArchive
     ? { archive: readLocalArchive(localArchive), digest: null }
-    : await signedCliArchive({ repositoryRoot, version, target, fetchImpl, now });
+    : await signedCliArchive({
+        repositoryRoot,
+        version,
+        target,
+        fetchImpl,
+        now,
+        metadataToken: environment.GITHUB_ACTIONS === "true" ? environment.CLI_RELEASE_METADATA_TOKEN : undefined,
+      });
   const suffix = platform === "windows" ? ".exe" : "";
   const members = readArchiveMembers(archive, [
     ...CLI_RELEASE_BINARIES.map((name) => `${name}${suffix}`),
