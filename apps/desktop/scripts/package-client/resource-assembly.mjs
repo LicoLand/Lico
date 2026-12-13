@@ -149,7 +149,12 @@ function stageFlutterBundle(options) {
   const target = packagedBundleRoot(options);
   rmSync(target, { recursive: true, force: true });
   mkdirSync(path.dirname(target), { recursive: true });
-  copyTree(source, target);
+  if (options.platform === "macos") {
+    // Xcode places build intermediates and debug symbols beside the app.
+    copyTree(path.join(source, "licoup.app"), path.join(target, "licoup.app"));
+  } else {
+    copyTree(source, target);
+  }
   return target;
 }
 

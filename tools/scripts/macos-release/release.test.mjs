@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, createPrivateKey, generateKeyPairSync, sign, verify } from "node:crypto";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { stampLocalMacosBundle, macosCustodyHelperPaths } from "../../../apps/desktop/scripts/package-client/macos/metadata.mjs";
+import { signMacosBundle } from "../../../apps/desktop/scripts/package-client/macos/signing.mjs";
+import { publicPackageFailure } from "../../../apps/desktop/scripts/package-client/cli-policy.mjs";
+import { pathToFileURL } from "node:url";
 import { preparePortableManifest } from "../../../apps/desktop/scripts/package-client/portable-manifest.mjs";
 import { clientProductIdentity } from "../../../apps/desktop/scripts/package-client/product-identity.mjs";
 import { verifyMacosCustodyHelper } from "../../../apps/desktop/scripts/verify-macos-client-bundle.mjs";
@@ -121,6 +124,40 @@ function desktopCli(root, binary, track) {
     return { status: result.status, body: JSON.parse(result.stdout) };
   };
 }
+
+test("macOS release blocks embedded build paths before signing without disclosing them", (t) => {
+  const app = path.join(sandbox(t), "Fixture.app");
+  const executableDir = path.join(app, "Contents", "MacOS");
+  const version = path.join(app, "Contents", "Frameworks", "Example.framework", "Versions", "A");
+  mkdirSync(version, { recursive: true });
+  const helperExecutable = path.join(app, "Contents", "Helpers", "LicoUpCustody.app", "Contents", "MacOS");
+  mkdirSync(helperExecutable, { recursive: true });
+  writeFileSync(path.join(helperExecutable, "licoup"), "synthetic-helper");
+  const binary = path.join(version, "Example");
+  const flutterBuildProjectRoot = path.join(path.parse(app).root, "staging area", "source", "apps", "desktop");
+  const calls = [];
+  const signBundle = () => signMacosBundle({ executableDir }, [], { platform: "macos", mode: "release", flutterBuildProjectRoot },
+    { runProcess: (program) => calls.push(program) });
+  const blocked = (error) => {
+    assert.deepEqual(publicPackageFailure(error), {ok: false, error: "macos_bundle_contains_build_path", privatePathsIncluded: false});
+    assert.equal(calls.length, 0);
+    return true;
+  };
+  writeFileSync(binary, Buffer.concat([Buffer.from([0xff, 0]), Buffer.from(path.join(os.homedir(), "fixture", "lib.rs"))]));
+  assert.throws(signBundle, blocked);
+  writeFileSync(binary, path.join(flutterBuildProjectRoot, "build", "Runner.o"));
+  assert.throws(signBundle, blocked);
+  writeFileSync(binary, pathToFileURL(path.join(flutterBuildProjectRoot, "registrant.dart")).href);
+  assert.throws(signBundle, blocked);
+  writeFileSync(binary, "\0/builder/fixture/lib.rs\0");
+  const link = path.join(version, "link");
+  symlinkSync(path.join(os.homedir(), "fixture"), link);
+  assert.throws(signBundle, blocked);
+  rmSync(link);
+  symlinkSync("Example", link);
+  signBundle();
+  assert.ok(calls.includes("codesign"));
+});
 
 test("product identity defaults to stable for clean versions and nightly for prereleases", (t) => {
   const manifest = path.join(sandbox(t), "client-version.json");
