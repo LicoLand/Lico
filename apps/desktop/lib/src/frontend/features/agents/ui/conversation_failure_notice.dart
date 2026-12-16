@@ -81,7 +81,8 @@ class ConversationNotice extends StatelessWidget {
   final AgentConversationMessage message;
   @override
   Widget build(BuildContext context) {
-    if (message.cardType == 'dynamic-room.workcard') {
+    if (message.cardType == 'dynamic-room.workcard' &&
+        message.workcard != null) {
       return DynamicRoomWorkcard(key: ValueKey(message.id), message: message);
     }
     final colors = context.licoColors;

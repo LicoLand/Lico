@@ -149,7 +149,24 @@ Iterable<AgentConversationMessage> _dynamicRoomMessages(
     return;
   }
   final changedFiles = metadata['changedFiles'];
-  final diff = metadata['diffStat'];
+  final diff = metadata['diffStat'] is String
+      ? (metadata['diffStat'] as String).trim()
+      : '';
+  final summary = diff
+      .split('\n')
+      .last
+      .trim()
+      .replaceFirst(RegExp(r'^\d+ files? changed,?\s*'), '');
+  final model = metadata['model'] is String
+      ? (metadata['model'] as String).trim()
+      : '';
+  final status = pending
+      ? RoomWorkStatus.running
+      : metadata['escalation'] is Map
+      ? RoomWorkStatus.escalated
+      : failed
+      ? RoomWorkStatus.failed
+      : RoomWorkStatus.completed;
   final diagnostics = <String>{
     if (failed && code is String) code,
     for (final part in event.parts)
@@ -162,30 +179,32 @@ Iterable<AgentConversationMessage> _dynamicRoomMessages(
     stableIdentity: identity,
     role: 'event',
     cardType: 'dynamic-room.workcard',
+    workcard: (model: model, status: status),
     participantAgentId: agent,
     participantLabel: label,
     createdAt: createdAt,
-    cardTitle: pending
-        ? strings.dynamicRoomWorking
-        : metadata['escalation'] is Map
-        ? strings.dynamicRoomEscalated
-        : failed
-        ? strings.lifecycleFailed
-        : strings.lifecycleCompletedShort,
+    cardTitle: switch (status) {
+      RoomWorkStatus.running => strings.dynamicRoomWorking,
+      RoomWorkStatus.escalated => strings.dynamicRoomEscalated,
+      RoomWorkStatus.failed => strings.lifecycleFailed,
+      RoomWorkStatus.completed => strings.lifecycleCompletedShort,
+    },
     cardSubtitle: [
       if (failureDetail.isNotEmpty) failureDetail,
-      if (changedFiles is List)
+      if (changedFiles is List && changedFiles.isNotEmpty)
         strings.dynamicRoomChangedFiles(changedFiles.length),
-      if (diff is String && diff.trim().isNotEmpty)
-        diff.trim().split('\n').last,
+      if (summary.isNotEmpty) summary,
     ].join(' · '),
     text: <String>{
       if (failureDetail.isNotEmpty) failureDetail,
       for (final diagnostic in diagnostics)
         if (RegExp(r'^[\w.-]+$').hasMatch(diagnostic)) diagnostic,
-      if (output.isNotEmpty) output,
-      if (diff is String && diff.trim().contains('\n')) diff.trim(),
-    }.join('\n'),
+      if (output.isNotEmpty &&
+          output != '$label completed the task.' &&
+          output != '$label could not complete the task.')
+        output,
+      if (diff.contains('\n')) '```diff\n$diff\n```',
+    }.join('\n\n'),
   );
 }
 
@@ -785,6 +804,7 @@ bool _isCanonicalRuntimeReplayPart(ClientConversationEventPart part) {
   try {
     final decoded = jsonDecode(part.content);
     if (decoded is! Map) return false;
+    if (decoded['kind'] == 'dynamic-room.user-mentions') return true;
     return (decoded['event'] ?? '').toString().trim() ==
         'conversation.user.message';
   } catch (_) {

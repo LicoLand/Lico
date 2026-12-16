@@ -105,15 +105,20 @@ flowchart TB
 
 The desktop calls `client.conversation.execute` over the existing native
 connection. `conversation.room.roster` returns `specialists` with `agentId`,
-`displayName`, `status` and model IDs. The picker requests `refreshModels: true`
-and retries the read without that optional flag only when unsupported. A
-`configured` or `detected` specialist can accept a custom model ID. An empty
-model list does not disable dispatch.
+`displayName`, `status` and model IDs. Prism keeps the reserved ID
+`lico-group-default`. The composer combines detected local targets with the
+room roster. Native probes refresh cached models in the background; cached
+choices remain usable and the first model is never selected implicitly.
 
-`conversation.room.summon` requires `conversationId`, `agentId` and `prompt`.
-The picker also supplies `posture`, `readOnly`, `freshSession` and optional
-`model` and `reasoningEffort`. A read-only request can be native or advisory;
-it is not proof of process isolation. The desktop does not retry a summon.
+An inline `@` selection adds a `mentions` entry to `conversation.message.post`
+with `agentId`, `displayName` and optional `model` and `reasoningEffort`.
+The desktop dispatches the stored event once via `conversation.dispatch.after-post`.
+It does not also call the separate programmatic `conversation.room.summon`.
+
+`conversation.room.blackboard.read` returns the room's text, revision and
+author. Owner edits use `conversation.room.blackboard.write` with
+`expectedRevision`, `authorMembershipId` and either `content` (up to 32 KiB
+UTF-8) or `clear: true`. A conflict preserves the local draft until reload.
 
 ## 3. Stage and event projection
 

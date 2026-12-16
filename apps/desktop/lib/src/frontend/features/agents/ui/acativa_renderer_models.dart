@@ -81,7 +81,9 @@ List<TargetCandidate> agentOrchestrationCommanderTargets(
 /// are retained; model lookup does not walk the catalog for every visible row.
 final class AgentOrchestrationModelCatalog {
   AgentOrchestrationModelCatalog(TargetCandidate target) {
-    final entries = _modelEntries(target.modelCatalog);
+    final entries = scannedCatalogModels(
+      target.modelCatalog,
+    ).toList(growable: false);
     _hasCatalogEntries = entries.isNotEmpty;
     final entriesByModel = <String, List<Map<String, dynamic>>>{};
     for (final entry in entries) {
@@ -89,11 +91,7 @@ final class AgentOrchestrationModelCatalog {
         entriesByModel.putIfAbsent(name, () => []).add(entry);
       }
     }
-    models = List.unmodifiable(
-      entriesByModel.isNotEmpty
-          ? entriesByModel.keys
-          : _modelNames(target.adapterCapabilities),
-    );
+    models = List.unmodifiable(entriesByModel.keys);
     final grouped =
         <String, ({String id, String label, List<String> models})>{};
     for (final model in models) {
@@ -109,11 +107,7 @@ final class AgentOrchestrationModelCatalog {
       ]);
       _labels[model] = displayName.isEmpty ? model : displayName;
       _searchLabels[model] = _labels[model]!.toLowerCase();
-      final efforts = _dedupe(
-        entries.isEmpty
-            ? _reasoningEfforts(target.adapterCapabilities)
-            : matching.expand(_reasoningEfforts),
-      );
+      final efforts = _dedupe(matching.expand(_reasoningEfforts));
       _efforts[model] = efforts;
       final preferred = matching
           .map(
@@ -124,7 +118,7 @@ final class AgentOrchestrationModelCatalog {
           )
           .where(efforts.contains)
           .firstOrNull;
-      _defaults[model] = preferred ?? efforts.firstOrNull ?? '';
+      if (preferred != null) _defaults[model] = preferred;
       final id = _firstString(last, const [
         'providerId',
         'providerID',
@@ -175,8 +169,7 @@ final class AgentOrchestrationModelCatalog {
   String displayName(String model) => _labels[model.trim()] ?? model.trim();
   List<String> reasoningEfforts(String model) =>
       _hasCatalogEntries ? _efforts[model.trim()] ?? const [] : allEfforts;
-  String defaultReasoningEffort(String model) =>
-      _defaults[model.trim()] ?? reasoningEfforts(model).firstOrNull ?? '';
+  String defaultReasoningEffort(String model) => _defaults[model.trim()] ?? '';
 
   List<AgentOrchestrationModelGroup> matchingGroups(String normalizedQuery) {
     if (normalizedQuery.isEmpty) return groups;
@@ -262,15 +255,6 @@ String agentOrchestrationDefaultReasoningEffortForModel(
   TargetCandidate target,
   String modelName,
 ) => AgentOrchestrationModelCatalog(target).defaultReasoningEffort(modelName);
-
-List<Map<String, dynamic>> _modelEntries(Map<String, dynamic> catalog) =>
-    switch (catalog['models']) {
-      final Iterable<dynamic> values => [
-        for (final value in values)
-          if (value is Map) Map<String, dynamic>.from(value),
-      ],
-      _ => const [],
-    };
 
 List<String> _modelNames(Object? value) {
   if (value is String) return value.trim().isEmpty ? const [] : [value.trim()];

@@ -69,7 +69,7 @@ class AgentUsageSourceTooltip extends AgentUsageHoverCard {
       for (final variant in source.usage.variants.values)
         if (variant.label.isNotEmpty && variant.totalTokens > 0)
           AgentUsageHoverRow(
-            label: variant.label,
+            label: formatAgentUsageVariantLabel(variant.label),
             totalTokens: variant.totalTokens,
             color: color,
           ),

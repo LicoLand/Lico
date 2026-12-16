@@ -1004,6 +1004,9 @@ ComposerProjection _readComposer(ClientController controller) {
       draft: controller.conversationPresentationSignals.composerDraftFor(
         scopeKey,
       ),
+      mentions: controller.conversationPresentationSignals.composerMentionsFor(
+        scopeKey,
+      ),
       inputEnabled:
           canonical.selectedConversation?.localOwnerMembership != null &&
           !canonical.sending,

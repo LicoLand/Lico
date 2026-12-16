@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:licoup/src/application/state/application_signal.dart';
 
@@ -75,7 +76,10 @@ class TargetController extends ApplicationStateOwner {
   Completer<void>? _refreshCompletion;
   Future<void>? _queuedForcedScan;
   final Set<String> _nativeModelCatalogRefreshedIds = {};
-  final Set<String> _nativeModelCatalogInFlightIds = {};
+  final _pickerCatalogRequests = <String>{};
+  final _catalogFlights = <String, Completer<void>>{};
+  final _catalogQueue = Queue<String>();
+  int _catalogWorkers = 0;
   final Set<String> _cachedTargetIds = {};
   bool _cachedTargetsNeedRefresh = false;
   int _scanGeneration = 0;
@@ -387,8 +391,10 @@ class TargetController extends ApplicationStateOwner {
     } finally {
       if (_isCurrentScan(generation)) {
         _refreshing = false;
+        final warm = _initialDiscoveryPending;
         _initialDiscoveryPending = false;
         isScanning = false;
+        if (warm) unawaited(warmConversationModelCatalogs());
         publishChange();
       }
       if (identical(_refreshCompletion, refreshCompletion)) {
@@ -436,16 +442,12 @@ class TargetController extends ApplicationStateOwner {
     // History needs an executable binding, not the CLI model catalog. Release
     // that dependency as soon as the lightweight probe has settled; model
     // discovery can continue while the conversation's first page is read.
-    final bound = await _revalidateConversationRuntimeBinding(
-      id,
-      enableAgentCliModelLookup: false,
-    );
+    final bound = await _revalidateConversationRuntimeBinding(id);
     if (bound && !_disposed) ensureSelectedAgentModelCatalog(id);
     return bound;
   }
 
-  /// Loads the native model catalog for an Agent whose conversation interface
-  /// the user just opened. Unused-agent discovery still omits this lookup.
+  /// Joins the startup probe when a conversation opens during discovery.
   /// [forceEntry] bypasses an already settled refresh (conversation re-entry)
   /// while an in-flight lookup is always joined.
   void ensureSelectedAgentModelCatalog(
@@ -466,102 +468,108 @@ class TargetController extends ApplicationStateOwner {
     if (current == null) {
       return;
     }
-    _scheduleNativeModelCatalogRefresh(id, current, forceEntry: forceEntry);
+    unawaited(refreshAgentModelCatalogs([id], onlyIfNeeded: !forceEntry));
   }
 
-  bool isRefreshingNativeModelCatalog(String targetId) {
-    return _nativeModelCatalogInFlightIds.contains(targetId.trim());
-  }
+  bool hasRefreshedModelCatalogInSession(String targetId) =>
+      _nativeModelCatalogRefreshedIds.contains(targetId.trim());
 
-  Future<void> refreshAgentModelCatalogs(Iterable<String> targetIds) async {
-    if (_disposed || _isMobileRuntime()) return;
-    final ids = <String>[];
-    final seen = <String>{};
-    for (final targetId in targetIds) {
-      final id = targetId.trim();
-      if (id.isNotEmpty && seen.add(id)) ids.add(id);
-    }
-    if (ids.isEmpty) return;
-    final request = TargetScanRequest(
-      targetIds: ids,
-      enableAgentCliModelLookup: true,
-    );
-    // Publish the in-flight state synchronously so open pickers spin
-    // immediately instead of reading as an empty discovery. Ids already
-    // in flight through the conversation-entry path stay owned by it.
-    final ownedIds = <String>[];
-    for (final id in ids) {
-      if (_nativeModelCatalogInFlightIds.add(id)) {
-        ownedIds.add(id);
+  bool isRefreshingNativeModelCatalog(String targetId) =>
+      _catalogFlights.containsKey(targetId.trim());
+
+  Future<void> warmConversationModelCatalogs() => refreshAgentModelCatalogs(
+    _targets
+        .where(
+          (t) =>
+              t.location == 'local' &&
+              t.visibleInClient &&
+              t.isConversationAgent,
+        )
+        .map((t) => t.target),
+    onlyIfNeeded: true,
+  );
+
+  /// The first picker for an Agent joins active discovery or refreshes a
+  /// settled snapshot once, even when startup already populated the cache.
+  Future<void> refreshPickerModelCatalogs(Iterable<String> targetIds) {
+    final requested = <String>{};
+    for (final raw in targetIds) {
+      final id = raw.trim();
+      if (id.isEmpty) continue;
+      if (_pickerCatalogRequests.add(id) ||
+          isRefreshingNativeModelCatalog(id)) {
+        requested.add(id);
       }
     }
-    publishChange();
-    final TargetScanBatch batch;
-    try {
-      batch = await _scanCoordinator.scan(request);
-    } catch (_) {
-      for (final id in ownedIds) {
-        _nativeModelCatalogInFlightIds.remove(id);
-      }
-      if (!_disposed) publishChange();
-      return;
-    }
-    for (final id in ownedIds) {
-      _nativeModelCatalogInFlightIds.remove(id);
-    }
-    if (_disposed) return;
-    final reduction = TargetScanReducer.reduce(
-      currentTargets: _targets,
-      requestedTargetIds: request.targetIds,
-      batch: batch,
-      replaceModelCatalog: true,
-    );
-    for (final slot in reduction.successfulSlots) {
-      final candidate = slot.candidate;
-      if (candidate != null && candidate.hasSelectedAgentModelCatalog) {
-        _nativeModelCatalogRefreshedIds.add(slot.targetId);
-      }
-    }
-    if (_sameTargets(_targets, reduction.targets)) return;
-    _targets = reduction.targets;
-    _onTargetsSettled();
-    publishChange();
-    await _persistCache();
+    return refreshAgentModelCatalogs(requested);
   }
 
-  void _scheduleNativeModelCatalogRefresh(
-    String targetId,
-    TargetCandidate current, {
-    bool forceEntry = false,
-  }) {
-    if (!forceEntry && _nativeModelCatalogRefreshedIds.contains(targetId)) {
-      return;
-    }
-    if (_nativeModelCatalogInFlightIds.contains(targetId)) {
-      return;
-    }
-    _nativeModelCatalogInFlightIds.add(targetId);
-    publishChange();
-    unawaited(
-      _revalidateConversationRuntimeBinding(
-        targetId,
-        enableAgentCliModelLookup: true,
-      ).whenComplete(() {
-        _nativeModelCatalogInFlightIds.remove(targetId);
-        if (!_disposed) publishChange();
-      }),
-    );
-  }
-
-  Future<bool> _revalidateConversationRuntimeBinding(
-    String targetId, {
-    required bool enableAgentCliModelLookup,
+  Future<void> refreshAgentModelCatalogs(
+    Iterable<String> targetIds, {
+    bool onlyIfNeeded = false,
   }) async {
+    if (_disposed || _isMobileRuntime()) return;
+    final waits = <Future<void>>[];
+    for (final raw in targetIds) {
+      final id = raw.trim();
+      if (id.isEmpty) continue;
+      final existing = _catalogFlights[id];
+      if (existing != null) {
+        waits.add(existing.future);
+      } else if (!onlyIfNeeded || !hasRefreshedModelCatalogInSession(id)) {
+        final completion = Completer<void>();
+        _catalogFlights[id] = completion;
+        _catalogQueue.add(id);
+        waits.add(completion.future);
+      }
+    }
+    if (_catalogQueue.isNotEmpty) {
+      publishChange();
+      _drainCatalogQueue();
+    }
+    await Future.wait(waits);
+  }
+
+  // The same three probe slots serve startup, mention menus and configuration
+  // dialogs. A picker joins the queued or running probe for its own Agent.
+  void _drainCatalogQueue() {
+    while (!_disposed && _catalogWorkers < 3 && _catalogQueue.isNotEmpty) {
+      final id = _catalogQueue.removeFirst();
+      _catalogWorkers++;
+      unawaited(_refreshOneCatalog(id));
+    }
+  }
+
+  Future<void> _refreshOneCatalog(String id) async {
+    var refreshed = false;
     try {
-      final candidate = await _probeTarget(
-        targetId,
-        enableAgentCliModelLookup: enableAgentCliModelLookup,
-      );
+      final candidate = await _probeTarget(id, enableAgentCliModelLookup: true);
+      if (_disposed || candidate == null) return;
+      refreshed = true;
+      _nativeModelCatalogRefreshedIds.add(id);
+      _markCachedTargetVerified(id);
+      final next = TargetPolicy.mergeProbe(_targets, id, candidate);
+      if (!_sameTargets(_targets, next)) {
+        _targets = next;
+        _onTargetsSettled();
+        await _persistCache();
+      }
+    } on Object {
+      // Keep a cached catalog usable and allow the next open to retry.
+    } finally {
+      if (!refreshed) _pickerCatalogRequests.remove(id);
+      _catalogWorkers--;
+      _catalogFlights.remove(id)?.complete();
+      if (!_disposed) {
+        publishChange();
+        _drainCatalogQueue();
+      }
+    }
+  }
+
+  Future<bool> _revalidateConversationRuntimeBinding(String targetId) async {
+    try {
+      final candidate = await _probeTarget(targetId);
       if (_disposed) return false;
       _markCachedTargetVerified(targetId);
       if (candidate == null) return false;
@@ -569,11 +577,8 @@ class TargetController extends ApplicationStateOwner {
         _targets,
         targetId,
         candidate,
-        replaceModelCatalog: enableAgentCliModelLookup,
+        replaceModelCatalog: false,
       );
-      if (enableAgentCliModelLookup && candidate.hasSelectedAgentModelCatalog) {
-        _nativeModelCatalogRefreshedIds.add(targetId);
-      }
       if (!_sameTargets(_targets, next)) {
         _targets = next;
         _onTargetsSettled();
@@ -847,6 +852,11 @@ class TargetController extends ApplicationStateOwner {
       refreshCompletion.complete();
     }
     _queuedForcedScan = null;
+    for (final completion in _catalogFlights.values) {
+      completion.complete();
+    }
+    _catalogQueue.clear();
+    _catalogFlights.clear();
     _cachedTargetIds.clear();
     isScanning = false;
     super.dispose();

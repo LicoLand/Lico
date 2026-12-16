@@ -29,69 +29,80 @@ final class DynamicRoomStageBar extends StatelessWidget {
     }
     final strings = LicoStrings.of(context);
     final colors = context.licoColors;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      primary: false,
-      child: Row(
-        key: const Key('dynamic-room-stage-bar'),
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final target in activeTargets)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: _DynamicRoomActiveSeatPill(
-                key: Key('dynamic-room-active-seat-${target.target}'),
-                target: target,
-                waiting:
-                    turnPhases[target.target] == PersistentTurnPhase.waiting,
-              ),
-            ),
-          if (recentCastCount > 0)
-            Tooltip(
-              message: strings.dynamicRoomRecentCastTooltip,
-              child: Material(
-                color: colors.surfaceLow,
-                borderRadius: BorderRadius.circular(999),
-                child: Ink(
-                  decoration: continuousHairlineDecoration(
-                    stroke: colors.line,
-                    borderRadius: BorderRadius.circular(999),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 155 || activeTargets.length > 1;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          primary: false,
+          child: Row(
+            key: const Key('dynamic-room-stage-bar'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final target in activeTargets)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: _DynamicRoomActiveSeatPill(
+                    key: Key('dynamic-room-active-seat-${target.target}'),
+                    target: target,
+                    compact: compact || recentCastCount > 0,
+                    waiting:
+                        turnPhases[target.target] ==
+                        PersistentTurnPhase.waiting,
                   ),
-                  child: InkWell(
-                    key: const Key('dynamic-room-recent-cast'),
-                    onTap: onTapRecentCast,
+                ),
+              if (recentCastCount > 0)
+                Tooltip(
+                  message: strings.dynamicRoomRecentCastTooltip,
+                  child: Material(
+                    color: colors.surfaceLow,
                     borderRadius: BorderRadius.circular(999),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 5,
+                    child: Ink(
+                      decoration: continuousHairlineDecoration(
+                        stroke: colors.line,
+                        borderRadius: BorderRadius.circular(999),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.auto_awesome_outlined,
-                            size: 12,
-                            color: colors.textMuted,
+                      child: InkWell(
+                        key: const Key('dynamic-room-recent-cast'),
+                        onTap: onTapRecentCast,
+                        borderRadius: BorderRadius.circular(999),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 5,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            strings.dynamicRoomRecentCast(recentCastCount),
-                            style: TextStyle(
-                              color: colors.textMuted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.history_rounded,
+                                size: 12,
+                                color: colors.textMuted,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                compact
+                                    ? '$recentCastCount'
+                                    : strings.dynamicRoomRecentCast(
+                                        recentCastCount,
+                                      ),
+                                style: TextStyle(
+                                  color: colors.textMuted,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-        ],
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -101,10 +112,12 @@ final class _DynamicRoomActiveSeatPill extends StatefulWidget {
     super.key,
     required this.target,
     required this.waiting,
+    required this.compact,
   });
 
   final TargetCandidate target;
   final bool waiting;
+  final bool compact;
 
   @override
   State<_DynamicRoomActiveSeatPill> createState() =>
@@ -179,20 +192,21 @@ final class _DynamicRoomActiveSeatPillState
           children: [
             MessagingAgentAvatar(target: widget.target, size: 18, iconSize: 13),
             const SizedBox(width: 5),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 130),
-              child: Text(
-                '$name · $status',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: colors.text,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
+            if (!widget.compact)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 130),
+                child: Text(
+                  '$name · $status',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.text,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 5),
+            if (!widget.compact) const SizedBox(width: 5),
             dot,
           ],
         ),

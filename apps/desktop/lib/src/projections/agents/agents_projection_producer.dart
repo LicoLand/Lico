@@ -310,29 +310,17 @@ final class AgentsProjectionProducer
     final agentId = membership?.principal.agentId.trim().isNotEmpty == true
         ? membership!.principal.agentId.trim()
         : (agents.isEmpty ? '' : agents.first.id);
-    final agent = _findAgent(agents, agentId);
-    final model = agent?.models.firstOrNull;
     return AcativaAssistantProjection(
       conversationId: conversation.id,
       membershipId: membership?.id ?? '',
       agentId: agentId,
-      modelId: model?.id ?? '',
-      reasoningEffort: model?.defaultReasoningEffort ?? '',
+      modelId: '',
+      reasoningEffort: '',
       permissionMode: '',
       profileRevision: 0,
       loading: false,
       saving: false,
     );
-  }
-
-  static AcativaAgentProjection? _findAgent(
-    List<AcativaAgentProjection> agents,
-    String agentId,
-  ) {
-    for (final agent in agents) {
-      if (agent.id == agentId) return agent;
-    }
-    return null;
   }
 }
 

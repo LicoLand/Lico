@@ -1,10 +1,16 @@
 import 'package:licoup/src/contracts/generated/conversation.g.dart';
 
 final class RoomSpecialist {
-  const RoomSpecialist(this.agentId, this.displayName, this.models);
+  const RoomSpecialist(
+    this.agentId,
+    this.displayName,
+    this.models, {
+    this.efforts = const {},
+  });
   final String agentId;
   final String displayName;
   final List<String> models;
+  final Map<String, List<String>> efforts;
 
   static List<RoomSpecialist> fromRoster(Object? value) {
     if (value is! Map || value['specialists'] is! List) {
@@ -19,11 +25,17 @@ final class RoomSpecialist {
       final id = _optionalId(raw['agentId']);
       if (id == null || !seen.add(id)) continue;
       final models = <String>{};
+      final efforts = <String, List<String>>{};
       if (raw['models'] case final List<dynamic> entries) {
         for (final entry in entries) {
           final model = entry is Map ? entry['id'] : entry;
           if (model is String && model.trim().isNotEmpty) {
             models.add(model.trim());
+            if (entry is Map) {
+              efforts[model.trim()] = List.unmodifiable(
+                _strings(entry['reasoningEfforts']),
+              );
+            }
           }
         }
       }
@@ -32,6 +44,7 @@ final class RoomSpecialist {
           id,
           _optionalId(raw['displayName']) ?? id,
           List.unmodifiable(models),
+          efforts: Map.unmodifiable(efforts),
         ),
       );
     }
@@ -39,27 +52,75 @@ final class RoomSpecialist {
   }
 }
 
-enum RoomPosture { speech, workcard, backstage }
-
-final class RoomSummon {
-  const RoomSummon({
-    required this.conversationId,
+final class RoomMention {
+  const RoomMention({
     required this.agentId,
-    required this.prompt,
-    required this.posture,
-    required this.model,
-    required this.reasoningEffort,
-    required this.readOnly,
-    required this.freshSession,
+    required this.displayName,
+    this.model = '',
+    this.reasoningEffort = '',
   });
-  final String conversationId;
+
   final String agentId;
-  final String prompt;
-  final RoomPosture posture;
+  final String displayName;
   final String model;
   final String reasoningEffort;
-  final bool readOnly;
-  final bool freshSession;
+
+  bool matchesDraft(String draft) => RegExp(
+    r'(?:^|\s)@' + RegExp.escape(displayName) + r'(?=$|\s|[,.:;!?，。！？：、])',
+    caseSensitive: false,
+  ).hasMatch(draft);
+
+  Map<String, dynamic> toJson() => {
+    'agentId': agentId,
+    'displayName': displayName,
+    if (model.isNotEmpty) 'model': model,
+    if (reasoningEffort.isNotEmpty) 'reasoningEffort': reasoningEffort,
+  };
+}
+
+final class RoomBlackboard {
+  const RoomBlackboard({
+    required this.conversationId,
+    required this.content,
+    required this.revision,
+    this.updatedByMembershipId,
+    this.updatedAtUnixMs,
+  });
+  final String conversationId;
+  final String content;
+  final int revision;
+  final String? updatedByMembershipId;
+  final int? updatedAtUnixMs;
+  static const maxBytes = 32768;
+  factory RoomBlackboard.fromResponse(String room, Object? data) {
+    if (data is! Map ||
+        data['conversationId'] != room ||
+        data['content'] is! String ||
+        data['revision'] is! int) {
+      throw const FormatException('invalid_blackboard');
+    }
+    return RoomBlackboard(
+      conversationId: room,
+      content: data['content'] as String,
+      revision: data['revision'] as int,
+      updatedByMembershipId: _optionalId(data['updatedByMembershipId']),
+      updatedAtUnixMs: data['updatedAtUnixMs'] as int?,
+    );
+  }
+}
+
+String _roomTitle(Map<String, dynamic> json) {
+  final title = (json['title'] ?? '').toString();
+  if (json['id'] == ClientConversation.defaultLocalAgentGroupId &&
+      const {
+        '',
+        'lico',
+        'local',
+        ClientConversation.defaultLocalAgentGroupId,
+      }.contains(title.trim().toLowerCase())) {
+    return ClientConversation.defaultRoomTitle;
+  }
+  return title;
 }
 
 final class ClientConversationSummary {
@@ -85,7 +146,7 @@ final class ClientConversationSummary {
   factory ClientConversationSummary.fromJson(Map<String, dynamic> json) =>
       ClientConversationSummary(
         id: (json['id'] ?? '').toString(),
-        title: (json['title'] ?? '').toString(),
+        title: _roomTitle(json),
         archived: json['archived'] == true,
         pinned: json['pinned'] == true,
         group: json['isGroup'] == true,
@@ -174,6 +235,7 @@ final class ClientConversationSummary {
 }
 
 final class ClientConversation {
+  static const defaultRoomTitle = 'Prism';
   static const defaultLocalAgentGroupId = 'lico-group-default';
 
   const ClientConversation({
@@ -195,7 +257,7 @@ final class ClientConversation {
   factory ClientConversation.fromJson(Map<String, dynamic> json) =>
       ClientConversation(
         id: (json['id'] ?? '').toString(),
-        title: (json['title'] ?? '').toString(),
+        title: _roomTitle(json),
         archived: json['archived'] == true,
         pinned: json['pinned'] == true,
         group: json['isGroup'] == true,

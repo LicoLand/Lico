@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:licoup/src/application/features/navigation/controller/client_current_view_tracker.dart';
 import 'package:licoup/src/composition/client_hydration.dart';
+import 'package:licoup/src/composition/features/agents/agents_feature_composition.dart';
+import 'package:licoup/src/presentation/agents/agents_intent.dart';
 import 'package:licoup/src/contracts/client_conversation_models.dart';
 import 'package:licoup/src/contracts/conversation_native_port.dart';
 import 'package:licoup/src/contracts/presentation/client_current_view.dart';
@@ -77,6 +79,109 @@ void main() {
       expect(agents.scanTargetsCalls, greaterThan(attempts));
       expect(agents.batches, 2);
       expect(client.scannedTargets, isEmpty);
+    },
+  );
+
+  for (final section in [ClientSection.monitoring, ClientSection.settings]) {
+    test(
+      'restoring $section warms native models without entering Agents',
+      () async {
+        await client.currentViewStore.save(
+          client.portableData,
+          ClientCurrentView.welcome(section: section),
+        );
+        final release = agents.scanGate = Completer<void>();
+        addTearDown(() {
+          if (!release.isCompleted) release.complete();
+        });
+        await client
+            .initializeWithOptions(startPanelHydration: () {})
+            .timeout(const Duration(seconds: 3));
+        expect(client.currentSection, section);
+        expect(client.initialized, isTrue);
+        await agents.scanStarted.future.timeout(const Duration(seconds: 2));
+        expect(client.targetController.initialDiscoveryPending, isTrue);
+        release.complete();
+        await agents.modelStarted.future.timeout(const Duration(seconds: 2));
+        await client.targetController.refreshAgentModelCatalogs([
+          'codex',
+        ], onlyIfNeeded: true);
+        expect(client.currentSection, section);
+        expect(
+          client.targetController.hasRefreshedModelCatalogInSession('codex'),
+          isTrue,
+        );
+        expect(agents.catalogLookups.where((live) => live), hasLength(1));
+      },
+    );
+  }
+
+  test(
+    'the first picker refresh runs even after startup pre-warming has settled',
+    () async {
+      final composition = AgentsFeatureComposition(client);
+      addTearDown(composition.close);
+      client.scannedTargets = agents.scanTargetsResult;
+      await client.targetController.warmConversationModelCatalogs();
+      expect(agents.catalogLookups, [true]);
+      void open() => composition.binding.intents.send(
+        RefreshAcativaModelCatalogs(agentIds: const ['codex']),
+      );
+      open();
+      await Future<void>.delayed(Duration.zero);
+      await client.targetController.refreshAgentModelCatalogs([
+        'codex',
+      ], onlyIfNeeded: true);
+      expect(agents.catalogLookups, [true, true]);
+      open();
+      await Future<void>.delayed(Duration.zero);
+      expect(agents.catalogLookups, [true, true]);
+    },
+  );
+
+  test(
+    'first picker refresh shares an in-flight probe and retains disk rows until live replacement',
+    () async {
+      final composition = AgentsFeatureComposition(client);
+      addTearDown(composition.close);
+      final cached = agents.scanTargetsResult.single.withModelCatalog(const {
+        'sources': ['codex-app-server'],
+        'models': [
+          {'name': 'cached'},
+        ],
+      });
+      client.scannedTargets = [cached];
+      expect(cached.hasSelectedAgentModelCatalog, isTrue);
+      agents.scanTargetsResult = [
+        cached.withModelCatalog(const {
+          'sources': ['codex-app-server'],
+          'models': [
+            {'name': 'live'},
+          ],
+        }),
+      ];
+      final release = agents.scanGate = Completer<void>();
+      addTearDown(() {
+        if (!release.isCompleted) release.complete();
+      });
+      void open() => composition.binding.intents.send(
+        RefreshAcativaModelCatalogs(agentIds: const ['codex']),
+      );
+      open();
+      open();
+      await agents.modelStarted.future.timeout(const Duration(seconds: 2));
+      expect(client.scannedTargets.single.modelCatalog, cached.modelCatalog);
+      expect(client.isRefreshingNativeModelCatalog('codex'), isTrue);
+      expect(agents.batches, 1);
+      release.complete();
+      await client.targetController.refreshAgentModelCatalogs([
+        'codex',
+      ], onlyIfNeeded: true);
+      expect(
+        client.scannedTargets.single.modelCatalog,
+        agents.scanTargetsResult.single.modelCatalog,
+      );
+      expect(agents.catalogLookups, [true]);
     },
   );
 
@@ -170,6 +275,14 @@ void main() {
       await tester.pump(const Duration(seconds: 31));
       expect(native.localReads, 2);
       expect(native.lists, 2);
+      native.list = [_ConversationPort.local, _ConversationPort.saved];
+      await tester.pump(const Duration(seconds: 30));
+      expect(native.localReads, 3);
+      expect(native.lists, 3);
+      expect(
+        controller.groupConversations.map((room) => room.id),
+        contains('saved'),
+      );
     } finally {
       container.dispose();
       await tester.runAsync(client.close);
@@ -257,6 +370,7 @@ final class _Discovery extends FakeAgentService {
   int batches = 0;
   Completer<void>? scanGate;
   final scanStarted = Completer<void>();
+  final modelStarted = Completer<void>();
 
   @override
   Future<TargetScanBatch> scanTargetsBatch(
@@ -264,6 +378,9 @@ final class _Discovery extends FakeAgentService {
     bool enableAgentCliModelLookup = false,
   }) async {
     batches++;
+    if (enableAgentCliModelLookup && !modelStarted.isCompleted) {
+      modelStarted.complete();
+    }
     if (!scanStarted.isCompleted) scanStarted.complete();
     await scanGate?.future;
     final batch = await super.scanTargetsBatch(

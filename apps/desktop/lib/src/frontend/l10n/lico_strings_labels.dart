@@ -629,27 +629,25 @@ extension LicoStringsLabels on LicoStrings {
       isChinese ? '受邀专员' : 'Summoned specialist';
   String get dynamicRoomWorkcard => isChinese ? '驻场工位卡' : 'Stage Workcard';
   String get dynamicRoomWorking => isChinese ? '执勤中' : 'Working';
-  String get roomSummon => isChinese ? '传唤专员' : 'Summon specialist';
-  String get roomSpecialist => isChinese ? '专员' : 'Specialist';
-  String get roomRosterEmpty =>
-      isChinese ? '未检测到可用专员' : 'No specialists detected';
-  String get roomRosterError =>
-      isChinese ? '无法读取专员列表' : 'Could not load specialists';
-  String get roomSummonError => isChinese
-      ? '传唤失败，请检查会话状态'
-      : 'Could not summon the specialist. Check the room status.';
-  String get roomTask => isChinese ? '专员任务' : 'Task for the specialist';
+  String get selectScannedModel =>
+      isChinese ? '选择已扫描的模型（未指定）' : 'Select a scanned model (unspecified)';
+  String get sharedBlackboard => isChinese ? '共享黑板' : 'Shared blackboard';
+  String get emptyBlackboard => isChinese ? '暂无共享内容' : 'Nothing shared yet';
+  String get clearBlackboard => isChinese ? '清空黑板' : 'Clear board';
+  String boardRevision(int revision, bool assistant) => isChinese
+      ? '版本 $revision${assistant ? ' · 主理人已更新' : ''}'
+      : 'Revision $revision${assistant ? ' · Updated by Assistant' : ''}';
+  String get boardChanged => isChinese
+      ? '黑板已有更新。刷新将舍弃本地编辑。'
+      : 'The board changed. Refresh to discard your draft and load the latest revision.';
+  String get boardTooLarge => isChinese
+      ? '内容不能超过 32 KiB 或包含空字符。'
+      : 'Use at most 32 KiB of text without null characters.';
+  String get boardFailed =>
+      isChinese ? '黑板暂不可用，请重试。' : 'Board unavailable. Try again.';
   String get roomModelHint =>
       isChinese ? '选择或输入模型 ID' : 'Choose or enter a model ID';
-  String get roomPosture => isChinese ? '入场方式' : 'Posture';
-  String get roomSpeech => isChinese ? '发言' : 'Speech';
-  String get roomBackstage => isChinese ? '幕后' : 'Backstage';
-  String get roomReadOnly => isChinese ? '请求只读' : 'Request read-only';
-  String get roomReadOnlyHint => isChinese
-      ? '部分专员仅接受提示，不能强制限制写入。'
-      : 'Some specialists treat this as guidance, not a write restriction.';
-  String get roomFreshSession => isChinese ? '使用新会话' : 'Start a fresh session';
-  String get roomDefault => isChinese ? '默认' : 'Default';
+  String get roomDefault => isChinese ? '未指定' : 'Unspecified';
   String get dynamicRoomEscalated =>
       isChinese ? '已请示主理人' : 'Escalated to Assistant';
   String dynamicRoomChangedFiles(int count) => isChinese

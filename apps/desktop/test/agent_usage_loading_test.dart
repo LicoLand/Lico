@@ -9,6 +9,7 @@ import 'package:licoup/src/contracts/agent_usage_models.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_usage_panel.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_usage_panel_widgets.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_usage_summary_widgets.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_activity_animations.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 
@@ -16,7 +17,7 @@ import 'fixtures/agent_usage_panel/usage_agent_service_fakes.dart';
 
 void main() {
   testWidgets(
-    'cold usage keeps the shared lightweight indicator through cache, scan, and directory read',
+    'an empty scan shows settled usage while the header tracks directory work',
     (tester) async {
       final service = _LoadingUsageService();
       final controller = ClientController(agentService: service);
@@ -49,11 +50,14 @@ void main() {
       service.emptyScan = true;
       service.scanGate.complete();
       await tester.pump();
-      expect(find.byType(LicoLoadingIndicator), findsOneWidget);
-      expect(find.text('最新报表中没有智能体用量'), findsNothing);
+      expect(controller.agentUsageReport, isNotNull);
+      expect(find.byType(LicoLoadingIndicator), findsNothing);
+      expect(find.text('最新报表中没有智能体用量'), findsOneWidget);
+      expect(find.byType(LicoSpinningRefreshIcon), findsOneWidget);
 
       service.registryGate.complete();
       await tester.pump();
+      expect(find.byType(LicoSpinningRefreshIcon), findsNothing);
       expect(find.byType(LicoLoadingIndicator), findsNothing);
       expect(find.text('最新报表中没有智能体用量'), findsOneWidget);
       expect(tester.takeException(), isNull);

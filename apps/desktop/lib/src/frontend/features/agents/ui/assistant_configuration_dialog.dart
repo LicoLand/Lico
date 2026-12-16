@@ -83,7 +83,6 @@ final class _AssistantConfigurationDialogState
   bool _dirty = false;
   bool _savePending = false;
   String _validationError = '';
-  String _refreshedCatalogKey = '';
 
   AcativaProjection get _adaptive => widget.acativa;
 
@@ -122,19 +121,6 @@ final class _AssistantConfigurationDialogState
         preferredPermissionMode: assistant.permissionMode,
       );
     }
-    final targetId = _draft.agentId.trim();
-    if (targetId.isNotEmpty && targetId != _refreshedCatalogKey) {
-      _refreshedCatalogKey = targetId;
-      // Probe the native model catalog only while it is still undiscovered;
-      // a catalog that already carries native sources is authoritative here
-      // and re-probing it on every open is what made the dialog stall.
-      final target = _targetById(targetId);
-      if (target != null && !target.hasSelectedAgentModelCatalog) {
-        widget.agents.intents.send(
-          RefreshAcativaModelCatalogs(agentIds: [targetId]),
-        );
-      }
-    }
   }
 
   TargetCandidate? _targetById(String id) {
@@ -159,19 +145,10 @@ final class _AssistantConfigurationDialogState
         permissionMode: preferredPermissionMode,
       );
     }
-    final models = agentOrchestrationCommanderModels(target);
-    final persistedModel = preferredModel.trim();
-    final model = persistedModel.isNotEmpty
-        ? persistedModel
-        : (models.isEmpty ? '' : models.first);
-    final persistedEffort = preferredReasoningEffort.trim();
-    final effort = persistedEffort.isNotEmpty
-        ? persistedEffort
-        : agentOrchestrationDefaultReasoningEffortForModel(target, model);
     return DailyConversationAgentAssignment(
       agentId: agentId,
-      modelName: model,
-      reasoningEffort: effort,
+      modelName: preferredModel.trim(),
+      reasoningEffort: preferredReasoningEffort.trim(),
       permissionMode: _resolvePermissionMode(target, preferredPermissionMode),
     );
   }
@@ -383,6 +360,18 @@ final class _AssistantConfigurationDialogState
                         isRefreshingAgentCatalog: _isRefreshingModelCatalog,
                         onAgentCatalogRequested: _requestModelCatalog,
                       ),
+                      if (_draft.modelName.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            strings.selectScannedModel,
+                            key: const Key('assistant-model-unset'),
+                            style: TextStyle(
+                              color: colors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
                       _permissionModeRow(strings, colors),
                       if (_validationError.isNotEmpty) ...[
                         const SizedBox(height: 12),

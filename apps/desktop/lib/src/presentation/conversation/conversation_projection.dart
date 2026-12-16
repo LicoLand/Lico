@@ -611,6 +611,7 @@ final class ComposerProjection {
   ComposerProjection({
     required this.conversationId,
     required this.draft,
+    Iterable<RoomMention> mentions = const [],
     required this.inputEnabled,
     required this.sendLabel,
     Iterable<String> modelOptions = const <String>[],
@@ -623,7 +624,8 @@ final class ComposerProjection {
     this.workingDirectorySelectable = false,
     Iterable<String> permissionModeOptions = const <String>[],
     this.selectedPermissionMode = '',
-  }) : modelOptions = immutablePresentationList(modelOptions),
+  }) : mentions = immutablePresentationList(mentions),
+       modelOptions = immutablePresentationList(modelOptions),
        reasoningEffortOptions = immutablePresentationList(
          reasoningEffortOptions,
        ),
@@ -631,6 +633,7 @@ final class ComposerProjection {
 
   final String conversationId;
   final String draft;
+  final List<RoomMention> mentions;
   final bool inputEnabled;
   final String sendLabel;
   final List<String> modelOptions;
@@ -650,6 +653,7 @@ final class ComposerProjection {
       other is ComposerProjection &&
           other.conversationId == conversationId &&
           other.draft == draft &&
+          samePresentationList(other.mentions, mentions) &&
           other.inputEnabled == inputEnabled &&
           other.sendLabel == sendLabel &&
           samePresentationList(other.modelOptions, modelOptions) &&
@@ -673,6 +677,7 @@ final class ComposerProjection {
   int get hashCode => Object.hashAll([
     conversationId,
     draft,
+    Object.hashAll(mentions),
     inputEnabled,
     sendLabel,
     Object.hashAll(modelOptions),

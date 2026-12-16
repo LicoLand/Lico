@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/gestures.dart';
@@ -13,6 +16,8 @@ import 'package:licoup/src/contracts/client_conversation_models.dart';
 import 'package:licoup/src/contracts/conversation_profile.dart';
 import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
+import 'package:licoup/src/platform/messaging/messaging_unread_cursor_store.dart';
+import 'package:licoup/src/platform/storage/portable_data_root.dart';
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_contact_list.dart';
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_glass_option_card.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
@@ -44,22 +49,20 @@ final class _ContactListOrderStore extends DashboardFeatureOrderStore {
 }
 
 final class _FakeUnreadCursorStore extends MessagingUnreadCursorStore {
-  _FakeUnreadCursorStore(this.stored, {this.baselineAtUnixMs = 0});
+  _FakeUnreadCursorStore(this.stored);
 
   Map<String, int>? stored;
-  int baselineAtUnixMs;
   final List<Map<String, int>> saves = <Map<String, int>>[];
+  Completer<void>? loadGate;
 
   @override
   Future<MessagingUnreadCursorSnapshot?> load(Object portableData) async {
+    if (loadGate != null) await loadGate!.future;
     final cursors = stored;
     if (cursors == null) {
       return null;
     }
-    return MessagingUnreadCursorSnapshot(
-      cursors: cursors,
-      baselineAtUnixMs: baselineAtUnixMs,
-    );
+    return MessagingUnreadCursorSnapshot(cursors: cursors);
   }
 
   @override
@@ -70,6 +73,167 @@ final class _FakeUnreadCursorStore extends MessagingUnreadCursorStore {
 }
 
 void main() {
+  test(
+    'a send during startup survives loading the other engaged cursors',
+    () async {
+      final store = _FakeUnreadCursorStore({'old': 4, 'current': 1})
+        ..loadGate = Completer<void>();
+      final tracker = MessagingUnreadTracker();
+      addTearDown(tracker.dispose);
+      final loading = tracker.bind(store, Object());
+      tracker.engage('current', 6);
+      tracker.engage('new', 0);
+      expect(store.saves, isEmpty);
+      store.loadGate!.complete();
+      await loading;
+      await tracker.flush();
+      expect(store.stored, {'old': 4, 'current': 6, 'new': 0});
+    },
+  );
+
+  for (final version in [1, 2]) {
+    test(
+      'legacy v$version resets passive cursors, v3 persists a zero anchor',
+      () async {
+        final directory = await Directory.systemTemp.createTemp(
+          'unread-migration-',
+        );
+        addTearDown(() => directory.delete(recursive: true));
+        final root = PortableDataRoot(dataDirectoryOverride: directory);
+        final file = File(
+          '${(await root.clientDirectory()).path}/messaging-unread-cursors.json',
+        );
+        await file.parent.create(recursive: true);
+        await file.writeAsString(
+          jsonEncode({
+            'schemaVersion': version,
+            if (version == 2) 'baselineAtUnixMs': 1,
+            'cursors': {'passive': 160},
+          }),
+        );
+        const store = PlatformMessagingUnreadCursorStore();
+        expect((await store.load(root))!.cursors, isEmpty);
+        expect(jsonDecode(await file.readAsString()), {
+          'schemaVersion': 3,
+          'cursors': <String, int>{},
+        });
+        await store.save(root, {'new': 0, 'sent': 4, 'bad': -1});
+        expect((await store.load(root))!.cursors, {'new': 0, 'sent': 4});
+      },
+    );
+  }
+
+  testWidgets(
+    'only engaged session contributes when the newest contact is external',
+    (tester) async {
+      final store = _FakeUnreadCursorStore({'s1': 2});
+      final opened = <String>[];
+      await _pumpContacts(
+        tester,
+        unreadCursorStore: store,
+        onSelectAgentSession: (_, id) => opened.add(id),
+        sessionsByAgent: {
+          'codex': [
+            _session(
+              's2',
+              'codex',
+              'External',
+              updatedAgo: Duration.zero,
+              messageCount: 40,
+            ),
+            _session(
+              's1',
+              'codex',
+              'Mine',
+              updatedAgo: const Duration(minutes: 1),
+              messageCount: 5,
+            ),
+          ],
+        },
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('messaging-contact-codex')),
+          matching: find.text('3'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('messaging-contact-codex')));
+      await tester.pumpAndSettle();
+      expect(opened, ['s1']);
+      expect(store.stored, {'s1': 5});
+    },
+  );
+
+  for (final away in [ClientSection.monitoring, ClientSection.settings]) {
+    testWidgets(
+      'engagement follows only the visible dialog across $away and remount',
+      (tester) async {
+        final tracker = MessagingUnreadTracker();
+        final store = _FakeUnreadCursorStore({});
+        await tracker.bind(store, Object());
+        addTearDown(tracker.dispose);
+        Future<void> pump(
+          int count, {
+          ClientSection destination = ClientSection.agents,
+          String session = 'mine',
+        }) async {
+          await _pumpContacts(
+            tester,
+            unreadTracker: tracker,
+            selectedAgentId: 'codex',
+            selectedSessionId: session,
+            activeDestination: destination,
+            sessionsByAgent: {
+              'codex': [
+                _session(
+                  'mine',
+                  'codex',
+                  'Chat',
+                  updatedAgo: Duration.zero,
+                  messageCount: count,
+                ),
+              ],
+            },
+          );
+          await tester.pumpAndSettle();
+        }
+
+        final badge = find.byKey(const Key('messaging-unread-badge-mine'));
+        await pump(50);
+        expect(tracker.seen('mine'), isNull);
+        tracker.engage('mine', 51);
+        await pump(50);
+        expect(tracker.seen('mine'), 51);
+        await pump(52);
+        expect(tracker.seen('mine'), 52);
+        expect(badge, findsNothing);
+        await pump(56, destination: away);
+        expect(tracker.seen('mine'), 52);
+        await pump(56, session: 'another');
+        expect(
+          find.descendant(of: badge, matching: find.text('4')),
+          findsOneWidget,
+        );
+        await pump(56);
+        expect(tracker.seen('mine'), 56);
+        await pump(59, destination: away);
+        expect(tracker.seen('mine'), 56);
+        await pump(59);
+        expect(tracker.seen('mine'), 59);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pump(61, session: '');
+        expect(
+          find.descendant(of: badge, matching: find.text('2')),
+          findsOneWidget,
+        );
+        await pump(61);
+        expect(store.stored, {'mine': 61});
+        expect(badge, findsNothing);
+      },
+    );
+  }
   testWidgets('traffic-light row sits above the search capsule', (
     tester,
   ) async {
@@ -1460,7 +1624,7 @@ void main() {
     expect(store.stored?['conversation:group'], 7);
   });
 
-  testWidgets('first run seeds known conversations without badging', (
+  testWidgets('first run does not subscribe to known conversations', (
     tester,
   ) async {
     final store = _FakeUnreadCursorStore(null);
@@ -1487,7 +1651,8 @@ void main() {
       find.byKey(const Key('messaging-unread-badge-conversation:group')),
       findsNothing,
     );
-    expect(store.stored?['conversation:group'], 9);
+    expect(store.stored, isNull);
+    expect(store.saves, isEmpty);
   });
 
   testWidgets('an agent row badges its latest session delta', (tester) async {
@@ -1558,78 +1723,91 @@ void main() {
     );
   });
 
-  testWidgets('agent row shows a status pill instead of the unread badge', (
-    tester,
-  ) async {
-    Future<void> pump({
-      bool Function(AgentConversationSession session)? runningFor,
-      AgentConversationTabActivity activity = AgentConversationTabActivity.none,
-    }) => _pumpContacts(
-      tester,
-      unreadCursorStore: _FakeUnreadCursorStore(const {'session-codex': 1}),
-      targets: [_target('codex', 'Codex')],
-      runningFor: runningFor,
-      activity: activity,
-      sessionsByAgent: {
-        'codex': [
-          _session(
-            'session-codex',
-            'codex',
-            'Codex session',
-            updatedAgo: const Duration(minutes: 5),
-            messageCount: 4,
-          ),
-        ],
-      },
-    );
+  testWidgets(
+    'working and approval take priority but completion reveals unread replies',
+    (tester) async {
+      Future<void> pump({
+        bool Function(AgentConversationSession session)? runningFor,
+        AgentConversationTabActivity activity =
+            AgentConversationTabActivity.none,
+        int seen = 1,
+      }) => _pumpContacts(
+        tester,
+        unreadCursorStore: _FakeUnreadCursorStore({'session-codex': seen}),
+        targets: [_target('codex', 'Codex')],
+        runningFor: runningFor,
+        activity: activity,
+        sessionsByAgent: {
+          'codex': [
+            _session(
+              'session-codex',
+              'codex',
+              'Codex session',
+              updatedAgo: const Duration(minutes: 5),
+              messageCount: 4,
+            ),
+          ],
+        },
+      );
 
-    await pump(runningFor: (_) => true);
-    await tester.pump();
-    expect(
-      find.byKey(const Key('messaging-row-status-working')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const Key('messaging-unread-badge-session-codex')),
-      findsNothing,
-    );
+      await pump(runningFor: (_) => true);
+      await tester.pump();
+      expect(
+        find.byKey(const Key('messaging-row-status-working')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('messaging-unread-badge-session-codex')),
+        findsNothing,
+      );
 
-    await pump(activity: AgentConversationTabActivity.needsApproval);
-    await tester.pump();
-    expect(
-      find.byKey(const Key('messaging-row-status-approval')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const Key('messaging-unread-badge-session-codex')),
-      findsNothing,
-    );
+      await pump(activity: AgentConversationTabActivity.needsApproval);
+      await tester.pump();
+      expect(
+        find.byKey(const Key('messaging-row-status-approval')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('messaging-unread-badge-session-codex')),
+        findsNothing,
+      );
 
-    await pump(activity: AgentConversationTabActivity.workFinished);
-    await tester.pump();
-    expect(
-      find.byKey(const Key('messaging-row-status-finished')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const Key('messaging-unread-badge-session-codex')),
-      findsNothing,
-    );
+      await pump(activity: AgentConversationTabActivity.workFinished);
+      await tester.pump();
+      expect(
+        find.byKey(const Key('messaging-unread-badge-session-codex')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('messaging-row-status-finished')),
+        findsNothing,
+      );
+      await pump(activity: AgentConversationTabActivity.workFinished, seen: 4);
+      await tester.pump();
+      expect(
+        find.byKey(const Key('messaging-row-status-finished')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('messaging-unread-badge-session-codex')),
+        findsNothing,
+      );
 
-    await pump();
-    await tester.pump();
-    for (final key in const [
-      'messaging-row-status-working',
-      'messaging-row-status-approval',
-      'messaging-row-status-finished',
-    ]) {
-      expect(find.byKey(Key(key)), findsNothing);
-    }
-    expect(
-      find.byKey(const Key('messaging-unread-badge-session-codex')),
-      findsOneWidget,
-    );
-  });
+      await pump();
+      await tester.pump();
+      for (final key in const [
+        'messaging-row-status-working',
+        'messaging-row-status-approval',
+        'messaging-row-status-finished',
+      ]) {
+        expect(find.byKey(Key(key)), findsNothing);
+      }
+      expect(
+        find.byKey(const Key('messaging-unread-badge-session-codex')),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('contact taps open the newest unread session, then the next, '
       'then fall back once all are read', (tester) async {
@@ -1691,14 +1869,8 @@ void main() {
     );
   });
 
-  testWidgets('sessions idle since before the coverage baseline are adopted '
-      'read on first sight and persisted', (tester) async {
-    final store = _FakeUnreadCursorStore(
-      const {},
-      baselineAtUnixMs: DateTime.now()
-          .subtract(const Duration(hours: 1))
-          .millisecondsSinceEpoch,
-    );
+  testWidgets('external sessions never subscribe on discovery', (tester) async {
+    final store = _FakeUnreadCursorStore(const {});
     await _pumpContacts(
       tester,
       unreadCursorStore: store,
@@ -1728,22 +1900,20 @@ void main() {
       find.byKey(const Key('messaging-unread-badge-session-recent')),
       findsNothing,
     );
-    expect(store.stored?['session-recent'], 4);
-    expect(store.stored?['session-old'], 3);
+    expect(store.stored, isEmpty);
+    expect(store.saves, isEmpty);
   });
 
-  testWidgets('sessions active after the coverage baseline badge in full '
-      'and drive the unread tap', (tester) async {
+  testWidgets('peeking at an external session does not badge future growth', (
+    tester,
+  ) async {
     final opened = <(String, String)>[];
-    final store = _FakeUnreadCursorStore(
-      const {},
-      baselineAtUnixMs: DateTime.now()
-          .subtract(const Duration(hours: 1))
-          .millisecondsSinceEpoch,
-    );
-    await _pumpContacts(
+    final store = _FakeUnreadCursorStore(const {});
+    Future<void> show(int count, {bool selected = false}) => _pumpContacts(
       tester,
       unreadCursorStore: store,
+      selectedAgentId: selected ? 'codex' : '',
+      selectedSessionId: selected ? 'session-new' : '',
       onSelectAgentSession: (agentId, sessionId) =>
           opened.add((agentId, sessionId)),
       sessionsByAgent: {
@@ -1752,8 +1922,8 @@ void main() {
             'session-new',
             'codex',
             'New',
-            updatedAgo: const Duration(minutes: 30),
-            messageCount: 4,
+            updatedAgo: const Duration(minutes: -30),
+            messageCount: count,
           ),
           _session(
             'session-old',
@@ -1765,19 +1935,19 @@ void main() {
         ],
       },
     );
-    await tester.pump();
-
+    await show(50);
+    await tester.pumpAndSettle();
     final badge = find.byKey(const Key('messaging-unread-badge-session-new'));
-    expect(badge, findsOneWidget);
-    expect(
-      find.descendant(of: badge, matching: find.text('4')),
-      findsOneWidget,
-    );
-
+    expect(badge, findsNothing);
     await tester.tap(find.byKey(const Key('messaging-contact-codex')));
-    await tester.pump();
-    expect(opened, [('codex', 'session-new')]);
-    expect(store.stored?['session-new'], 4);
+    await show(50, selected: true);
+    await tester.pumpAndSettle();
+    await show(160);
+    await tester.pumpAndSettle();
+    expect(badge, findsNothing);
+    expect(opened, isEmpty);
+    expect(store.stored, isEmpty);
+    expect(store.saves, isEmpty);
   });
 
   testWidgets(
@@ -2303,6 +2473,7 @@ Future<void> _pumpContacts(
   Locale locale = const Locale('en'),
   LayoutAgentsPresentation? presentation,
   MessagingUnreadCursorStore? unreadCursorStore,
+  MessagingUnreadTracker? unreadTracker,
   LicoSelectionTreatment? treatment,
 }) async {
   await tester.pumpWidget(
@@ -2365,6 +2536,7 @@ Future<void> _pumpContacts(
                       activeDestination: activeDestination,
                       onSelectDestination: onSelectDestination,
                       unreadCursorStore: unreadCursorStore,
+                      unreadTracker: unreadTracker,
                     ),
                   ),
                 ),

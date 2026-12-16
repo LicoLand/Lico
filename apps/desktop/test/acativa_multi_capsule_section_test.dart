@@ -34,6 +34,7 @@ Future<void> _pumpSection(
   required List<TargetCandidate> targets,
   bool Function(String agentId)? isRefreshingAgentCatalog,
   ValueChanged<String>? onAgentCatalogRequested,
+  ValueChanged<List<DailyConversationAgentAssignment>>? onChanged,
 }) async {
   tester.view.physicalSize = const Size(1400, 900);
   tester.view.devicePixelRatio = 1;
@@ -57,7 +58,7 @@ Future<void> _pumpSection(
             idPrefix: 'actor',
             assignments: const <DailyConversationAgentAssignment>[],
             targets: targets,
-            onChanged: (_) {},
+            onChanged: onChanged ?? (_) {},
             isRefreshingAgentCatalog: isRefreshingAgentCatalog,
             onAgentCatalogRequested: onAgentCatalogRequested,
           ),
@@ -69,6 +70,86 @@ Future<void> _pumpSection(
 }
 
 void main() {
+  for (final selected in ['', 'high']) {
+    testWidgets(
+      'confirming a selected model only saves explicitly selected effort: "$selected"',
+      (tester) async {
+        final saved = <DailyConversationAgentAssignment>[];
+        await _pumpSection(
+          tester,
+          targets: [
+            _target(
+              id: 'codex',
+              label: 'Codex',
+              models: const [
+                {
+                  'name': 'native',
+                  'reasoningEfforts': ['low', 'medium', 'high'],
+                  'defaultReasoningEffort': 'medium',
+                },
+              ],
+            ),
+          ],
+          onChanged: saved.addAll,
+        );
+        Future<void> tap(String key) async {
+          await tester.tap(find.byKey(Key('flywheel-actors-$key')));
+          await tester.pumpAndSettle();
+        }
+
+        await tap('add');
+        await tap('option-codex');
+        await tap('model-codex-native');
+        if (selected.isNotEmpty) await tap('effort-codex-$selected');
+        await tap('confirm');
+        expect(saved.single.agentId, 'codex');
+        expect(saved.single.modelName, 'native');
+        expect(saved.single.reasoningEffort, selected);
+      },
+    );
+  }
+  testWidgets(
+    'cached catalog is immediately visible but confirming only the agent keeps its model blank',
+    (tester) async {
+      final requested = <String>[];
+      final saved = <DailyConversationAgentAssignment>[];
+      await _pumpSection(
+        tester,
+        targets: [
+          _target(
+            id: 'codex',
+            label: 'Codex',
+            models: const [
+              {
+                'name': 'cached-model',
+                'reasoningEfforts': ['high'],
+              },
+            ],
+          ).withModelCatalog(const {
+            'sources': ['codex-app-server'],
+            'models': [
+              {
+                'name': 'cached-model',
+                'reasoningEfforts': ['high'],
+              },
+            ],
+          }),
+        ],
+        onAgentCatalogRequested: requested.add,
+        onChanged: saved.addAll,
+      );
+      await tester.tap(find.byKey(const Key('flywheel-actors-add')));
+      await tester.pumpAndSettle();
+      expect(requested, ['codex']);
+      expect(find.text('cached-model'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('flywheel-actors-option-codex')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('flywheel-actors-confirm')));
+      await tester.pumpAndSettle();
+      expect(saved.single.modelName, isEmpty);
+      expect(saved.single.reasoningEffort, isEmpty);
+    },
+  );
   testWidgets(
     'Assistant preserves native model order and English effort labels',
     (tester) async {

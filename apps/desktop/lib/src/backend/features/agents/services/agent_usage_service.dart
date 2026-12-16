@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:licoup/src/contracts/agent_command_runner.dart';
@@ -5,19 +6,64 @@ import 'package:licoup/src/contracts/agent_usage_models.dart';
 
 export 'package:licoup/src/contracts/agent_usage_models.dart';
 
+const Duration defaultAgentUsageReportTimeout = Duration(seconds: 15);
+const Duration defaultAgentUsageScanTimeout = Duration(seconds: 60);
+const Duration defaultModelRegistryReadTimeout = Duration(seconds: 15);
+const Duration defaultModelRegistryRefreshTimeout = Duration(seconds: 60);
+
+/// Every native usage command is awaited for a bounded time so a cold scan
+/// over a large history cannot leave the statistics panel waiting forever.
+/// The deadline only stops waiting: the native process keeps running and
+/// still persists its retained report, which the next load picks up.
 class AgentUsageService {
-  const AgentUsageService();
+  const AgentUsageService({
+    this.reportTimeout = defaultAgentUsageReportTimeout,
+    this.scanTimeout = defaultAgentUsageScanTimeout,
+    this.registryReadTimeout = defaultModelRegistryReadTimeout,
+    this.registryRefreshTimeout = defaultModelRegistryRefreshTimeout,
+  });
+
+  final Duration reportTimeout;
+  final Duration scanTimeout;
+  final Duration registryReadTimeout;
+  final Duration registryRefreshTimeout;
+
+  // The runner owns the native session and data root. A caller's deadline
+  // must not evict work that the same runner can still join.
+  static final _flights = Expando<Map<String, Future<Map<String, dynamic>>>>();
+
+  Future<Map<String, dynamic>> _joinCommand(
+    AgentCommandRunner runner,
+    List<String> args,
+  ) {
+    final flights = _flights[runner] ??= {};
+    final key = jsonEncode(args);
+    return flights.putIfAbsent(
+      key,
+      () => runner.runCli(args).whenComplete(() {
+        flights.remove(key);
+      }),
+    );
+  }
 
   Future<AgentModelRegistryResult> readModelRegistry({
     required AgentCommandRunner agentService,
   }) async => AgentModelRegistryResult.fromJson(
-    await agentService.runCli(['model-registry', 'read']),
+    await _bounded(
+      agentService.runCli(['model-registry', 'read']),
+      registryReadTimeout,
+      'model-registry read',
+    ),
   );
 
   Future<AgentModelRegistryResult> refreshModelRegistry({
     required AgentCommandRunner agentService,
   }) async => AgentModelRegistryResult.fromJson(
-    await agentService.runCli(['model-registry', 'refresh']),
+    await _bounded(
+      _joinCommand(agentService, ['model-registry', 'refresh']),
+      registryRefreshTimeout,
+      'model-registry refresh',
+    ),
   );
 
   Future<AgentUsageReport> scan({
@@ -43,7 +89,11 @@ class AgentUsageService {
       '--timezone-transitions-json',
       jsonEncode(_localTimezoneTransitions(normalizedHistoryDays)),
     ]);
-    final output = await agentService.runCli(args);
+    final output = await _bounded(
+      _joinCommand(agentService, args),
+      scanTimeout,
+      'agent-usage scan',
+    );
     return AgentUsageReport.fromJson(output);
   }
 
@@ -56,7 +106,11 @@ class AgentUsageService {
     if (agentId.trim().isNotEmpty) {
       args.addAll(['--agent', agentId.trim()]);
     }
-    final output = await agentService.runCli(args);
+    final output = await _bounded(
+      agentService.runCli(args),
+      reportTimeout,
+      'agent-usage report',
+    );
     if (output['schemaVersion'] != AgentUsageReport.currentSchemaVersion ||
         output['mode'] != AgentUsageReport.currentMode ||
         output['tokenSourceMode'] != AgentUsageReport.currentTokenSourceMode) {
@@ -76,6 +130,14 @@ class AgentUsageService {
         })
         .toList(growable: false);
   }
+}
+
+Future<T> _bounded<T>(Future<T> pending, Duration limit, String command) {
+  if (limit <= Duration.zero) return pending;
+  return pending.timeout(
+    limit,
+    onTimeout: () => throw TimeoutException('$command timed out', limit),
+  );
 }
 
 /// Retained-report responses carry the current Graph usage projection beside

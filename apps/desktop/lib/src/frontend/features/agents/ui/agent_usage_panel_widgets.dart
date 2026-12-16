@@ -131,7 +131,11 @@ final class _AgentUsageChartsState extends State<AgentUsageCharts> {
     // A source without a native adapter is already shown as Unavailable in
     // its source row. It is not a second report-wide warning.
     final warnings = report.warnings
-        .where((warning) => warning != 'native_usage_source_unavailable')
+        .where(
+          (warning) =>
+              warning != 'native_usage_source_unavailable' &&
+              !agentUsageWarningIsInternalNoise(warning),
+        )
         .map((warning) => agentUsageWarningLabel(warning, strings))
         .toSet();
     return Column(

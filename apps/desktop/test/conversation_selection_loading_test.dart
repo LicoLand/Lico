@@ -9,6 +9,44 @@ import 'fixtures/client_controller/support/fake_agent_service.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test(
+    'direct selection excludes fallback rows and accepts scanned ids and names',
+    () {
+      final service = FakeAgentService();
+      final controller = ClientController(agentService: service);
+      addTearDown(controller.dispose);
+      final target = service.scanTargetsResult.single;
+      controller.selectedConversationAgentId = target.target;
+      controller.scannedTargets = [
+        target.withModelCatalog(const {
+          'models': [
+            {'name': 'stale', 'source': 'builtin-fallback'},
+            {'id': 'by-id'},
+            {'name': 'by-name', 'id': 'ignored'},
+            'raw',
+            {'id': 'by-id'},
+          ],
+        }),
+      ];
+      expect(controller.selectedConversationModelOptions, [
+        'by-id',
+        'by-name',
+        'raw',
+      ]);
+      controller.selectConversationModel('by-id');
+      expect(controller.selectedConversationModel, 'by-id');
+      controller.scannedTargets = [
+        target.withModelCatalog(const {
+          'sources': ['builtin-fallback'],
+          'models': [
+            {'name': 'stale'},
+          ],
+        }),
+      ];
+      expect(controller.selectedConversationModelOptions, isEmpty);
+    },
+  );
+
   test('first history loading includes the runtime binding stage', () async {
     final controller = _SelectionController();
     addTearDown(controller.dispose);

@@ -105,17 +105,134 @@ String agentUsageWarningLabel(String value, LicoStrings strings) {
           : 'Usage cache version is unsupported; existing data is preserved',
     'target_scan_failed' =>
       strings.isChinese ? '智能体检测失败' : 'Agent detection failed',
+    'agent_history_read_failed' =>
+      strings.isChinese
+          ? '部分 Agent 历史记录读取失败'
+          : 'Failed to read some Agent history records',
     _ => strings.isChinese ? '用量统计存在未识别警告' : 'Unrecognized usage warning',
   };
 }
 
 /// Internal scan-skip noise that must never surface as a user-facing warning.
+/// Real read failures with their own label, such as
+/// `native_usage_source_read_failed`, are not noise and stay visible.
 bool agentUsageWarningIsInternalNoise(String value) {
   final code = value.trim().toLowerCase();
   return code.startsWith('excluded_') ||
       code == 'symlink_not_followed' ||
       code == 'openclaw_gateway_usage_query_failed' ||
       code == 'unsupported_file_type' ||
-      code == 'native_usage_cache_failed' ||
-      code == 'native_usage_source_read_failed';
+      code == 'native_usage_cache_failed';
 }
+
+/// Section captions and the unattributed bucket label for an expanded model.
+String agentUsageSourcesCaption(LicoStrings strings) =>
+    strings.isChinese ? 'Agent 来源' : 'Sources';
+
+String agentUsageVariantsCaption(LicoStrings strings) =>
+    strings.isChinese ? '思考强度与变体' : 'Effort & variants';
+
+String agentUsageUnspecifiedVariantLabel(LicoStrings strings) =>
+    strings.isChinese ? '未标注' : 'Unspecified';
+
+const Map<String, String> _variantWords = {
+  'minimal': 'Minimal',
+  'low': 'Low',
+  'medium': 'Medium',
+  'high': 'High',
+  'xhigh': 'Extra High',
+  'extrahigh': 'Extra High',
+  'max': 'Max',
+  'ultra': 'Ultra',
+  'fast': 'Fast',
+  'lightning': 'Lightning',
+  'highspeed': 'Highspeed',
+};
+
+const Set<String> _variantAcronyms = {'swe', 'gpt', 'glm'};
+
+final RegExp _contextWindowVariant = RegExp(r'^\d+(\.\d+)?[km]$');
+
+/// Native variant keys are `+`-joined parts such as `high`, `high+fast`,
+/// `256k` or `high+fusion:swe-2-flash-high`. Keys that are already display
+/// labels (`Extra High Fast`) are shown unchanged, and unknown vendor values
+/// (`persistent`, `research-high`) stay readable instead of being dropped.
+String formatAgentUsageVariantLabel(String key) {
+  final value = key.trim();
+  if (value.isEmpty) {
+    return '';
+  }
+  if (!value.contains('+') &&
+      (value.contains(' ') || value != value.toLowerCase())) {
+    return value;
+  }
+  return value
+      .split('+')
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .map(_formatVariantPart)
+      .join(' · ');
+}
+
+String _formatVariantPart(String part) {
+  final lower = part.toLowerCase();
+  if (lower.startsWith('fusion:')) {
+    final sidekick = part.substring('fusion:'.length).trim();
+    return sidekick.isEmpty
+        ? 'Fusion'
+        : 'Fusion (${_formatVariantModelName(sidekick)})';
+  }
+  final normalized = lower.replaceAll(RegExp(r'[-_\s]'), '');
+  final word = _variantWords[normalized];
+  if (word != null) {
+    return word;
+  }
+  if (_contextWindowVariant.hasMatch(lower)) {
+    return lower.toUpperCase();
+  }
+  return _formatVariantWords(part);
+}
+
+/// Sidekick model ids keep their family-version pairs (`SWE-2`, `GPT-6`).
+String _formatVariantModelName(String id) {
+  final tokens = id
+      .split(RegExp(r'[-_\s]+'))
+      .where((token) => token.isNotEmpty)
+      .toList();
+  final buffer = StringBuffer();
+  for (var index = 0; index < tokens.length; index++) {
+    final token = tokens[index];
+    final lower = token.toLowerCase();
+    final previous = index == 0 ? '' : tokens[index - 1].toLowerCase();
+    final joinsVersion =
+        _variantAcronyms.contains(previous) &&
+        RegExp(r'^\d+(\.\d+)?$').hasMatch(token);
+    if (index > 0) {
+      buffer.write(joinsVersion ? '-' : ' ');
+    }
+    buffer.write(
+      _variantAcronyms.contains(lower)
+          ? lower.toUpperCase()
+          : _variantWords[lower] ??
+                (_contextWindowVariant.hasMatch(lower)
+                    ? lower.toUpperCase()
+                    : _capitalize(token)),
+    );
+  }
+  return buffer.toString();
+}
+
+String _formatVariantWords(String value) => value
+    .split(RegExp(r'[-_\s]+'))
+    .where((token) => token.isNotEmpty)
+    .map((token) {
+      final lower = token.toLowerCase();
+      return _variantWords[lower] ??
+          (_contextWindowVariant.hasMatch(lower)
+              ? lower.toUpperCase()
+              : _capitalize(token));
+    })
+    .join(' ');
+
+String _capitalize(String value) =>
+    value.isEmpty ? value : value[0].toUpperCase() + value.substring(1);

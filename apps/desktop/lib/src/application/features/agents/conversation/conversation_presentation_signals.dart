@@ -1,15 +1,19 @@
 import 'package:licoup/src/application/state/application_signal.dart';
 import 'package:licoup/src/contracts/agent_conversation_attachment.dart';
+import 'package:licoup/src/contracts/client_conversation_models.dart';
 import 'package:licoup/src/contracts/presentation/composer_drafts.dart';
+import 'package:licoup/src/contracts/presentation/messaging_unread_cursors.dart';
 
 /// Renderer-facing conversation signals kept separate from conversation data
 /// and transport state.
 final class ConversationPresentationSignals {
+  final unread = MessagingUnreadTracker();
   final ApplicationSignalOwner _structure = ApplicationSignalOwner();
   final ApplicationSignalOwner _active = ApplicationSignalOwner();
   final ApplicationSignalOwner _live = ApplicationSignalOwner();
   final ApplicationSignalOwner _tabActivity = ApplicationSignalOwner();
   Map<String, String> _composerDrafts = const {};
+  final _draftMentions = <String, List<RoomMention>>{};
   Map<String, List<ConversationAttachment>> _composerAttachments = const {};
   Map<String, String> _composerAttachmentStatuses = const {};
   bool _disposed = false;
@@ -42,12 +46,33 @@ final class ConversationPresentationSignals {
     return normalized.isEmpty ? '' : (_composerDrafts[normalized] ?? '');
   }
 
-  void replaceComposerDraft(String scopeKey, String value) {
+  List<RoomMention> composerMentionsFor(String scopeKey) =>
+      _draftMentions[scopeKey.trim()] ?? const [];
+
+  void replaceComposerDraft(
+    String scopeKey,
+    String value, {
+    RoomMention? mention,
+  }) {
     if (_disposed || _draftWritesClosed) return;
     final normalized = scopeKey.trim();
     if (normalized.isEmpty) return;
     final next = value;
     final previous = _composerDrafts[normalized] ?? '';
+    final current = _draftMentions[normalized];
+    if (current != null || mention != null) {
+      final retained = [
+        for (final item in current ?? const <RoomMention>[])
+          if (item.agentId != mention?.agentId && item.matchesDraft(value))
+            item,
+        if (mention != null && mention.matchesDraft(value)) mention,
+      ];
+      if (retained.isEmpty) {
+        _draftMentions.remove(normalized);
+      } else {
+        _draftMentions[normalized] = List.unmodifiable(retained);
+      }
+    }
     if (next == previous) return;
     _composerDrafts = {..._composerDrafts, normalized: next};
     // Deliberately no _active.publish(): drafts mutate at keystroke rate and
@@ -96,6 +121,7 @@ final class ConversationPresentationSignals {
     for (final entry in restored.entries) {
       if (_draftScopesEditedDuringLoad.contains(entry.key)) continue;
       if ((_composerDrafts[entry.key] ?? '') == entry.value) continue;
+      _draftMentions.remove(entry.key);
       _composerDrafts = {..._composerDrafts, entry.key: entry.value};
       installed = true;
     }
@@ -240,6 +266,7 @@ final class ConversationPresentationSignals {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    unread.dispose();
     _structure.close();
     _active.close();
     _live.close();

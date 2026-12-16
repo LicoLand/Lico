@@ -13,6 +13,7 @@ import 'package:licoup/src/contracts/agent_conversation_models.dart';
 import 'package:licoup/src/contracts/agent_conversation_attachment.dart';
 import 'package:licoup/src/contracts/agent_conversation_tab_activity.dart';
 import 'package:licoup/src/contracts/agent_dispatch_lane.dart';
+import 'package:licoup/src/contracts/presentation/messaging_unread_cursors.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
 
 part 'conversation_turn_dispatch.dart';

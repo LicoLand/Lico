@@ -193,9 +193,7 @@ void main() {
           conversationId: 'conv:direct',
         ),
       );
-      final store = _FakeUnreadCursorStore(<String, int>{
-        'conv:direct': 2,
-      }, baselineAtUnixMs: 10);
+      final store = _FakeUnreadCursorStore(<String, int>{'conv:direct': 2});
       final selectedGroupIds = <String>[];
 
       await tester.pumpWidget(
@@ -414,19 +412,15 @@ final class _StaticOrderStore extends DashboardFeatureOrderStore {
 }
 
 final class _FakeUnreadCursorStore extends MessagingUnreadCursorStore {
-  _FakeUnreadCursorStore(this.stored, {this.baselineAtUnixMs = 0});
+  _FakeUnreadCursorStore(this.stored);
 
   Map<String, int>? stored;
-  final int baselineAtUnixMs;
 
   @override
   Future<MessagingUnreadCursorSnapshot?> load(Object portableData) async {
     final cursors = stored;
     if (cursors == null) return null;
-    return MessagingUnreadCursorSnapshot(
-      cursors: cursors,
-      baselineAtUnixMs: baselineAtUnixMs,
-    );
+    return MessagingUnreadCursorSnapshot(cursors: cursors);
   }
 
   @override

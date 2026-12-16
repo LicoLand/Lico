@@ -183,29 +183,6 @@ final class _AcativaMultiCapsuleSectionState
     _syncDraftLabelIntoField();
   }
 
-  DailyConversationAgentAssignment _draftWithConfirmDefaults(
-    DailyConversationAgentAssignment draft,
-  ) {
-    final agentId = draft.agentId.trim();
-    if (agentId.isEmpty) return draft;
-    final target = _targetById(agentId);
-    if (target == null) return draft;
-    var next = draft;
-    if (next.modelName.trim().isEmpty) {
-      final models = _modelCatalogs.forTarget(target).models;
-      next = next.copyWith(modelName: models.isEmpty ? '' : models.first);
-    }
-    if (next.reasoningEffort.trim().isEmpty) {
-      final efforts = _modelCatalogs
-          .forTarget(target)
-          .reasoningEfforts(next.modelName);
-      next = next.copyWith(
-        reasoningEffort: efforts.isEmpty ? '' : efforts.first,
-      );
-    }
-    return next;
-  }
-
   void _openPicker() {
     if (_expanded) return;
     setState(() {
@@ -213,9 +190,6 @@ final class _AcativaMultiCapsuleSectionState
       _draft = const DailyConversationAgentAssignment();
       _queryController.clear();
     });
-    if (widget.targets.isNotEmpty) {
-      widget.onAgentCatalogRequested?.call(widget.targets.first.target);
-    }
     _cascadePortalController.show();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
@@ -277,8 +251,7 @@ final class _AcativaMultiCapsuleSectionState
   void _confirmDraft() {
     final agentId = _draft.agentId.trim();
     if (agentId.isEmpty) return;
-    final resolved = _draftWithConfirmDefaults(_draft);
-    final entry = resolved.copyWith(id: _newAssignmentId(agentId));
+    final entry = _draft.copyWith(id: _newAssignmentId(agentId));
     widget.onChanged(List.unmodifiable([...widget.assignments, entry]));
     _closePicker();
   }
@@ -746,14 +719,8 @@ final class _AgentRuntimeAssignmentCascadeCardsState
 
   void _onAgentEnter(String agentId) {
     _dismissTimer?.cancel();
-    // Hover must not spawn a fresh native catalog probe every pass: request
-    // only while the agent still lacks a natively-discovered model catalog,
-    // and only once per open cascade.
     if (_catalogRequestedAgentIds.add(agentId)) {
-      final target = _targetById(agentId);
-      if (target != null && !target.hasSelectedAgentModelCatalog) {
-        widget.onAgentCatalogRequested?.call(agentId);
-      }
+      widget.onAgentCatalogRequested?.call(agentId);
     }
     setState(() {
       _previewAgentId = agentId;
@@ -810,7 +777,7 @@ final class _AgentRuntimeAssignmentCascadeCardsState
         _modelCatalogs.forTarget(target).contains(_hoveredModel!)) {
       return _hoveredModel!;
     }
-    return models.first;
+    return '';
   }
 
   @override
@@ -827,9 +794,7 @@ final class _AgentRuntimeAssignmentCascadeCardsState
     // Opening the cascade already shows the active agent's model column;
     // an undiscovered catalog must start loading immediately rather than
     // after the first hover pass.
-    if (active != null &&
-        !active.hasSelectedAgentModelCatalog &&
-        _catalogRequestedAgentIds.add(active.target)) {
+    if (active != null && _catalogRequestedAgentIds.add(active.target)) {
       final requestedId = active.target;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -838,9 +803,13 @@ final class _AgentRuntimeAssignmentCascadeCardsState
       });
     }
     final effectiveModel = active == null ? '' : _effectiveModel(active);
-    final efforts = active == null || effectiveModel.isEmpty
+    // Reserve the effort column before selection so hovering a model cannot
+    // shift the cascade under the pointer. Previewing never binds a model.
+    final efforts = modelCatalog == null || modelCatalog.models.isEmpty
         ? const <String>[]
-        : modelCatalog!.reasoningEfforts(effectiveModel);
+        : effectiveModel.isEmpty
+        ? modelCatalog.allEfforts
+        : modelCatalog.reasoningEfforts(effectiveModel);
     final draftForActive = active == null
         ? const DailyConversationAgentAssignment()
         : (widget.draft.agentId == active.target
@@ -1005,7 +974,10 @@ final class _AgentRuntimeAssignmentCascadeCardsState
                               draftForActive.copyWith(
                                 agentId: active.target,
                                 modelName: model,
-                                reasoningEffort: '',
+                                reasoningEffort:
+                                    model == draftForActive.modelName
+                                    ? draftForActive.reasoningEffort
+                                    : '',
                               ),
                             );
                           },
@@ -1022,12 +994,7 @@ final class _AgentRuntimeAssignmentCascadeCardsState
                   header: sectionHeader(strings.reasoningEffort),
                   children: [
                     for (final effort in efforts)
-                      _effortRow(
-                        active,
-                        effort,
-                        draftForActive,
-                        effectiveModel,
-                      ),
+                      _effortRow(active, effort, draftForActive),
                     if (widget.showFast)
                       _FastSwitchRow(
                         keyPrefix: widget.keyPrefix,
@@ -1036,9 +1003,6 @@ final class _AgentRuntimeAssignmentCascadeCardsState
                           widget.onDraftChanged(
                             draftForActive.copyWith(
                               agentId: active.target,
-                              modelName: draftForActive.modelName.isEmpty
-                                  ? effectiveModel
-                                  : draftForActive.modelName,
                               fast: fast,
                             ),
                           );
@@ -1068,7 +1032,9 @@ final class _AgentRuntimeAssignmentCascadeCardsState
       rowExtent: _rowExtent,
       onEnter: () => _onAgentEnter(target.target),
       onTap: () {
-        widget.onAgentCatalogRequested?.call(target.target);
+        if (_catalogRequestedAgentIds.add(target.target)) {
+          widget.onAgentCatalogRequested?.call(target.target);
+        }
         setState(_clearModelQuery);
         widget.onDraftChanged(_draftSeed(target));
       },
@@ -1081,7 +1047,6 @@ final class _AgentRuntimeAssignmentCascadeCardsState
     TargetCandidate active,
     String effort,
     DailyConversationAgentAssignment draftForActive,
-    String effectiveModel,
   ) {
     final strings = LicoStrings.of(context);
     final row = _CascadeOptionRow(
@@ -1093,14 +1058,17 @@ final class _AgentRuntimeAssignmentCascadeCardsState
         widget.onDraftChanged(
           draftForActive.copyWith(
             agentId: active.target,
-            modelName: draftForActive.modelName.isEmpty
-                ? effectiveModel
-                : draftForActive.modelName,
             reasoningEffort: effort,
           ),
         );
       },
     );
+    if (draftForActive.modelName.trim().isEmpty) {
+      return Tooltip(
+        message: strings.selectScannedModel,
+        child: IgnorePointer(child: Opacity(opacity: .65, child: row)),
+      );
+    }
     if (widget.revealSelectionOnOpen &&
         effort == draftForActive.reasoningEffort) {
       return KeyedSubtree(key: _revealKey('effort'), child: row);

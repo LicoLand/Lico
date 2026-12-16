@@ -38,6 +38,8 @@ AgentConversationSemanticLayer? agentConversationSemanticLayerFor(
   };
 }
 
+enum RoomWorkStatus { running, completed, failed, escalated }
+
 class AgentConversationMessage {
   const AgentConversationMessage({
     required this.id,
@@ -51,6 +53,7 @@ class AgentConversationMessage {
     this.cardType = '',
     this.cardTitle = '',
     this.cardSubtitle = '',
+    this.workcard,
     this.collapsed = true,
     this.providerSummary = false,
     this.stableIdentity = '',
@@ -81,6 +84,7 @@ class AgentConversationMessage {
   final String cardType;
   final String cardTitle;
   final String cardSubtitle;
+  final ({String model, RoomWorkStatus status})? workcard;
   final bool collapsed;
   final bool providerSummary;
   final String stableIdentity;
@@ -186,6 +190,7 @@ class AgentConversationMessage {
       cardType: cardType,
       cardTitle: cardTitle,
       cardSubtitle: cardSubtitle,
+      workcard: workcard,
       collapsed: collapsed,
       providerSummary: providerSummary,
       stableIdentity: stableIdentity,

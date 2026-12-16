@@ -31,13 +31,15 @@ import 'package:licoup/src/frontend/shared/ui/messaging_desktop_tokens.dart';
 import 'package:licoup/src/frontend/shared/ui/panel_frame.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/presentation/agents/agents_binding.dart';
+import 'package:licoup/src/presentation/agents/agents_intent.dart';
 import 'package:licoup/src/presentation/conversation/conversation_binding.dart';
 import 'package:licoup/src/presentation/conversation/conversation_intent.dart';
 import 'package:licoup/src/presentation/conversation/conversation_projection.dart';
 import 'package:licoup/src/presentation/presentation_semantics.dart';
 import 'package:presentation_flutter/presentation_flutter.dart';
 
-import 'dynamic_room_picker.dart';
+import 'room_blackboard.dart';
+import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_conversation_header_bar.dart';
 
 /// Canonical Conversation renderer. Durable Events and Parts stay distinct
 /// from native catalog sessions; the live Membership turns only contribute
@@ -102,6 +104,9 @@ class _CanonicalGroupConversationPaneState
       MessagingDesktopMetrics.conversationComposerOverlayExtent;
   final _messageScrollController = ReadingPositionScrollController();
   final Map<String, bool> _assistantActiveByConversation = <String, bool>{};
+  List<RoomSpecialist> _roster = const [];
+  bool _rosterLoading = false;
+  int _rosterGeneration = 0;
   AgentConversationSession? _cachedSession;
   ClientConversation? _cachedSessionConversation;
   List<ClientConversationEvent>? _cachedSessionEvents;
@@ -132,6 +137,11 @@ class _CanonicalGroupConversationPaneState
   @override
   void didUpdateWidget(covariant CanonicalGroupConversationPane oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.canonical.conversationId != widget.canonical.conversationId) {
+      _rosterGeneration++;
+      _rosterLoading = false;
+      _roster = const [];
+    }
     if (!identical(oldWidget.conversation, widget.conversation)) {
       oldWidget.conversation.intents.send(
         const SetCanonicalConversationSurfaceAttached(false),
@@ -378,6 +388,59 @@ class _CanonicalGroupConversationPaneState
     }
   }
 
+  Future<void> _loadMentionRoster() async {
+    if (_rosterLoading) return;
+    final generation = ++_rosterGeneration;
+    final id = widget.canonical.conversationId;
+    final local = widget.agents.projection.current.targetDetails
+        .where(
+          (target) =>
+              target.visibleInClient &&
+              target.location == 'local' &&
+              target.isConversationAgent,
+        )
+        .map((target) => target.target)
+        .toSet();
+    if (local.isNotEmpty) {
+      widget.agents.intents.send(RefreshAcativaModelCatalogs(agentIds: local));
+    }
+    setState(() => _rosterLoading = true);
+    final result = Completer<List<RoomSpecialist>>();
+    widget.conversation.intents.send(
+      LoadRoomRoster(id, result, refreshModels: local.isEmpty),
+    );
+    try {
+      final roster = await result.future;
+      if (!mounted || generation != _rosterGeneration) return;
+      _roster = roster;
+      final missing = roster
+          .map((agent) => agent.agentId)
+          .where((agent) => !local.contains(agent))
+          .toList();
+      if (local.isNotEmpty && missing.isNotEmpty) {
+        widget.agents.intents.send(
+          RefreshAcativaModelCatalogs(agentIds: missing),
+        );
+      }
+    } on Object {
+      // Discovery and existing memberships remain usable on older hosts.
+    } finally {
+      if (mounted && generation == _rosterGeneration) {
+        setState(() => _rosterLoading = false);
+      }
+    }
+  }
+
+  void _updateDraft(String text, [RoomMention? mention]) {
+    widget.conversation.intents.send(
+      UpdateConversationDraft(
+        widget.composer.conversationId,
+        text,
+        mention: mention,
+      ),
+    );
+  }
+
   Future<bool?> _sendComposerMessage(
     ClientConversation conversation,
     String text,
@@ -398,10 +461,14 @@ class _CanonicalGroupConversationPaneState
     // Native dispatch resolves explicit mentions from the posted event.
     // Roster membership alone never addresses a subsequent plain turn.
     final explicitMention = RegExp(r'(?:^|\s)@\S').hasMatch(text);
+    // An immediate Enter can precede the next frame's composer projection.
+    final composer = widget.conversation.composer.current;
+    if (composer.conversationId != widget.composer.conversationId) return false;
     widget.conversation.intents.send(
       PostConversationMessage(
         conversationId: widget.composer.conversationId,
         content: text,
+        mentions: composer.mentions.where((item) => item.matchesDraft(text)),
         addressedMembershipIds: [
           if (!conversation.group)
             for (final member in conversation.activeAgentMemberships) member.id
@@ -431,15 +498,7 @@ class _CanonicalGroupConversationPaneState
   }
 
   void _mentionAgent(ClientConversation conversation, TargetCandidate target) {
-    var membership = canonicalGroupAgentMembership(conversation, target);
-    if (membership == null) {
-      widget.conversation.intents.send(
-        EnsureCanonicalAgentMembership(
-          agentId: target.target,
-          displayName: agentConversationTargetDisplayName(target),
-        ),
-      );
-    }
+    final membership = canonicalGroupAgentMembership(conversation, target);
     final label = membership == null
         ? agentConversationTargetDisplayName(target)
         : _mentionLabel(membership, target);
@@ -448,11 +507,9 @@ class _CanonicalGroupConversationPaneState
             RegExp(r'\s$').hasMatch(widget.composer.draft)
         ? ''
         : ' ';
-    widget.conversation.intents.send(
-      UpdateConversationDraft(
-        widget.composer.conversationId,
-        '${widget.composer.draft}$separator@$label ',
-      ),
+    _updateDraft(
+      '${widget.composer.draft}$separator@$label ',
+      RoomMention(agentId: target.target, displayName: label),
     );
   }
 
@@ -552,7 +609,46 @@ class _CanonicalGroupConversationPaneState
                 confidence: 0,
                 adapterStatus: 'runtime-unavailable',
               );
+    final mentionTargets = <String, TargetCandidate>{
+      for (final target in participantTargets) target.target: target,
+      if (conversation.group)
+        for (final target in allTargets)
+          if (target.location == 'local' &&
+              target.visibleInClient &&
+              target.isConversationAgent)
+            target.target: target,
+    };
     final mentionLabels = <String, String>{};
+    for (final entry in _roster) {
+      if (isRetiredAgentProduct(entry.agentId)) continue;
+      final current = mentionTargets[entry.agentId];
+      if (current == null ||
+          current.status == TargetCandidateStatus.synthesizedMembership ||
+          (entry.models.isNotEmpty &&
+              scannedCatalogModels(current.modelCatalog).isEmpty)) {
+        final target =
+            current ??
+            TargetCandidate(
+              target: entry.agentId,
+              label: entry.displayName,
+              kind: 'cli',
+              status: TargetCandidateStatus.detected,
+              configured: false,
+              confidence: 1,
+              adapterStatus: 'implemented',
+            );
+        mentionTargets[entry.agentId] = target.withModelCatalog({
+          'models': [
+            for (final id in entry.models)
+              {
+                'id': id,
+                'reasoningEfforts': entry.efforts[id] ?? const <String>[],
+              },
+          ],
+        });
+      }
+      mentionLabels[entry.agentId] = entry.displayName;
+    }
     for (final membership in conversation.activeAgentMemberships) {
       final target = canonicalGroupParticipantTarget(
         participantTargets,
@@ -594,6 +690,15 @@ class _CanonicalGroupConversationPaneState
       selectedReasoningEffort: '',
       participantTargets: participantTargets,
       composerMentionLabels: mentionLabels,
+      composerMentionTargets: conversation.group
+          ? mentionTargets.values.toList(growable: false)
+          : null,
+      mentionRosterLoading: _rosterLoading,
+      refreshingMentions: {
+        for (final target
+            in widget.agents.projection.current.acativa.callableAgents)
+          if (target.refreshingModelCatalog) target.id,
+      },
       participantConversationIds: {
         for (final membership in conversation.activeAgentMemberships)
           membership.principal.agentId: conversation.id,
@@ -602,16 +707,6 @@ class _CanonicalGroupConversationPaneState
       assistantActive: _assistantActive(conversation),
       composerFlywheel: PrismCapsule(
         key: const Key('canonical-group-prism-capsule'),
-        onSummon:
-            conversation.group && conversation.localOwnerMembership != null
-            ? () => unawaited(
-                showRoomSpecialistPicker(
-                  context,
-                  widget.conversation,
-                  conversation.id,
-                ),
-              )
-            : null,
         selectedRevision: conversation.strategyRevision.trim().isEmpty
             ? null
             : conversation.strategyRevision.trim(),
@@ -686,10 +781,12 @@ class _CanonicalGroupConversationPaneState
           : null,
       onModelChanged: (_) {},
       onReasoningEffortChanged: (_) {},
-      onDraftChanged: (draft) => widget.conversation.intents.send(
-        UpdateConversationDraft(widget.composer.conversationId, draft),
-      ),
+      onDraftChanged: _updateDraft,
       onSend: (text) => _sendComposerMessage(conversation, text),
+      onMentionOpen: conversation.group
+          ? () => unawaited(_loadMentionRoster())
+          : null,
+      onMentionSelected: conversation.group ? _updateDraft : null,
       onCancel: _cancelVisibleTurn,
       onSelectSession: (_) {},
       onLoadEarlierMessages: () async => widget.conversation.intents.send(
@@ -737,25 +834,36 @@ class _CanonicalGroupConversationPaneState
                     _ => strings.memberStatusOnline,
                   },
           );
+    final roomHeader = ValueListenableBuilder<String?>(
+      valueListenable: selfMascotIdentity,
+      builder: (context, mascotId, _) => CanonicalGroupConversationHeader(
+        conversation: conversation,
+        stage: stage,
+        assistantActive: _assistantActive(conversation),
+        rosterVisible: rosterVisible,
+        memberCount: memberCount,
+        rosterTargets: rosterTargets,
+        selfMascotId: mascotId,
+        presenceLabel: assistantPresenceLabel,
+        onOpenBoard: conversation.group
+            ? () => showDialog<void>(
+                context: context,
+                builder: (_) => RoomBlackboardDialog(
+                  room: conversation,
+                  binding: widget.conversation,
+                ),
+              )
+            : null,
+        onToggleRoster: () =>
+            setState(() => _rosterVisibleChoice = !rosterVisible),
+      ),
+    );
+    final headerHeight = messagingConversationHeaderExtentOf(context);
     final pane = AgentConversationActivePane(
       key: const Key('canonical-group-conversation-pane'),
       state: state,
       actions: actions,
-      header: ValueListenableBuilder<String?>(
-        valueListenable: selfMascotIdentity,
-        builder: (context, mascotId, _) => CanonicalGroupConversationHeader(
-          conversation: conversation,
-          stage: stage,
-          assistantActive: _assistantActive(conversation),
-          rosterVisible: rosterVisible,
-          memberCount: memberCount,
-          rosterTargets: rosterTargets,
-          selfMascotId: mascotId,
-          presenceLabel: assistantPresenceLabel,
-          onToggleRoster: () =>
-              setState(() => _rosterVisibleChoice = !rosterVisible),
-        ),
-      ),
+      header: membersSidePanel ? SizedBox(height: headerHeight) : roomHeader,
       topBanner: hasFailureBanner ? _failureCapsule() : null,
       framed: false,
       messageScrollController: _messageScrollController,
@@ -781,56 +889,67 @@ class _CanonicalGroupConversationPaneState
               final fits =
                   constraints.maxWidth - _membersPanelWidth >=
                   MessagingDesktopMetrics.conversationDetailMinExtent;
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: pane),
-                  if (rosterVisible && fits && memberCount > 0)
-                    PaneEdgeDragHandle(
-                      dragHandleKey: const Key(
-                        'canonical-group-members-resize-handle',
-                      ),
-                      width: 6,
-                      onDragDelta: (delta) => setState(
-                        () => _membersPanelWidth = (_membersPanelWidth - delta)
-                            .clamp(_membersPanelMinWidth, _membersPanelMaxWidth)
-                            .toDouble(),
-                      ),
-                      child: ValueListenableBuilder<String?>(
-                        valueListenable: selfMascotIdentity,
-                        builder: (context, mascotId, _) =>
-                            CanonicalGroupMembersPanel(
-                              conversation: conversation,
-                              targets: rosterTargets,
-                              turnPhases: stage.turnPhases,
-                              onMentionAgent: (target) =>
-                                  _mentionAgent(conversation, target),
-                              onOpenMemberHistory: widget.onOpenMemberHistory,
-                              onOpenSettings: widget.onOpenSettings,
-                              selfMascotId: mascotId,
-                              onSelfMascotChanged: (id) =>
-                                  selfMascotIdentity.value = id,
-                              memberSessionCounts: _memberSessionCounts(),
-                              availableTargets: allTargets,
-                              onAddMember: conversation.group
-                                  ? (
-                                      target,
-                                    ) => widget.conversation.intents.send(
-                                      EnsureCanonicalAgentMembership(
-                                        agentId: target.target,
-                                        displayName:
-                                            agentConversationTargetDisplayName(
-                                              target,
-                                            ),
-                                      ),
-                                    )
-                                  : null,
-                              onCollapse: () =>
-                                  setState(() => _rosterVisibleChoice = false),
-                              width: _membersPanelWidth,
+              final showPanel = rosterVisible && memberCount > 0;
+              final panel = PaneEdgeDragHandle(
+                dragHandleKey: const Key(
+                  'canonical-group-members-resize-handle',
+                ),
+                width: 6,
+                onDragDelta: (delta) => setState(
+                  () => _membersPanelWidth = (_membersPanelWidth - delta)
+                      .clamp(_membersPanelMinWidth, _membersPanelMaxWidth)
+                      .toDouble(),
+                ),
+                child: ValueListenableBuilder<String?>(
+                  valueListenable: selfMascotIdentity,
+                  builder: (context, mascotId, _) => CanonicalGroupMembersPanel(
+                    conversation: conversation,
+                    targets: rosterTargets,
+                    turnPhases: stage.turnPhases,
+                    onMentionAgent: (target) =>
+                        _mentionAgent(conversation, target),
+                    onOpenMemberHistory: widget.onOpenMemberHistory,
+                    onOpenSettings: widget.onOpenSettings,
+                    selfMascotId: mascotId,
+                    onSelfMascotChanged: (id) => selfMascotIdentity.value = id,
+                    memberSessionCounts: _memberSessionCounts(),
+                    availableTargets: allTargets,
+                    onAddMember: conversation.group
+                        ? (target) => widget.conversation.intents.send(
+                            EnsureCanonicalAgentMembership(
+                              agentId: target.target,
+                              displayName: agentConversationTargetDisplayName(
+                                target,
+                              ),
                             ),
-                      ),
+                          )
+                        : null,
+                    width: _membersPanelWidth,
+                  ),
+                ),
+              );
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: pane),
+                      if (showPanel && fits)
+                        Padding(
+                          padding: EdgeInsets.only(top: headerHeight),
+                          child: panel,
+                        ),
+                    ],
+                  ),
+                  if (showPanel && !fits)
+                    Positioned(
+                      top: headerHeight,
+                      right: 0,
+                      bottom: 0,
+                      child: panel,
                     ),
+                  Positioned(top: 0, left: 0, right: 0, child: roomHeader),
                 ],
               );
             },

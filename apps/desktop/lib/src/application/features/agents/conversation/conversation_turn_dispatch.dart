@@ -12,6 +12,29 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
         : queuedTurn.conversationOwnerAgentId.trim();
     final messageText = queuedTurn.text;
     final selectedSession = queuedTurn.session;
+    final unread = conversationPresentationSignals.unread;
+    final direct = queuedTurn.groupId.isEmpty;
+    final prior = queuedTurn.nativeSessionId.isEmpty
+        ? null
+        : conversationSessionsByAgent[conversationOwnerAgentId]
+                  ?.where(
+                    (item) =>
+                        item.nativeSessionId == queuedTurn.nativeSessionId,
+                  )
+                  .firstOrNull ??
+              selectedSession;
+    final before = prior?.unreadMessageTotal ?? 0;
+    var engaged = false;
+    void engagePrompt(String nativeId) {
+      if (!direct || engaged || nativeId.isEmpty) return;
+      final id = prior?.id ?? nativeId;
+      engaged = true;
+      // The native history total counts projected messages, including the
+      // prompt. Freeze just past our own message if the user leaves now.
+      unread.engage(id, before + 1);
+    }
+
+    engagePrompt(queuedTurn.nativeSessionId);
     var completedSuccessfully = false;
     _sendingScopeKey = queuedTurn.scopeKey;
     _sendGeneration++;
@@ -97,6 +120,7 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
           final eventTurnId = event.turnId.trim();
           if (eventSessionId.isNotEmpty) {
             sendingConversationNativeSessionId = eventSessionId;
+            engagePrompt(eventSessionId);
           }
           if (eventTurnId.isNotEmpty) {
             sendingConversationTurnId = eventTurnId;
@@ -325,6 +349,7 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
           statusCaption = 'Agent chat';
           break;
         }
+        engagePrompt(returnedSessionId);
         onAccepted?.call();
         if (agentWorkspaceDisposed) return true;
         recordConversationTabSendOutcome(agentId: agent.target, ok: true);
@@ -348,6 +373,29 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
           sourcePath: selectedSession?.sourcePath.trim() ?? '',
         );
         if (agentWorkspaceDisposed) return true;
+        if (direct) {
+          final completed =
+              conversationSessionsByAgent[conversationOwnerAgentId]
+                  ?.where(
+                    (session) => session.nativeSessionId == returnedSessionId,
+                  )
+                  .firstOrNull;
+          if (completed != null) {
+            final viewing =
+                unread.visible &&
+                groupNativeSessions.conversationId.isEmpty &&
+                selectedConversationAgentId == conversationOwnerAgentId &&
+                selectedConversationSessionId == completed.id;
+            final total = completed.unreadMessageTotal;
+            if (viewing) {
+              unread.markSeen(completed.id, total);
+            } else if (total == before + 1 &&
+                completed.threadMessages.lastOrNull?.role == 'assistant') {
+              // Some projections expose only the answer for a completed turn.
+              unread.engage(completed.id, before);
+            }
+          }
+        }
         if (!projectionSaved) {
           agentWorkspaceSetLocalizedStatusMessage(
             '消息已发送，但本地会话记录保存失败。',

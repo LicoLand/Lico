@@ -104,12 +104,16 @@ flowchart TB
 
 桌面端通过已有原生连接调用 `client.conversation.execute`。
 `conversation.room.roster` 返回 `specialists`，包含 `agentId`、`displayName`、`status` 和模型 ID。
-选择器请求 `refreshModels: true`，仅在不支持此可选字段时去掉该字段重试读取。
-`configured` 和 `detected` 的专员都能使用自定义模型 ID，模型列表为空不阻止派发。
+Prism 沿用保留 ID `lico-group-default`。输入框合并已发现的本机目标和房间名册。
+后台刷新原生模型目录时仍可使用缓存，但不会自动选中首个模型。
 
-`conversation.room.summon` 要求 `conversationId`、`agentId` 和 `prompt`。
-选择器还会提交 `posture`、`readOnly`、`freshSession`，以及可选的 `model` 和 `reasoningEffort`。
-只读请求可能由原生运行时执行，也可能仅作为提示，不等于进程隔离。桌面端不自动重试传唤。
+在输入框选择 `@` 专员后，`conversation.message.post` 携带 `mentions` 条目，
+包含 `agentId`、`displayName` 和可选的 `model`、`reasoningEffort`。客户端只对已保存事件调用一次
+`conversation.dispatch.after-post`，不会再调用独立的程序化接口 `conversation.room.summon`。
+
+`conversation.room.blackboard.read` 返回房间黑板内容、版本和作者。房主通过
+`conversation.room.blackboard.write` 提交 `expectedRevision`、`authorMembershipId` 和
+`content`（最多 32 KiB UTF-8）或 `clear: true`。发生版本冲突时先保留草稿，由用户选择刷新。
 
 ## 3. 席位与事件投影
 

@@ -199,7 +199,7 @@ class _AgentConversationWorkspaceState
   }
 
   /// Layout-directed default: shells that always show a conversation (the
-  /// Desktop split workspace) ask the workspace to open the pinned Local
+  /// Desktop split workspace) ask the workspace to open the pinned Prism
   /// group once whenever it settles with nothing selected. A restored or
   /// user-driven selection always wins; the request fires at most once per
   /// mount so an explicit deselect is never overridden.
@@ -953,13 +953,16 @@ class _AgentConversationWorkspaceState
     if (avatarColumn ||
         strategy.sidebarStyle == AgentsSidebarStyle.flatRecencyList) {
       return MessagingContactList(
+        unreadTracker: widget.conversation.unread,
         targets: agents.targetDetails,
         sessionsByAgent: sessionsByAgent,
         selectedAgentId: agents.selectedAgentId,
         selectedSessionId: selectedId,
         groupConversations: canonical.groupConversations,
         directConversations: canonical.directConversations,
-        selectedGroupConversationId: canonical.conversationId,
+        selectedGroupConversationId: _showAgentDetailInsideGroupList
+            ? ''
+            : canonical.conversationId,
         activeGroupSeats: activeSeats,
         onSelectGroupConversation: selectGroup,
         onSetGroupConversationPinned: (conversationId, pinned) => widget

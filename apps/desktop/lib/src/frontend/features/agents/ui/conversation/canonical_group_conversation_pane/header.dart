@@ -23,6 +23,7 @@ class CanonicalGroupConversationHeader extends StatelessWidget {
     required this.conversation,
     required this.rosterVisible,
     required this.onToggleRoster,
+    this.onOpenBoard,
     this.memberCount = 0,
     this.rosterTargets = const [],
     this.selfMascotId,
@@ -34,6 +35,7 @@ class CanonicalGroupConversationHeader extends StatelessWidget {
   final ClientConversation conversation;
   final bool rosterVisible;
   final VoidCallback onToggleRoster;
+  final VoidCallback? onOpenBoard;
 
   /// Members listed by the roster, the local user included. The flat header
   /// bar shows it under the title.
@@ -70,14 +72,29 @@ class CanonicalGroupConversationHeader extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) =>
+        _buildHeader(context, constraints.maxWidth),
+  );
+
+  Widget _buildHeader(BuildContext context, double width) {
     final strings = LicoStrings.of(context);
     final colors = context.licoColors;
     final title = conversation.title.trim().isEmpty
         ? strings.groupConversation
         : conversation.title.trim();
     final subtitle = _subtitle(strings);
-    final stageBar = Flexible(
+    final boardButton = onOpenBoard == null
+        ? null
+        : LicoIconButton(
+            key: const Key('canonical-group-blackboard'),
+            tooltip: strings.sharedBlackboard,
+            onPressed: onOpenBoard,
+            size: LicoIconButtonSize.compact,
+            icon: const Icon(Icons.dashboard_customize_outlined),
+          );
+    final stageBar = ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: (width * 0.27).clamp(40.0, 208.0)),
       child: DynamicRoomStageBar(
         activeTargets: stage.activeTargets,
         turnPhases: stage.turnPhases,
@@ -104,6 +121,7 @@ class CanonicalGroupConversationHeader extends StatelessWidget {
         switcherTriggerKey: const Key('canonical-group-switcher-trigger'),
         actions: [
           if (stage.hasExternalSpecialists) stageBar,
+          ?boardButton,
           LicoIconButton(
             key: const Key('canonical-group-members-toggle'),
             tooltip: rosterVisible
@@ -164,6 +182,7 @@ class CanonicalGroupConversationHeader extends StatelessWidget {
           children: [
             Expanded(child: identity),
             if (stage.hasExternalSpecialists) stageBar,
+            ?boardButton,
             rosterToggle,
           ],
         ),
@@ -206,6 +225,7 @@ class CanonicalGroupConversationHeader extends StatelessWidget {
             ),
           ),
           if (stage.hasExternalSpecialists) stageBar,
+          ?boardButton,
           const SizedBox(
             width: MessagingDesktopMetrics.conversationHeaderCapsuleButtonGap,
           ),

@@ -10,6 +10,24 @@ import 'package:licoup/src/contracts/conversation_native_port.dart';
 /// while an Agent was in fact working inside it.
 void main() {
   test(
+    'Prism normalizes legacy titles and the catalog sees external groups without a selection',
+    () async {
+      final runner = _ActivityRunner();
+      final controller = ClientConversationController(native: runner);
+      addTearDown(controller.dispose);
+      await controller.initialize();
+      expect(controller.groupConversations.single.title, 'Prism');
+      runner.externalGroup = true;
+      await controller.pollSelectedConversationActivity();
+      expect(controller.groupConversations.map((row) => row.title), [
+        'Prism',
+        'Local',
+      ]);
+      await controller.selectConversation('lico-group-default');
+      expect(controller.selectedConversation?.title, 'Prism');
+    },
+  );
+  test(
     'an append made by another actor reaches the selected surface',
     () async {
       final runner = _ActivityRunner();
@@ -144,6 +162,7 @@ final class _ActivityRunner implements ClientConversationNativePort {
   int eventPageReads = 0;
   int conversationReads = 0;
   bool failConversationReads = false;
+  bool externalGroup = false;
   int _revision = 1;
   int _eventCount = 1;
 
@@ -159,11 +178,10 @@ final class _ActivityRunner implements ClientConversationNativePort {
     final request = command.payload;
     requests.add(request);
     return switch (request['action']) {
-      'conversation.list' => _ok(
-        request['includeArchived'] == true
-            ? const <Map<String, dynamic>>[]
-            : [_summary()],
-      ),
+      'conversation.list' => _ok([
+        _summary(),
+        if (externalGroup) {..._summary(), 'id': 'second'},
+      ]),
       'conversation.get' => () {
         conversationReads += 1;
         if (failConversationReads) {

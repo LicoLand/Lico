@@ -219,8 +219,74 @@ void main() {
     );
   });
 
+  test('a deactivated monitoring lane drops queued re-entry', () async {
+    final gate = Completer<void>();
+    var calls = 0;
+    final controller = _hookController([], {
+      ClientSection.monitoring: ClientInterfaceEntryHookTask(
+        section: ClientSection.monitoring,
+        action: () async {
+          calls++;
+          await gate.future;
+        },
+      ),
+    });
+    addTearDown(controller.dispose);
+
+    controller.requestEntry(ClientSection.monitoring);
+    controller.requestEntry(ClientSection.settings);
+    controller.requestEntry(ClientSection.monitoring);
+    controller.requestEntry(ClientSection.models);
+    gate.complete();
+    await controller.awaitEntry(ClientSection.monitoring);
+    expect(calls, 1);
+
+    controller.requestEntry(ClientSection.monitoring);
+    await controller.awaitEntry(ClientSection.monitoring);
+    expect(calls, 2);
+  });
+
+  test('monitoring entry reruns only after leaving its group', () async {
+    final backgrounds = <bool>[];
+    var calls = 0;
+    final reports = <ClientLifecycleReport>[];
+    final controller = ClientInterfaceEntryHookController(
+      tasks: {
+        ClientSection.monitoring: ClientInterfaceEntryHookTask(
+          section: ClientSection.monitoring,
+          action: () async {
+            calls += 1;
+            backgrounds.add(currentRpcPriorityToken()?.background ?? true);
+          },
+        ),
+      },
+      onReport: reports.add,
+    );
+    addTearDown(controller.dispose);
+
+    expect(
+      clientInterfaceEntryGroupOf(ClientSection.monitoring),
+      ClientInterfaceEntryGroup.monitoring,
+    );
+    controller.requestEntry(ClientSection.monitoring);
+    await controller.awaitEntry(ClientSection.monitoring);
+    expect(calls, 1);
+    expect(backgrounds, [false]);
+
+    controller.requestEntry(ClientSection.monitoring);
+    await controller.awaitEntry(ClientSection.monitoring);
+    expect(calls, 1);
+
+    controller.requestEntry(ClientSection.settings);
+    controller.requestEntry(ClientSection.monitoring);
+    await controller.awaitEntry(ClientSection.monitoring);
+    expect(calls, 2);
+    expect(backgrounds, [false, false]);
+    expect(reports, isEmpty);
+  });
+
   test(
-    'awaitEntry returns immediately for unknown and non-group sections',
+    'awaitEntry returns immediately for unknown lanes and non-group sections',
     () async {
       final reports = <ClientLifecycleReport>[];
       final controller = _hookController(
@@ -230,6 +296,7 @@ void main() {
       addTearDown(controller.dispose);
 
       await controller.awaitEntry(ClientSection.settings);
+      // Monitoring is grouped, but this controller has no monitoring lane.
       await controller.awaitEntry(ClientSection.monitoring);
       expect(reports, isEmpty);
     },

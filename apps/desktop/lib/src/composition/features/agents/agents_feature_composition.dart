@@ -186,13 +186,23 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
           reasonCode: 'acativa_bindings_save_failed',
         );
       case RefreshAcativaModelCatalogs(:final agentIds):
+        final directAgent = _controller.selectedConversationAgentId;
+        final directPicker =
+            agentIds.length == 1 &&
+            agentIds.single == directAgent &&
+            (_controller
+                    .clientConversationController
+                    .selectedConversationId
+                    .isEmpty ||
+                _controller.viewingGroupMemberNativeSession);
         _run(
-          () => _controller.refreshAgentModelCatalogs(
-            agentIds
-                .map((id) => id.trim())
-                .where((id) => id.isNotEmpty)
-                .toSet(),
-          ),
+          () => directPicker
+              ? _controller.targetController.refreshAgentModelCatalogs([
+                  directAgent,
+                ], onlyIfNeeded: true)
+              : _controller.targetController.refreshPickerModelCatalogs(
+                  agentIds,
+                ),
           trace,
           reasonCode: 'acativa_model_refresh_failed',
         );
@@ -402,7 +412,10 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
       if (projection.assistant.agentId.trim().isNotEmpty)
         projection.assistant.agentId.trim(),
     };
-    return _controller.refreshAgentModelCatalogs(agentIds);
+    return _controller.targetController.refreshAgentModelCatalogs(
+      agentIds,
+      onlyIfNeeded: true,
+    );
   }
 
   Future<bool> _saveActorBindings(
@@ -457,14 +470,13 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
     final agentId = membership?.principal.agentId.trim().isNotEmpty == true
         ? membership!.principal.agentId.trim()
         : (_projection.current.acativa.callableAgents.firstOrNull?.id ?? '');
-    final defaults = _assistantDefaults(agentId);
     _projection.setAssistantProfile(
       AcativaAssistantProjection(
         conversationId: conversation.id,
         membershipId: membership?.id ?? '',
         agentId: agentId,
-        modelId: defaults.modelId,
-        reasoningEffort: defaults.reasoningEffort,
+        modelId: '',
+        reasoningEffort: '',
         permissionMode: '',
         profileRevision: 0,
         loading: membership != null,
@@ -492,11 +504,6 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
     final effort = (profile?['preferredReasoningEffort'] ?? '')
         .toString()
         .trim();
-    final resolved = _assistantDefaults(
-      agentId,
-      modelId: modelId,
-      reasoningEffort: effort,
-    );
     final permissionMode = _assistantPermissionMode(
       agentId,
       (profile?['preferredPermissionMode'] ?? '').toString(),
@@ -506,32 +513,14 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
         conversationId: conversation.id,
         membershipId: membership.id,
         agentId: agentId,
-        modelId: resolved.modelId,
-        reasoningEffort: resolved.reasoningEffort,
+        modelId: modelId,
+        reasoningEffort: effort,
         permissionMode: permissionMode,
         profileRevision: (profile?['revision'] as num?)?.toInt() ?? 0,
         loading: false,
         saving: false,
       ),
       trace: trace,
-    );
-  }
-
-  ({String modelId, String reasoningEffort}) _assistantDefaults(
-    String agentId, {
-    String modelId = '',
-    String reasoningEffort = '',
-  }) {
-    final agent = _projection.callableAgent(agentId);
-    final selectedModel = modelId.trim().isNotEmpty
-        ? modelId.trim()
-        : (agent?.models.firstOrNull?.id ?? '');
-    final model = agent?.model(selectedModel);
-    return (
-      modelId: selectedModel,
-      reasoningEffort: reasoningEffort.trim().isNotEmpty
-          ? reasoningEffort.trim()
-          : (model?.defaultReasoningEffort ?? ''),
     );
   }
 

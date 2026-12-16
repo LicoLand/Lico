@@ -12,6 +12,8 @@ import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_displa
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_message_view.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_pane_controls.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_pane_presentation.dart';
+import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_workspace.dart';
+import 'package:licoup/src/presentation/agents/agents_intent.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_parity_disclosure.dart';
 import 'package:licoup/src/contracts/agent_conversation_models.dart';
 import 'package:licoup/src/frontend/shared/messaging/conversation_motion_surface.dart';
@@ -246,12 +248,19 @@ class _AgentConversationActivePaneState
       floatingMatteCapsule: !mobileClient && messagingFlow,
       onAttach: actions.onAttach,
       onPasteImage: actions.onPasteImage,
-      mentionTargets: state.participantTargets
-          .where(
-            (target) => state.composerMentionLabels.containsKey(target.target),
-          )
-          .toList(growable: false),
+      mentionTargets:
+          state.composerMentionTargets ??
+          state.participantTargets
+              .where(
+                (target) =>
+                    state.composerMentionLabels.containsKey(target.target),
+              )
+              .toList(growable: false),
       mentionLabels: state.composerMentionLabels,
+      mentionRosterLoading: state.mentionRosterLoading,
+      refreshingMentions: state.refreshingMentions,
+      onMentionOpen: actions.onMentionOpen,
+      onMentionSelected: actions.onMentionSelected,
       leading: state.composerLeading,
       fieldTrailing: state.composerFieldTrailing,
       workStopStage: workStopStage,
@@ -324,10 +333,22 @@ class _AgentConversationActivePaneState
             onChanged: actions.onLicoProfileChanged ?? (_) {},
           )
         : null;
+    final workspace = context
+        .findAncestorWidgetOfExactType<AgentConversationWorkspace>();
+    final onModelPickerOpen =
+        workspace == null ||
+            state.composerFlywheel != null ||
+            state.target.location != 'local' ||
+            !state.target.isConversationAgent
+        ? null
+        : () => workspace.agents.intents.send(
+            RefreshAcativaModelCatalogs(agentIds: [state.target.target]),
+          );
     final showComposerCapsuleRow =
         (messagingFlow &&
             ((state.showWorkingDirectory &&
                     state.workingDirectory.trim().isNotEmpty) ||
+                onModelPickerOpen != null ||
                 state.modelOptions.isNotEmpty ||
                 state.reasoningEffortOptions.isNotEmpty ||
                 state.permissionModeOptions.isNotEmpty ||
@@ -479,6 +500,7 @@ class _AgentConversationActivePaneState
                     selectedModel: state.selectedModel,
                     defaultModel: state.defaultModel,
                     modelSelectionEnabled: state.composerEnabled,
+                    onModelPickerOpen: onModelPickerOpen,
                     onModelChanged: actions.onModelChanged,
                     reasoningEffortOptions: state.reasoningEffortOptions,
                     selectedReasoningEffort: state.selectedReasoningEffort,
@@ -530,6 +552,7 @@ class _AgentConversationActivePaneState
                 selectedModel: state.selectedModel,
                 defaultModel: state.defaultModel,
                 modelSelectionEnabled: state.composerEnabled,
+                onModelPickerOpen: onModelPickerOpen,
                 onModelChanged: actions.onModelChanged,
                 reasoningEffortOptions: state.reasoningEffortOptions,
                 selectedReasoningEffort: state.selectedReasoningEffort,
@@ -638,6 +661,7 @@ class _AgentConversationActivePaneState
               selectedModel: state.selectedModel,
               defaultModel: state.defaultModel,
               modelSelectionEnabled: state.composerEnabled,
+              onModelPickerOpen: onModelPickerOpen,
               onModelChanged: actions.onModelChanged,
               reasoningEffortOptions: state.reasoningEffortOptions,
               selectedReasoningEffort: state.selectedReasoningEffort,

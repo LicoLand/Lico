@@ -17,27 +17,22 @@ a conversation counts as read.
 - **Contact**: one row in the messaging list that represents an agent product
   (merged targets share one row). Canonical group rows are conversations, not
   contacts; they keep their own single-conversation behavior.
-- **Unread**: a session or group conversation whose durable read cursor sits
-  below its current message count. Cursors persist locally; a conversation
-  that has never been opened counts as unread in full once the durable store
-  has been loaded — unless the coverage baseline adopts it (below).
-- **Coverage baseline**: the instant the durable cursor document started
-  accounting for conversations (`baselineAtUnixMs` in the document; for
-  documents written before per-session coverage existed, the file's own
-  modification time). A conversation whose last activity predates the
-  baseline is pre-existing history: it is adopted read at its current count
-  on first sight and the adoption persists. A conversation with activity
-  after the baseline is genuinely new and badges its full count.
+- **Engaged**: the user has sent a message from LicoUp to this exact Agent
+  session, group or persona. Discovering, previewing, restoring or opening
+  history does not engage it. A different session with the same Agent is
+  independent, even when an external CLI or IDE keeps adding messages.
+- **Unread**: `max(0, total - seen)` for an engaged conversation. No cursor
+  means zero unread, regardless of activity time. A stored cursor of zero
+  is different: it identifies an engaged conversation.
 - **Unread session**: a contact's session with unread count greater than zero.
   Sub-agent threads never count separately; they belong to their parent
   conversation.
 
 ## Row badge
 
-A contact row's badge shows the **total unread message count across all of the
-contact's sessions**, not only the newest session. The badge disappears only
-when every session of the contact is read. Group rows show the unread count of
-their single conversation.
+A contact's badge sums the unread deltas of its engaged sessions. Working
+and approval indicators take priority, but a finished turn does not hide
+unread replies. Groups and personas each have one event-count cursor.
 
 ## Click contract
 
@@ -62,20 +57,25 @@ The same contract applies to the collapsed avatar-column presentation.
 
 ## Read semantics
 
-- Opening a conversation — whether by row click, session intent, or restore —
-  marks it read immediately; the cursor never waits for a message to scroll
-  into view.
-- While a session is open it stays read: when its message count grows, the
-  cursor follows. A selected conversation can never badge.
+- A direct send anchors the cursor just after the user's prompt. A new
+  session binds when its native ID arrives, even if the user has already
+  left. Native totals include messages outside the loaded page. Transient
+  lifecycle and mirrored terminal events are not extra chat bubbles.
+- A successful canonical post anchors at the user's event, including any
+  membership changes before it. Background group dispatch does not engage
+  the specialists' separate native histories.
+- While the exact dialog is visible in Agents its cursor follows the total.
+  Leaving for another chat, Monitoring or Settings freezes that cursor.
+  Returning to an engaged dialog marks it read without a scroll requirement.
 - The "still open" mark follows the **actually selected session**, not the
   contact's newest session. An older session open in the pane does not clear
   the unread state of newer sessions that were never opened.
 - Switching away does not mark the previously open conversation "unread";
   cursors only move forward.
-- Adopting a pre-baseline conversation writes its current count once, so
-  messages that arrive afterwards badge as a normal delta. Saving a cursor
-  document never widens the baseline: the stored instant belongs to the
-  document being replaced, not to the save.
+- `messaging-unread-cursors.json` uses `schemaVersion: 3`. Versions 1 and
+  2 included passively discovered history, so migration resets just the
+  cursor map to `{}`. It never changes the conversation history. A fresh
+  installation does not seed cursors from the contact list.
 
 ## Boundaries
 

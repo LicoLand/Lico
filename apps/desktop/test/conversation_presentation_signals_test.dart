@@ -1,7 +1,46 @@
 import 'package:licoup/src/application/features/agents/conversation/conversation_presentation_signals.dart';
+import 'package:licoup/src/contracts/client_conversation_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'room draft overrides follow text edits and only clear for the accepted scope',
+    () {
+      final signals = ConversationPresentationSignals();
+      addTearDown(signals.dispose);
+      const first = RoomMention(
+        agentId: 'codex',
+        displayName: 'Codex',
+        model: 'one',
+        reasoningEffort: 'high',
+      );
+      const second = RoomMention(
+        agentId: 'codex',
+        displayName: 'Codex',
+        model: 'two',
+        reasoningEffort: 'low',
+      );
+      const other = RoomMention(agentId: 'devin', displayName: 'Devin');
+      signals.replaceComposerDraft('group:a', '@Codex ', mention: first);
+      signals.replaceComposerDraft('group:b', '@Codex ', mention: second);
+      signals.replaceComposerDraft(
+        'group:a',
+        '@Codex review @Devin ',
+        mention: other,
+      );
+      expect(signals.composerMentionsFor('group:a'), [first, other]);
+      signals.replaceComposerDraft('group:a', '@CodexMore review @Devin!');
+      expect(signals.composerMentionsFor('group:a'), [other]);
+      signals.replaceComposerDraft('group:a', '');
+      expect(signals.composerMentionsFor('group:a'), isEmpty);
+      expect(signals.composerMentionsFor('group:b'), [second]);
+      signals.replaceComposerDraft('group:b', '@Codex ', mention: first);
+      expect(signals.composerMentionsFor('group:b'), [first]);
+      signals.replaceComposerDraft('group:b', '');
+      signals.replaceComposerDraft('group:b', '@Codex typed manually');
+      expect(signals.composerMentionsFor('group:b'), isEmpty);
+    },
+  );
   test('conversation changes remain independently observable', () {
     final signals = ConversationPresentationSignals();
     addTearDown(signals.dispose);

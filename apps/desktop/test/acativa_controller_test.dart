@@ -519,6 +519,8 @@ void main() {
       expect((saved['candidates'] as List).first['model'], modelId);
       expect(saved['candidates'], hasLength(2));
       expect(runner.bindings['entry:0']?['model'], modelId);
+      expect(runner.bindings['worker-a:0']?['model'], 'gpt-5');
+      expect(runner.bindings['worker-a:0']?['reasoningEffort'] ?? '', isEmpty);
       expect(
         runner.conversationRequests.where(
           (request) => request['action'] == 'conversation.profile.update',
@@ -700,6 +702,30 @@ void main() {
         tester.getTopLeft(model).dx,
         lessThan(tester.getTopLeft(effort).dx),
       );
+      expect(
+        bindings.agents.projection.current.acativa.assistant.reasoningEffort,
+        'medium',
+      );
+      runner.savedEffort = null;
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open assistant'));
+      await tester.pumpAndSettle();
+      expect(
+        bindings.agents.projection.current.acativa.assistant.reasoningEffort,
+        isEmpty,
+      );
+      await tester.tap(find.byKey(const Key('assistant-configuration-save')));
+      await tester.pumpAndSettle();
+      final untouched =
+          runner.conversationRequests.lastWhere(
+                (request) => request['action'] == 'conversation.profile.update',
+              )['intent']
+              as Map;
+      expect(untouched['preferredModel'], 'gpt-5');
+      expect(untouched['preferredReasoningEffort'], isNull);
+      await tester.tap(find.text('open assistant'));
+      await tester.pumpAndSettle();
       await tester.tap(
         find.byKey(const Key('assistant-configuration-effort-codex-high')),
       );
@@ -857,6 +883,7 @@ final class _StrategyRunner
   final List<String> actions = [];
   final List<Map<String, dynamic>> strategyRequests = [];
   final List<Map<String, dynamic>> conversationRequests = [];
+  String? savedEffort = 'medium';
   final Map<String, Map<String, dynamic>> bindings = {};
   bool authorized = false;
 
@@ -928,7 +955,7 @@ final class _StrategyRunner
         'preferredCapabilities': <String>[],
         'skillReferences': <String>[],
         'preferredModel': 'gpt-5',
-        'preferredReasoningEffort': 'medium',
+        'preferredReasoningEffort': savedEffort,
       },
       'conversation.profile.update' => <String, dynamic>{
         'profile': request['intent'],
@@ -1161,7 +1188,8 @@ TargetCandidate _target(String id, {required bool callable}) {
         {
           'name': 'gpt-5',
           'displayName': 'GPT-5',
-          'reasoningEfforts': ['medium', 'high'],
+          'reasoningEfforts': ['low', 'medium', 'high'],
+          'defaultReasoningEffort': 'high',
         },
       ],
     },

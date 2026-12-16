@@ -90,8 +90,8 @@ class TargetCandidate {
     return status != 'not-detected';
   }
 
-  /// Catalog sources that exist only after the user opens that Agent's
-  /// conversation interface: native CLI lookup or another app's named store.
+  /// A native or named-store catalog can survive a passive discovery pass.
+  /// It does not tell us whether this session has probed the Agent.
   bool get hasSelectedAgentModelCatalog {
     final sources = modelCatalog['sources'];
     if (sources is! List) {
@@ -477,5 +477,27 @@ class TargetCandidate {
       if (runtimeConnection.isNotEmpty) 'runtimeConnection': runtimeConnection,
       if (modelCatalog.isNotEmpty) 'modelCatalog': modelCatalog,
     };
+  }
+}
+
+Iterable<Map<String, dynamic>> scannedCatalogModels(
+  Map<String, dynamic> catalog,
+) sync* {
+  final sources = catalog['sources'];
+  if (sources is List &&
+      sources.isNotEmpty &&
+      sources.every((source) => source == 'builtin-fallback')) {
+    return;
+  }
+  final entries = catalog['models'];
+  if (entries is! List) return;
+  for (final entry in entries) {
+    if (entry is String && entry.trim().isNotEmpty) {
+      yield <String, dynamic>{'id': entry.trim()};
+    } else if (entry is Map && entry['source'] != 'builtin-fallback') {
+      yield entry is Map<String, dynamic>
+          ? entry
+          : Map<String, dynamic>.from(entry);
+    }
   }
 }

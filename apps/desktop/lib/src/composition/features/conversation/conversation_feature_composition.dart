@@ -6,6 +6,7 @@ import 'package:licoup/src/application/controller/client_controller.dart';
 import 'package:licoup/src/application/features/runtime_control/controller/work_control_controller.dart';
 import 'package:licoup/src/composition/renderer_intent_trace.dart';
 import 'package:licoup/src/contracts/agent_conversation_attachment.dart';
+import 'package:licoup/src/contracts/client_conversation_models.dart';
 import 'package:licoup/src/contracts/conversation_image_byte_reader.dart';
 import 'package:licoup/src/contracts/generated/conversation.g.dart';
 import 'package:licoup/src/frontend/shared/messaging/conversation_profile_registry.dart';
@@ -29,6 +30,7 @@ final class ConversationFeatureComposition {
       workControl: workControl,
     );
     binding = ConversationBinding(
+      unread: controller.conversationPresentationSignals.unread,
       projection: _projection.projection,
       execution: _projection.execution,
       nativeCatalog: _projection.nativeCatalog,
@@ -101,11 +103,31 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
     switch (intent) {
       case LoadRoomRoster(:final conversationId, :final result):
         result.complete(
-          _controller.clientConversationController.roomRoster(conversationId),
+          _controller.clientConversationController.roomRoster(
+            conversationId,
+            refreshModels: intent.refreshModels,
+          ),
         );
-      case SummonRoomSpecialist(:final request, :final result):
+      case ReadRoomBlackboard(:final conversationId, :final result):
         result.complete(
-          _controller.clientConversationController.summonSpecialist(request),
+          _controller.clientConversationController.readRoomBlackboard(
+            conversationId,
+          ),
+        );
+      case WriteRoomBlackboard(
+        :final conversationId,
+        :final result,
+        :final expectedRevision,
+        :final content,
+        :final clear,
+      ):
+        result.complete(
+          _controller.clientConversationController.writeRoomBlackboard(
+            conversationId,
+            expectedRevision: expectedRevision,
+            content: content,
+            clear: clear,
+          ),
         );
       case OpenConversationExecutionView(:final viewId, :final reference):
         _projection.execution.open(viewId, reference, trace: trace);
@@ -262,24 +284,32 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
         :final content,
         :final dispatchCanonical,
         :final suppressAssistant,
+        :final mentions,
       ):
         _post(
           conversationId,
           content,
           dispatchCanonical,
           suppressAssistant,
+          mentions,
           trace,
         );
-      case UpdateConversationDraft(:final conversationId, :final draft):
-        if (_controller.conversationPresentationSignals.composerDraftFor(
-              conversationId,
-            ) !=
-            draft) {
+      case UpdateConversationDraft(
+        :final conversationId,
+        :final draft,
+        :final mention,
+      ):
+        if (mention != null ||
+            _controller.conversationPresentationSignals.composerDraftFor(
+                  conversationId,
+                ) !=
+                draft) {
           _pendingDraftPosts.remove(conversationId);
         }
         _controller.conversationPresentationSignals.replaceComposerDraft(
           conversationId,
           draft,
+          mention: mention,
         );
         _projection.publishComposerDraft(trace: trace);
       case CopyConversationText(:final text):
@@ -729,6 +759,7 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
     String content,
     bool dispatchCanonical,
     bool suppressAssistant,
+    List<RoomMention> mentions,
     TraceContext? trace,
   ) {
     final signals = _controller.conversationPresentationSignals;
@@ -785,6 +816,7 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
               ? await _controller.clientConversationController.postMessage(
                   content,
                   dispatch: dispatchCanonical,
+                  mentions: mentions,
                   suppressAssistant: suppressAssistant,
                   attachments: attachments,
                   onAccepted: accepted,

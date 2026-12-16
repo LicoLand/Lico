@@ -133,6 +133,7 @@ final class MessagingConversationHeaderBar extends StatelessWidget {
                 right: 18,
               ),
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   Expanded(
                     child: Align(

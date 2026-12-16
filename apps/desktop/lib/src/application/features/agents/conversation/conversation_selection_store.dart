@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:licoup/src/contracts/agent_product_identity.dart';
+import 'package:licoup/src/application/features/agents/acativa/acativa_target_catalog.dart'
+    show agentOrchestrationCommanderModels;
 import 'package:licoup/src/application/features/agents/conversation/conversation_runtime_options.dart';
 import 'package:licoup/src/application/features/agents/workspace/agent_workspace_coordinator.dart';
 import 'package:licoup/src/contracts/agent_conversation_models.dart';
@@ -161,13 +163,7 @@ mixin ConversationSelectionStore on AgentWorkspaceCoordinator {
   List<String> get selectedConversationModelOptions {
     final agent = selectedConversationAgent;
     if (agent == null) return const [];
-    final models = agent.modelCatalog['models'];
-    if (models is! List) return const [];
-    return List<String>.unmodifiable([
-      for (final model in models)
-        if (model is Map && (model['name'] ?? '').toString().trim().isNotEmpty)
-          (model['name'] ?? '').toString().trim(),
-    ]);
+    return List.unmodifiable(agentOrchestrationCommanderModels(agent));
   }
 
   /// The model the conversation actually runs on: the explicit selection, or

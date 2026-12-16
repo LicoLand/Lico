@@ -7,6 +7,7 @@ import 'package:licoup/src/application/features/agents/workspace/agent_workspace
 import 'package:licoup/src/contracts/agent_conversation_models.dart';
 import 'package:licoup/src/contracts/agent_conversation_context_projection.dart';
 import 'package:licoup/src/contracts/generated/conversation.g.dart';
+import 'package:licoup/src/contracts/presentation/messaging_unread_cursors.dart';
 
 const int conversationSessionPageSize = 10;
 const int conversationRecentCatalogPageSize = 20;
@@ -131,6 +132,7 @@ mixin AgentConversationSessionStateController
     final hasMoreChanged =
         (conversationSessionsHasMoreByAgent[agentId] ?? false) != page.hasMore;
     if (sessionsChanged || catalogWasMissing) {
+      conversationPresentationSignals.unread.reconcileSessions(previous, next);
       conversationSessionsByAgent = {
         ...conversationSessionsByAgent,
         agentId: next,
@@ -164,6 +166,15 @@ mixin AgentConversationSessionStateController
         previousSelected,
         selectedConversationSession,
       );
+      final unread = conversationPresentationSignals.unread;
+      final selected = selectedConversationSession;
+      if (unread.visible &&
+          !preparingNewConversation &&
+          selected != null &&
+          selected.id == selectedConversationSessionId &&
+          unread.seen(selected.id) != null) {
+        unread.markSeen(selected.id, selected.unreadMessageTotal);
+      }
       if (notifyChanges && catalogChanged) {
         if (hasMoreChanged ||
             catalogWasMissing ||
@@ -710,7 +721,9 @@ mixin AgentConversationSessionStateController
         groupId.isNotEmpty && previous?.nativeSessionId == normalizedSession
         ? previous?.messagePage
         : null;
-    final pageStart = groupPage?.start ?? 0;
+    // Resuming a paged session must not shrink its total to the loaded tail.
+    final previousPage = groupId.isEmpty ? previous?.messagePage : groupPage;
+    final pageStart = previousPage?.start ?? 0;
     final session = AgentConversationSession(
       id: projectedSessionId,
       agentId: normalizedAgent,
@@ -727,14 +740,14 @@ mixin AgentConversationSessionStateController
       readOnly: true,
       messages: List<AgentConversationMessage>.unmodifiable(mergedMessages),
       messageCount: mergedMessages.length,
-      sourceMessageCount: mergedMessages.length,
+      sourceMessageCount: pageStart + mergedMessages.length,
       messagePage: AgentConversationMessagePage(
         start: pageStart,
         endExclusive: pageStart + mergedMessages.length,
         returned: mergedMessages.length,
         total: pageStart + mergedMessages.length,
-        hasEarlier: groupPage?.hasEarlier ?? false,
-        nextBefore: groupPage?.nextBefore ?? '',
+        hasEarlier: previousPage?.hasEarlier ?? false,
+        nextBefore: previousPage?.nextBefore ?? '',
       ),
       workingDirectory: _conversationTurnWorkingDirectory(
         requested: workingDirectory,

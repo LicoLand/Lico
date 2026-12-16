@@ -43,9 +43,7 @@ final class PlatformDashboardFeatureOrderStoreAdapter
   }
 }
 
-/// Adapts the platform file-backed unread-cursor store onto the
-/// renderer-facing port and refreshes the last-known seed after every
-/// completed load or save.
+/// Adapts file-backed read cursors to the client-owned tracker.
 final class PlatformMessagingUnreadCursorStoreAdapter
     extends MessagingUnreadCursorStore {
   const PlatformMessagingUnreadCursorStoreAdapter([
@@ -56,24 +54,12 @@ final class PlatformMessagingUnreadCursorStoreAdapter
 
   @override
   Future<MessagingUnreadCursorSnapshot?> load(Object portableData) =>
-      _impl.load(portableData).then((document) {
-        if (document == null) {
-          return null;
-        }
-        MessagingUnreadCursorStore.lastKnownCursors = document.cursors;
-        return MessagingUnreadCursorSnapshot(
-          cursors: document.cursors,
-          baselineAtUnixMs: document.baselineAtUnixMs,
-        );
-      });
+      _impl.load(portableData);
 
   @override
   Future<void> save(Object portableData, Map<String, int> cursors) async {
     try {
-      MessagingUnreadCursorStore.lastKnownCursors = await _impl.save(
-        portableData,
-        cursors,
-      );
+      await _impl.save(portableData, cursors);
     } catch (error) {
       if (!_isStaleWriteAfterClose(error)) rethrow;
     }

@@ -156,19 +156,12 @@ final class _AcativaDialogState extends State<_AcativaDialog> {
       final binding = bindings[index];
       final target = _targetById(targets, binding.agentId);
       if (target == null) continue;
-      final models = agentOrchestrationCommanderModels(target);
-      final model = binding.modelId.trim().isNotEmpty
-          ? binding.modelId.trim()
-          : (models.isEmpty ? '' : models.first);
-      final effort = binding.reasoningEffort.trim().isNotEmpty
-          ? binding.reasoningEffort.trim()
-          : agentOrchestrationDefaultReasoningEffortForModel(target, model);
       assignments.add(
         DailyConversationAgentAssignment(
           id: 'strategy-${slot.id}-$index-${target.target}',
           agentId: target.target,
-          modelName: model,
-          reasoningEffort: effort,
+          modelName: binding.modelId.trim(),
+          reasoningEffort: binding.reasoningEffort.trim(),
         ),
       );
     }

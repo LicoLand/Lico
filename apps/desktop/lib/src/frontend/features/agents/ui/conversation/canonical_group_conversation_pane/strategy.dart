@@ -123,7 +123,6 @@ enum GroupAssistantStatusLight {
 final class PrismCapsule extends StatelessWidget {
   const PrismCapsule({
     super.key,
-    this.onSummon,
     required this.selectedRevision,
     required this.onOpen,
     required this.active,
@@ -135,7 +134,6 @@ final class PrismCapsule extends StatelessWidget {
   });
 
   final String? selectedRevision;
-  final VoidCallback? onSummon;
   final ValueChanged<String?> onOpen;
   final bool active;
   final bool configured;
@@ -158,25 +156,6 @@ final class PrismCapsule extends StatelessWidget {
       strategy: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (onSummon != null)
-            Tooltip(
-              message: strings.roomSummon,
-              child: InkWell(
-                key: const Key('prism-open-summon'),
-                onTap: onSummon,
-                borderRadius: kComposerCapsuleBorderRadius,
-                child: SizedBox.square(
-                  dimension: 32,
-                  child: ShaderMask(
-                    blendMode: BlendMode.srcIn,
-                    shaderCallback: LinearGradient(
-                      colors: _prismLoop(isDark: colors.isDark),
-                    ).createShader,
-                    child: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                  ),
-                ),
-              ),
-            ),
           Semantics(
             button: true,
             label: strings.prismStrategyTooltip,
@@ -190,7 +169,7 @@ final class PrismCapsule extends StatelessWidget {
                 child: SizedBox(
                   height: 32,
                   child: Padding(
-                    padding: const EdgeInsets.only(left: 3, right: 12),
+                    padding: const EdgeInsets.only(left: 10, right: 12),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

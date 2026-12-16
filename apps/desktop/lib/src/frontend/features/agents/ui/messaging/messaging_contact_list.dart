@@ -85,6 +85,7 @@ class MessagingContactList extends StatefulWidget {
     this.avatarColumn = false,
     this.avatarColumnLeading,
     this.unreadCursorStore,
+    this.unreadTracker,
   });
 
   final List<TargetCandidate> targets;
@@ -164,6 +165,7 @@ class MessagingContactList extends StatefulWidget {
   /// Read-cursor store for the unread badge; defaults to the installed
   /// platform port. Tests inject a double so no host file is touched.
   final MessagingUnreadCursorStore? unreadCursorStore;
+  final MessagingUnreadTracker? unreadTracker;
 
   @override
   State<MessagingContactList> createState() => _MessagingContactListState();
@@ -174,163 +176,76 @@ class _MessagingContactListState extends State<MessagingContactList> {
   final Set<String> _prefetchedTargetIds = <String>{};
   _MessagingConversationFilter _filter = _MessagingConversationFilter.all;
 
-  /// Conversation id → last-seen event count. Seeded from the store's
-  /// last-known map for a flicker-free first frame; [null] markers count as
-  /// "never opened" once [_unreadLoaded] is set.
-  Map<String, int> _unreadCursors =
-      MessagingUnreadCursorStore.lastKnownCursors ?? const <String, int>{};
-  bool _unreadLoaded = false;
-
-  /// Coverage baseline from the durable document (unix ms, 0 = none yet):
-  /// a conversation whose last activity predates it is pre-existing
-  /// history adopted on first sight rather than flagged fully unread.
-  int _unreadBaselineAtUnixMs = 0;
-
-  /// Historical conversations adopted during the current build pass; the
-  /// merge persists once per frame so badge math stays synchronous.
-  final Map<String, int> _pendingUnreadAdoptions = <String, int>{};
+  late MessagingUnreadTracker _unread;
+  late StreamSubscription<void> _unreadSubscription;
 
   @override
   void initState() {
     super.initState();
-    _loadUnreadCursors();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _prefetchUnloadedSessions();
+    _attachUnread();
+    _refreshVisibleContacts();
+  }
+
+  void _attachUnread() {
+    final shared = widget.unreadTracker;
+    _unread = shared ?? MessagingUnreadTracker();
+    if (shared == null) {
+      unawaited(
+        _unread.bind(
+          widget.unreadCursorStore ?? ClientPlatformPorts.unreadCursorStore(),
+          ClientPlatformPorts.portableData ?? const Object(),
+        ),
+      );
+    }
+    _unreadSubscription = _unread.changes.listen((_) {
+      if (!mounted) return;
+      _markSelectedConversationSeen();
+      setState(() {});
     });
   }
 
   @override
   void didUpdateWidget(covariant MessagingContactList oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.unreadTracker, widget.unreadTracker) ||
+        !identical(oldWidget.unreadCursorStore, widget.unreadCursorStore)) {
+      unawaited(_unreadSubscription.cancel());
+      if (oldWidget.unreadTracker == null) _unread.dispose();
+      _attachUnread();
+    }
+    _refreshVisibleContacts();
+  }
+
+  void _refreshVisibleContacts() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _prefetchUnloadedSessions();
+      if (!mounted) return;
+      _prefetchUnloadedSessions();
       _markSelectedConversationSeen();
     });
   }
 
-  MessagingUnreadCursorStore get _unreadStore =>
-      widget.unreadCursorStore ?? ClientPlatformPorts.unreadCursorStore();
-
-  /// The installed portable-data root, or a throwaway token in tests where no
-  /// composition ran; the volatile store ignores it either way.
-  Object get _unreadData => ClientPlatformPorts.portableData ?? const Object();
-
-  /// Conversation id → total event/message count for every surface that can
-  /// carry an unread badge: canonical group conversations and every session
-  /// of every contact (the badge sums per-session unread, so first-run
-  /// seeding must adopt all of them).
-  Map<String, int> _conversationTotals() {
-    final totals = <String, int>{
-      for (final conversation in widget.groupConversations)
-        conversation.id: conversation.eventCount,
-      for (final conversation in widget.directConversations)
-        conversation.id: conversation.eventCount,
-    };
-    for (final entry in _entries()) {
-      for (final session in entry.sessions) {
-        totals[session.id] = session.messageCount;
-      }
-    }
-    return totals;
+  @override
+  void dispose() {
+    unawaited(_unreadSubscription.cancel());
+    if (widget.unreadTracker == null) _unread.dispose();
+    super.dispose();
   }
 
-  /// Unread delta for one conversation. A missing cursor means the
-  /// conversation is either genuinely new (activity after the coverage
-  /// baseline → fully unread) or pre-existing history ([activityAtUnixMs]
-  /// at or before the baseline → adopted read at its current count, with
-  /// the adoption queued for one persistence pass per frame).
-  int _unreadFor(String id, int total, {int? activityAtUnixMs}) {
-    if (!_unreadLoaded) {
-      return 0;
-    }
-    final seen = _unreadCursors[id];
-    if (seen != null) {
-      return total > seen ? total - seen : 0;
-    }
-    if (total > 0 &&
-        _unreadBaselineAtUnixMs > 0 &&
-        activityAtUnixMs != null &&
-        activityAtUnixMs <= _unreadBaselineAtUnixMs) {
-      if (_pendingUnreadAdoptions.isEmpty) {
-        // Rows may build lazily after this build returns — the flush must
-        // wait for the whole frame, not just the current call site.
-        WidgetsBinding.instance.addPostFrameCallback(
-          (_) => _flushUnreadAdoptions(),
-        );
-      }
-      _pendingUnreadAdoptions[id] = total;
-      return 0;
-    }
-    return total;
-  }
-
-  Future<void> _loadUnreadCursors() async {
-    final MessagingUnreadCursorSnapshot? stored;
-    try {
-      stored = await _unreadStore.load(_unreadData);
-    } on Object {
-      // An unreadable file is not an empty file. Do not seed over it.
-      return;
-    }
-    if (!mounted) {
-      return;
-    }
-    if (stored == null) {
-      // No durable document yet — adopt every currently known conversation
-      // at its current count so pre-existing history never badges.
-      final seeded = _conversationTotals();
-      setState(() {
-        _unreadCursors = seeded;
-        _unreadBaselineAtUnixMs = DateTime.now().millisecondsSinceEpoch;
-        _unreadLoaded = true;
-      });
-      unawaited(_saveUnreadCursors(seeded));
-      _markSelectedConversationSeen();
-      return;
-    }
-    final snapshot = stored;
-    setState(() {
-      _unreadCursors = snapshot.cursors;
-      _unreadBaselineAtUnixMs = snapshot.baselineAtUnixMs;
-      _unreadLoaded = true;
-    });
-    _markSelectedConversationSeen();
-  }
-
-  /// Merges the adoptions queued by [_unreadFor] into the cursor map and
-  /// persists them once. Adopted conversations already badge zero, so the
-  /// only visible effect is that later growth reports the right delta.
-  void _flushUnreadAdoptions() {
-    if (!mounted || _pendingUnreadAdoptions.isEmpty) {
-      _pendingUnreadAdoptions.clear();
-      return;
-    }
-    final next = <String, int>{..._unreadCursors, ..._pendingUnreadAdoptions};
-    _pendingUnreadAdoptions.clear();
-    setState(() => _unreadCursors = next);
-    unawaited(_saveUnreadCursors(next));
-  }
-
-  Future<void> _saveUnreadCursors(Map<String, int> cursors) async {
-    try {
-      await _unreadStore.save(_unreadData, cursors);
-    } on Object {
-      // Keep the live read position when the selected root cannot be written.
-    }
+  int _unreadFor(String id, int total) {
+    if (!_unread.loaded) return 0;
+    final seen = _unread.seen(id);
+    return seen != null && total > seen ? total - seen : 0;
   }
 
   void _markSeen(String id, int total) {
-    if (!_unreadLoaded || total <= 0 || _unreadCursors[id] == total) {
-      return;
-    }
-    final next = <String, int>{..._unreadCursors, id: total};
-    setState(() => _unreadCursors = next);
-    unawaited(_saveUnreadCursors(next));
+    if (!_unread.loaded || !_showsConversations || !_unread.visible) return;
+    _unread.markSeen(id, total);
   }
 
   /// An open conversation can never show unread — when its count grows while
   /// selected, the cursor follows it so the badge never flickers on.
   void _markSelectedConversationSeen() {
+    if (!_showsConversations || !_unread.visible || !_unread.loaded) return;
     final groupId = widget.selectedGroupConversationId;
     if (groupId.isNotEmpty) {
       for (final conversation in widget.groupConversations) {
@@ -359,26 +274,14 @@ class _MessagingContactListState extends State<MessagingContactList> {
       if (!isSelected) {
         continue;
       }
-      // The open session stays read; an older session open in the pane must
-      // not clear newer sessions that were never opened. When the caller
-      // does not report the open session, fall back to the newest one —
-      // the historical behavior for selection without a session identity.
-      // A reported session outside the loaded catalog page marks nothing:
-      // it cannot be confused with a different loaded session.
-      AgentConversationSession? open;
-      if (widget.selectedSessionId.isEmpty) {
-        open = entry.latestSession;
-      } else {
-        for (final session in entry.sessions) {
-          if (session.id == widget.selectedSessionId ||
-              session.nativeSessionId.trim() == widget.selectedSessionId) {
-            open = session;
-            break;
-          }
+      // A new draft is not the most recent conversation of this Agent.
+      if (widget.selectedSessionId.isEmpty) return;
+      for (final session in entry.sessions) {
+        if (session.id == widget.selectedSessionId ||
+            session.nativeSessionId.trim() == widget.selectedSessionId) {
+          _markSeen(session.id, session.unreadMessageTotal);
+          break;
         }
-      }
-      if (open != null) {
-        _markSeen(open.id, open.messageCount);
       }
       return;
     }
@@ -389,11 +292,8 @@ class _MessagingContactListState extends State<MessagingContactList> {
   int _unreadTotal(_MessagingContactEntry entry) {
     var total = 0;
     for (final session in entry.sessions) {
-      total += _unreadFor(
-        session.id,
-        session.messageCount,
-        activityAtUnixMs: conversationSessionSortTime(session),
-      );
+      if (_unread.seen(session.id) == null) continue;
+      total += _unreadFor(session.id, session.unreadMessageTotal);
     }
     return total;
   }
@@ -402,12 +302,8 @@ class _MessagingContactListState extends State<MessagingContactList> {
   /// Sessions are most-recent-first, so the first hit is the click target.
   AgentConversationSession? _nextUnreadSession(_MessagingContactEntry entry) {
     for (final session in entry.sessions) {
-      if (_unreadFor(
-            session.id,
-            session.messageCount,
-            activityAtUnixMs: conversationSessionSortTime(session),
-          ) >
-          0) {
+      if (_unread.seen(session.id) == null) continue;
+      if (_unreadFor(session.id, session.unreadMessageTotal) > 0) {
         return session;
       }
     }
@@ -422,13 +318,13 @@ class _MessagingContactListState extends State<MessagingContactList> {
     final unread = _nextUnreadSession(entry);
     final openSession = widget.onSelectAgentSession;
     if (unread != null && openSession != null) {
-      _markSeen(unread.id, unread.messageCount);
+      _markSeen(unread.id, unread.unreadMessageTotal);
       openSession(agentId, unread.id);
       return;
     }
     final latest = entry.latestSession;
     if (latest != null) {
-      _markSeen(latest.id, latest.messageCount);
+      _markSeen(latest.id, latest.unreadMessageTotal);
     }
     widget.onSelectAgent(agentId);
   }
@@ -929,7 +825,6 @@ class _MessagingContactListState extends State<MessagingContactList> {
                 unreadCount: _unreadFor(
                   conversation.id,
                   conversation.eventCount,
-                  activityAtUnixMs: conversation.updatedAtUnixMs,
                 ),
                 onAvatarTap: widget.onSelectGroupConversation == null
                     ? null
@@ -978,11 +873,7 @@ class _MessagingContactListState extends State<MessagingContactList> {
                   : strings.dynamicRoomSidebarSubtitle,
               selected: conversation.id == widget.selectedGroupConversationId,
               loading: conversation.id == widget.loadingGroupConversationId,
-              unreadCount: _unreadFor(
-                conversation.id,
-                conversation.eventCount,
-                activityAtUnixMs: conversation.updatedAtUnixMs,
-              ),
+              unreadCount: _unreadFor(conversation.id, conversation.eventCount),
               onAvatarTap: (rect) =>
                   _openGroupProfile(context, conversation, rect),
               onTap: widget.onSelectGroupConversation == null
@@ -1082,9 +973,10 @@ class _MessagingContactListState extends State<MessagingContactList> {
                     working: false,
                     onTap: widget.onSelectGroupConversation == null
                         ? null
-                        : () => widget.onSelectGroupConversation!(
-                            conversation.id,
-                          ),
+                        : () {
+                            _markSeen(conversation.id, conversation.eventCount);
+                            widget.onSelectGroupConversation!(conversation.id);
+                          },
                     avatar: profile != null
                         ? ClipRRect(
                             borderRadius: BorderRadius.circular(999),
@@ -1891,9 +1783,8 @@ class _MessagingContactRow extends StatelessWidget {
         );
       }
     }
-    // The tail slot is exclusive: any status pill (working, approval,
-    // finished) owns it and the unread badge yields — matching the Demo's
-    // one-or-the-other `.conv-side` rule.
+    // Working and approval are actionable; a completion must not hide
+    // the number of replies that arrived after the user left.
     final status = _status(context);
     return Padding(
       padding: const EdgeInsets.only(
@@ -2070,6 +1961,7 @@ class _MessagingContactRow extends StatelessWidget {
           color: colors.warning,
         );
       case AgentConversationTabActivity.workFinished:
+        if (unreadCount > 0) return null;
         return _MessagingRowStatus(
           key: const Key('messaging-row-status-finished'),
           label: strings.agentTabWorkFinished,

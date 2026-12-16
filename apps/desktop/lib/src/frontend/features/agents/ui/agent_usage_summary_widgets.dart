@@ -150,7 +150,7 @@ class AgentUsageBarSection extends StatelessWidget {
             _UsageBarRow(
               key: ValueKey(row.seriesKey),
               data: row,
-              reserveDisclosure: rows.any((row) => row.sources.length > 1),
+              reserveDisclosure: rows.any((row) => row.expandable),
             ),
             if (row != rows.last) const SizedBox(height: 8),
           ],
@@ -227,7 +227,7 @@ class _UsageBarRowState extends State<_UsageBarRow> {
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
-    final expandable = data.sources.length > 1;
+    final expandable = data.expandable;
     Widget summary = _UsageBarSummary(data: data);
     if (!expandable) {
       if (widget.reserveDisclosure) {
@@ -240,6 +240,10 @@ class _UsageBarRowState extends State<_UsageBarRow> {
           ? summary
           : AgentUsageSourceHover(source: data.sources.single, child: summary);
     }
+    final motionDuration = context.motion(LicoMotion.medium);
+    final breakdown = _expanded
+        ? _UsageModelBreakdown(model: data.seriesKey, sources: data.sources)
+        : const SizedBox(width: double.infinity);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -274,15 +278,175 @@ class _UsageBarRowState extends State<_UsageBarRow> {
             ),
           ),
         ),
-        AnimatedSize(
-          duration: context.motion(LicoMotion.medium),
-          curve: LicoMotion.standard,
-          alignment: Alignment.topCenter,
-          child: _expanded
-              ? _UsageModelSources(model: data.seriesKey, sources: data.sources)
-              : const SizedBox(width: double.infinity),
-        ),
+        // A zero-duration AnimatedSize can invalidate its own layout.
+        if (motionDuration == Duration.zero)
+          breakdown
+        else
+          AnimatedSize(
+            duration: motionDuration,
+            curve: LicoMotion.standard,
+            alignment: Alignment.topCenter,
+            child: breakdown,
+          ),
       ],
+    );
+  }
+}
+
+/// Expanded model detail: Agent sources, then effort and variant buckets
+/// that add up to the model row's total.
+class _UsageModelBreakdown extends StatelessWidget {
+  const _UsageModelBreakdown({required this.model, required this.sources});
+
+  final String model;
+  final List<AgentUsageModelSource> sources;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = LicoStrings.of(context);
+    final variants = agentUsageModelVariantShares(sources);
+    return Padding(
+      key: ValueKey('usage-model-breakdown-$model'),
+      padding: const EdgeInsets.fromLTRB(20, 4, 0, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _UsageBreakdownCaption(agentUsageSourcesCaption(strings)),
+          _UsageModelSources(model: model, sources: sources),
+          if (variants.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _UsageBreakdownCaption(agentUsageVariantsCaption(strings)),
+            const SizedBox(height: 6),
+            _UsageModelVariants(model: model, variants: variants),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _UsageBreakdownCaption extends StatelessWidget {
+  const _UsageBreakdownCaption(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: TextStyle(
+      color: context.licoColors.textMuted,
+      fontSize: 10,
+      fontWeight: FontWeight.w700,
+    ),
+  );
+}
+
+class _UsageModelVariants extends StatelessWidget {
+  const _UsageModelVariants({required this.model, required this.variants});
+
+  final String model;
+  final List<AgentUsageVariantShare> variants;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.licoColors;
+    final strings = LicoStrings.of(context);
+    final total = variants.fold<double>(
+      0,
+      (sum, variant) => sum + variant.totalTokens,
+    );
+    return Column(
+      key: ValueKey('usage-model-variants-$model'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final variant in variants)
+          Padding(
+            key: ValueKey('usage-model-variant-$model-${variant.key}'),
+            padding: const EdgeInsets.only(bottom: 5),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 130,
+                  child: Text(
+                    variant.isUnspecified
+                        ? agentUsageUnspecifiedVariantLabel(strings)
+                        : formatAgentUsageVariantLabel(variant.key),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: colors.textMuted, fontSize: 11),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 240),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: _UsageMiniBar(
+                          fraction: agentUsageShareFraction(
+                            variant.totalTokens,
+                            total,
+                          ),
+                          accent: variant.isUnspecified
+                              ? colors.textMuted
+                              : colors.primary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  variant.totalTokens > 0
+                      ? '${formatAgentUsageNumber(variant.totalTokens)} · ${formatAgentUsagePercent(variant.totalTokens, total)}'
+                      : strings.agentUsageIncludedRequests(
+                          variant.requestCount,
+                        ),
+                  style: TextStyle(
+                    color: colors.text,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _UsageMiniBar extends StatelessWidget {
+  const _UsageMiniBar({required this.fraction, required this.accent});
+
+  final double fraction;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.licoColors;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: SizedBox(
+        height: 6,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(
+              color: colors.isDark
+                  ? LicoPaneGlass.contentInnerCardFill
+                  : colors.surfaceLow,
+            ),
+            FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: fraction.clamp(0.0, 1.0).toDouble(),
+              child: ColoredBox(color: accent),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -305,7 +469,7 @@ class _UsageModelSources extends StatelessWidget {
         .toList();
     return Padding(
       key: ValueKey('usage-model-sources-$model'),
-      padding: const EdgeInsets.fromLTRB(20, 8, 0, 10),
+      padding: const EdgeInsets.only(top: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -556,4 +720,12 @@ class AgentUsageBarData {
   final double fraction;
   final Color? accent;
   final List<AgentUsageModelSource> sources;
+
+  /// A model row opens when it has several Agent sources or any recorded
+  /// effort or variant, even from one Agent. The synthetic overflow bucket
+  /// never opens.
+  bool get expandable =>
+      seriesKey != agentUsageOverflowSeriesLabel &&
+      (sources.length > 1 ||
+          sources.any((source) => source.usage.variants.isNotEmpty));
 }

@@ -57,6 +57,7 @@ final class AgentUsageController extends ApplicationStateOwner {
   int _projectionGeneration = 0;
   final _viewports = AgentUsageDailyCache();
   Timer? _pollingTimer;
+  bool _appLifecycleActive = true;
   final Set<Object> _pollingOwners = <Object>{};
   final Object _defaultPollingOwner = Object();
   Duration _pollingInterval = defaultAgentUsagePollingInterval;
@@ -79,13 +80,17 @@ final class AgentUsageController extends ApplicationStateOwner {
   /// stays in its loading state until the complete bootstrap has settled.
   /// This is presentation state; the existing operation guards remain owners
   /// of scheduling and explicit refresh visibility.
+  ///
+  /// A directory read cannot produce usage on its own, so once the report
+  /// load and scan have failed with nothing to show it no longer holds the
+  /// failure behind a loading state.
   bool get loading =>
       scanning ||
       _pendingReportLoads > 0 ||
       _refreshFuture != null ||
       _scanFuture != null ||
       _modelRefreshFuture != null ||
-      _modelDirectoryFuture != null;
+      (_modelDirectoryFuture != null && !(_loadFailed && report == null));
 
   bool get loadFailed => _loadFailed;
 
@@ -131,6 +136,17 @@ final class AgentUsageController extends ApplicationStateOwner {
     releasePollingOwner(_defaultPollingOwner);
   }
 
+  void setAppLifecycleActive(bool active) {
+    if (_disposed || _appLifecycleActive == active) return;
+    _appLifecycleActive = active;
+    if (active) {
+      _schedulePoll(_pollingInterval);
+    } else {
+      _pollingTimer?.cancel();
+      _pollingTimer = null;
+    }
+  }
+
   void acquirePollingOwner(
     Object owner, {
     Duration interval = defaultAgentUsagePollingInterval,
@@ -157,7 +173,12 @@ final class AgentUsageController extends ApplicationStateOwner {
   }
 
   void _schedulePoll(Duration interval) {
-    if (_disposed || _pollingOwners.isEmpty) return;
+    if (_disposed ||
+        !_appLifecycleActive ||
+        _pollingOwners.isEmpty ||
+        _pollingTimer != null) {
+      return;
+    }
     _pollingTimer = Timer(interval, () {
       _pollingTimer = null;
       unawaited(() async {
@@ -170,9 +191,7 @@ final class AgentUsageController extends ApplicationStateOwner {
             historyDays: defaultAgentUsageScanHistoryDays,
           );
         }
-        if (!_disposed && _pollingOwners.isNotEmpty) {
-          _schedulePoll(_pollingInterval);
-        }
+        _schedulePoll(_pollingInterval);
       }());
     });
   }
@@ -253,7 +272,12 @@ final class AgentUsageController extends ApplicationStateOwner {
   }
 
   void _applyViewport() {
-    report = _viewports.read(_nativeProjection, historyDays);
+    final source = _nativeProjection;
+    // Summary-only ledgers have no agent days to slice. Rebuilding their
+    // summary from an empty agent list would erase request-only model rows.
+    report = source != null && source.agents.isEmpty && source.hasUsage
+        ? source
+        : _viewports.read(source, historyDays);
   }
 
   AgentUsageReport _normalizeScanReport(
@@ -377,6 +401,7 @@ final class AgentUsageController extends ApplicationStateOwner {
   }
 
   void _showScanProgress() {
+    _loadFailed = false;
     scanning = true;
     onStatus(
       chinese: '正在刷新本机 Token 用量。',
@@ -545,12 +570,20 @@ final class AgentUsageController extends ApplicationStateOwner {
     return _nativeProjection?.isFresh() ?? false;
   }
 
+  /// Retained history can also hold single-agent diagnostic scans. A newer
+  /// report covering one agent or none must not shadow an older multi-agent
+  /// workspace report, so multi-agent reports win whenever one is retained.
   AgentUsageReport? _newestProjection(List<AgentUsageReport> value) {
-    if (value.isEmpty) {
+    final workspace = [
+      for (final candidate in value)
+        if (candidate.agentCount > 1) candidate,
+    ];
+    final pool = workspace.isNotEmpty ? workspace : value;
+    if (pool.isEmpty) {
       return null;
     }
-    AgentUsageReport newest = value.first;
-    for (final candidate in value.skip(1)) {
+    AgentUsageReport newest = pool.first;
+    for (final candidate in pool.skip(1)) {
       final newestTime = DateTime.tryParse(newest.generatedAt)?.toUtc();
       final candidateTime = DateTime.tryParse(candidate.generatedAt)?.toUtc();
       if (newestTime == null) {

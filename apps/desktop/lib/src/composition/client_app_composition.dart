@@ -144,6 +144,13 @@ final class ClientAppComposition {
       dragWindow: WindowChromeChannel.instance.dragWindow,
       toggleZoom: WindowChromeChannel.instance.toggleZoom,
     );
+    unawaited(
+      resolvedController.conversationPresentationSignals.unread.bind(
+        ClientPlatformPorts.unreadCursorStore(),
+        resolvedController.portableData,
+        admitWrite: resolvedController.portableData.withAppManagedWriter<void>,
+      ),
+    );
     unawaited(hydrateSelfMascotIdentity());
     unawaited(hydrateConversationProfiles());
     return ClientAppComposition._(
@@ -708,6 +715,7 @@ final class ClientAppComposition {
 
   Future<void> _dispose() async {
     _controller.conversationPresentationSignals.stopComposerDraftWrites();
+    _controller.conversationPresentationSignals.unread.dispose();
     await _controller.portableData.stopAppManagedWritersAndDrain();
     await disposeAll([
       _renderer.dispose,

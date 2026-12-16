@@ -94,6 +94,89 @@ void main() {
   });
 
   group('runtime selector popover', () {
+    for (final cached in [false, true]) {
+      testWidgets(
+        'direct model picker refreshes once and stays open across new rows (cached: $cached)',
+        (tester) async {
+          _useComposerPopoverViewport(tester);
+          final rows = ValueNotifier<List<String>>([if (cached) 'cached']);
+          addTearDown(rows.dispose);
+          var opens = 0;
+          String? selected;
+          await tester.pumpWidget(
+            _capsuleHost(
+              ValueListenableBuilder(
+                valueListenable: rows,
+                builder: (context, models, _) => ComposerCapsuleRow(
+                  modelOptions: models,
+                  onModelPickerOpen: () => opens++,
+                  onModelChanged: (model) => selected = model,
+                ),
+              ),
+            ),
+          );
+          expect(opens, 0);
+          await tester.tap(find.byKey(const Key('conversation-model-button')));
+          await tester.pumpAndSettle();
+          final panel = find.byKey(
+            const Key('conversation-runtime-selector-panel'),
+          );
+          final mountedPanel = tester.element(panel);
+          expect(opens, 1);
+          expect(find.text('cached'), cached ? findsOneWidget : findsNothing);
+          rows.value = ['live'];
+          await tester.pumpAndSettle();
+          expect(tester.element(panel), same(mountedPanel));
+          expect(opens, 1);
+          expect(find.text('cached'), findsNothing);
+          await tester.tap(find.text('live'));
+          await tester.pumpAndSettle();
+          expect(selected, 'live');
+        },
+      );
+    }
+    for (final hint in ['', 'unavailable']) {
+      testWidgets(
+        'unset effort renders Auto and accepts the first Low tap (hint: "$hint")',
+        (tester) async {
+          _useComposerPopoverViewport(tester);
+          final selected = <String>[];
+          await tester.pumpWidget(
+            _capsuleHost(
+              ComposerRuntimeCapsule(
+                modelOptions: const ['native'],
+                selectedModel: 'native',
+                defaultModel: '',
+                enabled: true,
+                onModelChanged: (_) {},
+                reasoningEffortOptions: const ['low', 'high'],
+                selectedReasoningEffort: '',
+                defaultReasoningEffort: hint,
+                onReasoningEffortChanged: selected.add,
+              ),
+              locale: const Locale('en'),
+            ),
+          );
+          await tester.tap(find.byKey(const Key('conversation-model-button')));
+          await tester.pumpAndSettle();
+          final label = tester
+              .widget<Text>(
+                find.byKey(
+                  const Key('conversation-runtime-effort-active-label'),
+                ),
+              )
+              .data;
+          final rect = tester.getRect(
+            find.byKey(const Key('conversation-runtime-effort-slider')),
+          );
+          await tester.tapAt(Offset(rect.left + 1, rect.center.dy));
+          await tester.pumpAndSettle();
+          expect(selected, ['low']);
+          expect(label, 'Auto');
+          expect(find.textContaining('Low'), findsNothing);
+        },
+      );
+    }
     testWidgets('model rows are visible directly and report selection', (
       tester,
     ) async {

@@ -1,4 +1,5 @@
 import 'package:presentation_contract/presentation_contract.dart';
+import 'package:licoup/src/contracts/presentation/messaging_unread_cursors.dart';
 
 import 'package:licoup/src/presentation/conversation/conversation_effect.dart';
 import 'package:licoup/src/presentation/conversation/conversation_execution_projection.dart';
@@ -7,6 +8,7 @@ import 'package:licoup/src/presentation/conversation/conversation_projection.dar
 
 final class ConversationBinding {
   const ConversationBinding({
+    this.unread,
     required this.projection,
     this.execution,
     required this.nativeCatalog,
@@ -22,6 +24,7 @@ final class ConversationBinding {
   });
 
   final ProjectionSource<ConversationProjection> projection;
+  final MessagingUnreadTracker? unread;
   final ProjectionSource<ConversationExecutionProjection>? execution;
   final ProjectionSource<NativeConversationCatalogProjection> nativeCatalog;
   final ProjectionSource<CanonicalConversationProjection> canonicalEvents;
