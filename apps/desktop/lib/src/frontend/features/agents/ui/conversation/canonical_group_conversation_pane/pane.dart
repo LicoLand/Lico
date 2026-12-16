@@ -37,6 +37,8 @@ import 'package:licoup/src/presentation/conversation/conversation_projection.dar
 import 'package:licoup/src/presentation/presentation_semantics.dart';
 import 'package:presentation_flutter/presentation_flutter.dart';
 
+import 'dynamic_room_picker.dart';
+
 /// Canonical Conversation renderer. Durable Events and Parts stay distinct
 /// from native catalog sessions; the live Membership turns only contribute
 /// their transient messages to the shared visual timeline.
@@ -236,9 +238,14 @@ class _CanonicalGroupConversationPaneState
       );
 
   List<AgentConversationMessage> get _timelineMessages {
+    final history = widget.canonical.dynamicRoomHistory;
     final parts = <List<AgentConversationMessage>>[
       for (final membership in widget.turns.memberships)
-        canonicalGroupLiveTurnMessages(membership.messages),
+        if (!history.hidesLiveBubble(
+          membership.membershipId,
+          membership.turnHandle,
+        ))
+          canonicalGroupLiveTurnMessages(membership.messages),
     ];
     final cachedParts = _cachedLiveParts;
     final cachedMessages = _cachedLiveMessages;
@@ -371,7 +378,7 @@ class _CanonicalGroupConversationPaneState
     }
   }
 
-  Future<bool> _sendComposerMessage(
+  Future<bool?> _sendComposerMessage(
     ClientConversation conversation,
     String text,
   ) async {
@@ -386,32 +393,41 @@ class _CanonicalGroupConversationPaneState
       );
       return false;
     }
+    final assistant = conversation.assistantMembership;
+    final assistantActive = _assistantActive(conversation);
+    // Native dispatch resolves explicit mentions from the posted event.
+    // Roster membership alone never addresses a subsequent plain turn.
+    final explicitMention = RegExp(r'(?:^|\s)@\S').hasMatch(text);
     widget.conversation.intents.send(
       PostConversationMessage(
         conversationId: widget.composer.conversationId,
         content: text,
         addressedMembershipIds: [
-          for (final membership in conversation.activeAgentMemberships)
-            membership.id,
+          if (!conversation.group)
+            for (final member in conversation.activeAgentMemberships) member.id
+          else if (!explicitMention && assistantActive && assistant != null)
+            assistant.id,
         ],
         dispatchCanonical: true,
-        suppressAssistant: !_assistantActive(conversation),
+        suppressAssistant: !assistantActive,
       ),
     );
-    return true;
+    return null;
   }
 
   Future<void> _cancelVisibleTurn() async {
     final cancellable = widget.turns.memberships
         .where((membership) => membership.cancelEnabled)
         .toList(growable: false);
-    if (cancellable.length != 1) return;
-    widget.conversation.intents.send(
-      InterruptConversationTurn(
-        widget.canonical.conversationId,
-        cancellable.single.membershipId,
-      ),
-    );
+    if (cancellable.isEmpty) return;
+    for (final membership in cancellable) {
+      widget.conversation.intents.send(
+        InterruptConversationTurn(
+          widget.canonical.conversationId,
+          membership.membershipId,
+        ),
+      );
+    }
   }
 
   void _mentionAgent(ClientConversation conversation, TargetCandidate target) {
@@ -429,7 +445,7 @@ class _CanonicalGroupConversationPaneState
         : _mentionLabel(membership, target);
     final separator =
         widget.composer.draft.isEmpty ||
-            RegExp(r'\\s$').hasMatch(widget.composer.draft)
+            RegExp(r'\s$').hasMatch(widget.composer.draft)
         ? ''
         : ' ';
     widget.conversation.intents.send(
@@ -489,8 +505,6 @@ class _CanonicalGroupConversationPaneState
       participantTargets,
       canonical.recentParticipantAgentIds,
     );
-    // Every active member stays in the roster in recency-first order — the
-    // header count always matches the sidebar member count.
     final rosterTargets = [
       ...ordered,
       for (final target in participantTargets)
@@ -501,6 +515,11 @@ class _CanonicalGroupConversationPaneState
         ))
           target,
     ];
+    final stage = resolveDynamicRoomStage(
+      canonical: canonical,
+      turns: widget.turns,
+      rosterTargets: rosterTargets,
+    );
     final membersSidePanel =
         !isMobileClientPlatform(context) &&
         maybeLayoutAgentsPresentationOf(context)?.groupMembersPlacement ==
@@ -515,7 +534,10 @@ class _CanonicalGroupConversationPaneState
       strings,
     );
     final assistantStatus = _assistantStatus(conversation);
+    final assistant = conversation.assistantMembership;
     final assistantTarget = _assistantTarget(conversation, allTargets);
+    final assistantSeat =
+        assistantTarget ?? _assistantTarget(conversation, participantTargets);
     final paneTarget = participantTargets.isNotEmpty
         ? participantTargets.first
         : assistantTarget ??
@@ -553,11 +575,9 @@ class _CanonicalGroupConversationPaneState
       inputEnabled: widget.turns.memberships.every(
         (membership) => membership.inputEnabled,
       ),
-      cancelEnabled:
-          widget.turns.memberships
-              .where((membership) => membership.cancelEnabled)
-              .length ==
-          1,
+      cancelEnabled: widget.turns.memberships.any(
+        (membership) => membership.cancelEnabled,
+      ),
       preparingNewConversation: false,
       composerEnabled: conversation.localOwnerMembership != null,
       sendGateReasonCode: '',
@@ -580,27 +600,31 @@ class _CanonicalGroupConversationPaneState
       },
       participantRuntimeProfiles: _runtimeProfiles,
       assistantActive: _assistantActive(conversation),
-      composerFlywheel: GroupStrategyPickerCapsule(
+      composerFlywheel: PrismCapsule(
+        key: const Key('canonical-group-prism-capsule'),
+        onSummon:
+            conversation.group && conversation.localOwnerMembership != null
+            ? () => unawaited(
+                showRoomSpecialistPicker(
+                  context,
+                  widget.conversation,
+                  conversation.id,
+                ),
+              )
+            : null,
         selectedRevision: conversation.strategyRevision.trim().isEmpty
             ? null
             : conversation.strategyRevision.trim(),
         onOpen: (revision) => unawaited(_openAcativa(revision)),
-      ),
-      composerAssistantCapsule: AssistantToggleButton(
         active: _assistantActive(conversation),
-        configured: conversation.assistantMembership != null,
-        label: conversation.assistantMembership == null
+        configured: assistant != null,
+        label: assistant == null
             ? strings.assistantNeedsConfigurationStatus
-            : _assistantCapsuleLabel(
-                conversation.assistantMembership!,
-                _assistantTarget(conversation, participantTargets) ??
-                    participantTargets.firstWhere(
-                      (t) =>
-                          t.target ==
-                          conversation.assistantMembership!.principal.agentId,
-                      orElse: () => participantTargets.first,
-                    ),
-              ),
+            : assistantSeat != null
+            ? _assistantCapsuleLabel(assistant, assistantSeat)
+            : assistant.principal.displayName.trim().isNotEmpty
+            ? assistant.principal.displayName
+            : assistant.principal.agentId,
         status: assistantStatus,
         onTap: () => _toggleAssistant(conversation),
         onEdit: () => unawaited(_openAssistantConfiguration()),
@@ -645,9 +669,21 @@ class _CanonicalGroupConversationPaneState
           ),
       onAttach:
           widget.onPickComposerImages ??
-          () => widget.conversation.intents.send(
-            AddConversationAttachment(widget.composer.conversationId),
-          ),
+          (widget.attachments.acceptsImages
+              ? () => widget.conversation.intents.send(
+                  AddConversationAttachment(widget.composer.conversationId),
+                )
+              : null),
+      onPasteImage: widget.attachments.acceptsImages
+          ? createConversationPasteImageHandler(
+              (consumed) => widget.conversation.intents.send(
+                PasteConversationAttachment(
+                  widget.composer.conversationId,
+                  consumed: consumed,
+                ),
+              ),
+            )
+          : null,
       onModelChanged: (_) {},
       onReasoningEffortChanged: (_) {},
       onDraftChanged: (draft) => widget.conversation.intents.send(
@@ -705,15 +741,20 @@ class _CanonicalGroupConversationPaneState
       key: const Key('canonical-group-conversation-pane'),
       state: state,
       actions: actions,
-      header: CanonicalGroupConversationHeader(
-        conversation: conversation,
-        rosterVisible: rosterVisible,
-        memberCount: memberCount,
-        rosterTargets: rosterTargets,
-        selfMascotId: selfMascotIdentity.value,
-        presenceLabel: assistantPresenceLabel,
-        onToggleRoster: () =>
-            setState(() => _rosterVisibleChoice = !rosterVisible),
+      header: ValueListenableBuilder<String?>(
+        valueListenable: selfMascotIdentity,
+        builder: (context, mascotId, _) => CanonicalGroupConversationHeader(
+          conversation: conversation,
+          stage: stage,
+          assistantActive: _assistantActive(conversation),
+          rosterVisible: rosterVisible,
+          memberCount: memberCount,
+          rosterTargets: rosterTargets,
+          selfMascotId: mascotId,
+          presenceLabel: assistantPresenceLabel,
+          onToggleRoster: () =>
+              setState(() => _rosterVisibleChoice = !rosterVisible),
+        ),
       ),
       topBanner: hasFailureBanner ? _failureCapsule() : null,
       framed: false,
@@ -755,21 +796,39 @@ class _CanonicalGroupConversationPaneState
                             .clamp(_membersPanelMinWidth, _membersPanelMaxWidth)
                             .toDouble(),
                       ),
-                      child: CanonicalGroupMembersPanel(
-                        conversation: conversation,
-                        targets: rosterTargets,
-                        turnPhases: _memberTurnPhases(conversation),
-                        onMentionAgent: (target) =>
-                            _mentionAgent(conversation, target),
-                        onOpenMemberHistory: widget.onOpenMemberHistory,
-                        onOpenSettings: widget.onOpenSettings,
-                        selfMascotId: selfMascotIdentity.value,
-                        onSelfMascotChanged: (id) =>
-                            setState(() => selfMascotIdentity.value = id),
-                        memberSessionCounts: _memberSessionCounts(),
-                        onCollapse: () =>
-                            setState(() => _rosterVisibleChoice = false),
-                        width: _membersPanelWidth,
+                      child: ValueListenableBuilder<String?>(
+                        valueListenable: selfMascotIdentity,
+                        builder: (context, mascotId, _) =>
+                            CanonicalGroupMembersPanel(
+                              conversation: conversation,
+                              targets: rosterTargets,
+                              turnPhases: stage.turnPhases,
+                              onMentionAgent: (target) =>
+                                  _mentionAgent(conversation, target),
+                              onOpenMemberHistory: widget.onOpenMemberHistory,
+                              onOpenSettings: widget.onOpenSettings,
+                              selfMascotId: mascotId,
+                              onSelfMascotChanged: (id) =>
+                                  selfMascotIdentity.value = id,
+                              memberSessionCounts: _memberSessionCounts(),
+                              availableTargets: allTargets,
+                              onAddMember: conversation.group
+                                  ? (
+                                      target,
+                                    ) => widget.conversation.intents.send(
+                                      EnsureCanonicalAgentMembership(
+                                        agentId: target.target,
+                                        displayName:
+                                            agentConversationTargetDisplayName(
+                                              target,
+                                            ),
+                                      ),
+                                    )
+                                  : null,
+                              onCollapse: () =>
+                                  setState(() => _rosterVisibleChoice = false),
+                              width: _membersPanelWidth,
+                            ),
                       ),
                     ),
                 ],
@@ -871,23 +930,6 @@ class _CanonicalGroupConversationPaneState
     return widget.framed ? PanelFrame(child: scopedBody) : scopedBody;
   }
 
-  Map<String, PersistentTurnPhase> _memberTurnPhases(
-    ClientConversation conversation,
-  ) {
-    final agentIdByMembership = {
-      for (final membership in conversation.activeAgentMemberships)
-        membership.id: membership.principal.agentId,
-    };
-    final phases = <String, PersistentTurnPhase>{};
-    for (final turn in widget.turns.memberships) {
-      final agentId = turn.participantAgentId.isNotEmpty
-          ? turn.participantAgentId
-          : agentIdByMembership[turn.membershipId] ?? '';
-      if (agentId.isNotEmpty) phases[agentId] = turn.phase;
-    }
-    return phases;
-  }
-
   /// In-group session counts keyed by agent id for the member profile card's
   /// facts grid — the same catalog the workspace's history menu reads.
   Map<String, int> _memberSessionCounts() {
@@ -919,6 +961,7 @@ class _CanonicalGroupConversationPaneState
       conversation,
       events,
       strings,
+      dynamicRoomHistory: widget.canonical.dynamicRoomHistory,
     );
     _cachedSession = session;
     _cachedSessionConversation = conversation;

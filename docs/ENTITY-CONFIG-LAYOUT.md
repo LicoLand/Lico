@@ -18,7 +18,7 @@ below live in the LicoUp-CLI repository, which owns the Rust workspace.
 | Subagent MCP tool contract | `schemas/subagent_mcp/subagent_mcp.schema.json` (LicoUp-CLI) | the local MCP entrypoint and its optional service |
 | Public client DTOs | JSON Schemas under `packages/contracts/client/` | generated or validated Rust, Flutter, fixture, and protocol consumers |
 | Native client protocol DTOs | `schemas/client_bridge/` and the LicoUp-CLI method registry | Dart types and the desktop JSON-RPC client |
-| [Devices peer-transfer preview](STATUS.md) | native `devices` domain and `licoarc-client` | endpoint-protected transfers over the candidate `licoarc.mailbox.v1` subprotocol; Lico Arc owns the wire protocol |
+| [Devices peer-transfer preview](protocols/licoarc-station-adapter.md) | native `devices` domain and `licoarc-client` | endpoint-protected transfers over the candidate `licoarc.mailbox.v1` subprotocol; Lico Arc owns the wire protocol |
 | Appearance presets | `apps/desktop/assets/appearance-presets/` and the Flutter appearance contract | desktop theme projections |
 | Local persisted state roots | `crates/licoup-foundation/src/platform/paths.rs` and `crates/licoup/src/platform/client_state/` (both LicoUp-CLI) | platform-specific resolved locations at runtime |
 

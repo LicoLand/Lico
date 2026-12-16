@@ -120,92 +120,114 @@ enum GroupAssistantStatusLight {
   failure,
 }
 
-final class GroupStrategyPickerCapsule extends StatelessWidget {
-  const GroupStrategyPickerCapsule({
+final class PrismCapsule extends StatelessWidget {
+  const PrismCapsule({
     super.key,
+    this.onSummon,
     required this.selectedRevision,
-    this.onOpen,
+    required this.onOpen,
+    required this.active,
+    required this.configured,
+    required this.label,
+    required this.status,
+    required this.onTap,
+    required this.onEdit,
   });
 
   final String? selectedRevision;
-
-  /// Opens the orchestration edit surface for [selectedRevision]. The capsule
-  /// shows no hover list; tapping is the only gesture and it always edits.
-  final ValueChanged<String?>? onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final onOpen = this.onOpen;
-    return _GroupStrategyPickerTrigger(
-      onTap: onOpen == null ? null : () => onOpen(selectedRevision),
-    );
-  }
-}
-
-final class _GroupStrategyPickerTrigger extends StatelessWidget {
-  const _GroupStrategyPickerTrigger({required this.onTap});
-
-  final VoidCallback? onTap;
+  final VoidCallback? onSummon;
+  final ValueChanged<String?> onOpen;
+  final bool active;
+  final bool configured;
+  final String label;
+  final GroupAssistantStatusLight status;
+  final VoidCallback onTap;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.licoColors;
     final strings = LicoStrings.of(context);
-    final enabled = onTap != null;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: strings.acativa,
-      child: AppleGlassSurface(
-        borderRadius: kComposerCapsuleBorderRadius,
-        fillAlpha: colors.isDark ? 22 : 10,
-        child: InkWell(
-          key: const Key('canonical-group-strategy-picker'),
-          onTap: onTap,
-          borderRadius: kComposerCapsuleBorderRadius,
-          mouseCursor: enabled
-              ? SystemMouseCursors.click
-              : SystemMouseCursors.basic,
-          child: SizedBox(
-            height: 32,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 12, right: 20),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.account_tree_outlined,
-                    size: 14,
-                    color: colors.textMuted,
+    return AssistantToggleButton(
+      active: active,
+      configured: configured,
+      label: label,
+      status: status,
+      onTap: onTap,
+      onEdit: onEdit,
+      strategy: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (onSummon != null)
+            Tooltip(
+              message: strings.roomSummon,
+              child: InkWell(
+                key: const Key('prism-open-summon'),
+                onTap: onSummon,
+                borderRadius: kComposerCapsuleBorderRadius,
+                child: SizedBox.square(
+                  dimension: 32,
+                  child: ShaderMask(
+                    blendMode: BlendMode.srcIn,
+                    shaderCallback: LinearGradient(
+                      colors: _prismLoop(isDark: colors.isDark),
+                    ).createShader,
+                    child: const Icon(Icons.person_add_alt_1_rounded, size: 18),
                   ),
-                  const SizedBox(width: 7),
-                  Flexible(
-                    child: Text(
-                      strings.acativa,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: colors.text.withAlpha(235),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.08,
-                        height: 1.15,
-                      ),
+                ),
+              ),
+            ),
+          Semantics(
+            button: true,
+            label: strings.prismStrategyTooltip,
+            selected: selectedRevision != null,
+            child: Tooltip(
+              message: strings.prismStrategyTooltip,
+              child: InkWell(
+                key: const Key('canonical-group-strategy-picker'),
+                onTap: () => onOpen(selectedRevision),
+                borderRadius: kComposerCapsuleBorderRadius,
+                child: SizedBox(
+                  height: 32,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 3, right: 12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ShaderMask(
+                          blendMode: BlendMode.srcIn,
+                          shaderCallback: LinearGradient(
+                            colors: _prismLoop(isDark: colors.isDark),
+                          ).createShader,
+                          child: Icon(
+                            selectedRevision == null
+                                ? Icons.diamond_outlined
+                                : Icons.diamond,
+                            size: 16,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          strings.acativa,
+                          style: TextStyle(
+                            color: colors.text,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
-/// Assistant identity in one glass capsule: the name opens the editor, and
-/// the small trailing toggle pauses or resumes future dispatch. An active
-/// capsule carries the sunset light on its rim.
 final class AssistantToggleButton extends StatelessWidget {
   const AssistantToggleButton({
     super.key,
@@ -215,6 +237,7 @@ final class AssistantToggleButton extends StatelessWidget {
     required this.status,
     required this.onTap,
     required this.onEdit,
+    this.strategy,
   });
 
   final bool active;
@@ -223,6 +246,7 @@ final class AssistantToggleButton extends StatelessWidget {
   final GroupAssistantStatusLight status;
   final VoidCallback onTap;
   final VoidCallback onEdit;
+  final Widget? strategy;
 
   @override
   Widget build(BuildContext context) {
@@ -246,7 +270,7 @@ final class AssistantToggleButton extends StatelessWidget {
       _ => colors.text,
     };
     const radius = kComposerCapsuleBorderRadius;
-    return _AssistantCapsuleSunsetRim(
+    return _PrismRim(
       active: enabled,
       borderRadius: radius,
       child: AppleGlassSurface(
@@ -316,6 +340,14 @@ final class AssistantToggleButton extends StatelessWidget {
                 onTap: configured ? onTap : null,
               ),
             ),
+            if (strategy != null) ...[
+              SizedBox(
+                width: 1,
+                height: 14,
+                child: ColoredBox(color: colors.line),
+              ),
+              strategy!,
+            ],
           ],
         ),
       ),
@@ -323,45 +355,43 @@ final class AssistantToggleButton extends StatelessWidget {
   }
 }
 
-/// 紫气东来 · 浮光铄金: a violet aura trailing into a molten-gold core, shared
-/// by the active assistant name and its capsule rim.
-List<Color> _assistantSunsetSpectrum(Color baseColor, {required bool isDark}) =>
-    isDark
+List<Color> _prismSpectrum(Color baseColor, {required bool isDark}) => isDark
     ? [
         baseColor,
-        const Color(0xFF8A3FFC),
-        const Color(0xFFC27DFF),
-        const Color(0xFFFB923C),
+        const Color(0xFF38BDF8),
+        const Color(0xFF818CF8),
+        const Color(0xFFC084FC),
+        const Color(0xFFF472B6),
         const Color(0xFFFBBF24),
-        const Color(0xFFFCD34D),
+        const Color(0xFFFDE047),
         baseColor,
       ]
     : [
         baseColor,
-        const Color(0xFF7C3AED),
+        const Color(0xFF0284C7),
+        const Color(0xFF4F46E5),
         const Color(0xFF9333EA),
-        const Color(0xFFEA580C),
+        const Color(0xFFDB2777),
         const Color(0xFFD97706),
         const Color(0xFFB45309),
         baseColor,
       ];
 
-const _assistantSunsetStops = [0.0, 0.24, 0.40, 0.56, 0.70, 0.78, 1.0];
+const _prismStops = [0.0, 0.18, 0.32, 0.46, 0.60, 0.72, 0.82, 1.0];
 
-/// Closed chroma loop of the sunset spectrum for the capsule rim sweep.
-List<Color> _assistantSunsetLoop({required bool isDark}) {
-  final chroma = _assistantSunsetSpectrum(
+List<Color> _prismLoop({required bool isDark}) {
+  final chroma = _prismSpectrum(
     const Color(0x00000000),
     isDark: isDark,
-  ).sublist(1, 6);
+  ).sublist(1, 7);
   return [...chroma, chroma.first];
 }
 
-/// Sunset rim for the assistant capsule: a purple-and-gold light travels the
+/// The spectrum travels the
 /// silhouette while the assistant participates. Paused or unconfigured
 /// capsules rest as plain glass; reduced motion keeps a static rim.
-final class _AssistantCapsuleSunsetRim extends StatefulWidget {
-  const _AssistantCapsuleSunsetRim({
+final class _PrismRim extends StatefulWidget {
+  const _PrismRim({
     required this.active,
     required this.borderRadius,
     required this.child,
@@ -372,12 +402,10 @@ final class _AssistantCapsuleSunsetRim extends StatefulWidget {
   final Widget child;
 
   @override
-  State<_AssistantCapsuleSunsetRim> createState() =>
-      _AssistantCapsuleSunsetRimState();
+  State<_PrismRim> createState() => _PrismRimState();
 }
 
-final class _AssistantCapsuleSunsetRimState
-    extends State<_AssistantCapsuleSunsetRim>
+final class _PrismRimState extends State<_PrismRim>
     with SingleTickerProviderStateMixin {
   late final AnimationController _light = AnimationController(
     vsync: this,
@@ -391,7 +419,7 @@ final class _AssistantCapsuleSunsetRimState
   }
 
   @override
-  void didUpdateWidget(_AssistantCapsuleSunsetRim oldWidget) {
+  void didUpdateWidget(_PrismRim oldWidget) {
     super.didUpdateWidget(oldWidget);
     _sync();
   }
@@ -416,19 +444,19 @@ final class _AssistantCapsuleSunsetRimState
     final animate = context.allowsAmbientMotion;
     return CustomPaint(
       key: const Key('canonical-group-assistant-sunset-rim'),
-      foregroundPainter: _AssistantSunsetRimPainter(
+      foregroundPainter: _PrismRimPainter(
         progress: _light,
         animate: animate,
         borderRadius: widget.borderRadius,
-        colors: _assistantSunsetLoop(isDark: context.licoColors.isDark),
+        colors: _prismLoop(isDark: context.licoColors.isDark),
       ),
       child: widget.child,
     );
   }
 }
 
-final class _AssistantSunsetRimPainter extends CustomPainter {
-  const _AssistantSunsetRimPainter({
+final class _PrismRimPainter extends CustomPainter {
+  const _PrismRimPainter({
     required this.progress,
     required this.animate,
     required this.borderRadius,
@@ -485,7 +513,7 @@ final class _AssistantSunsetRimPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_AssistantSunsetRimPainter oldDelegate) =>
+  bool shouldRepaint(_PrismRimPainter oldDelegate) =>
       oldDelegate.progress != progress ||
       oldDelegate.animate != animate ||
       oldDelegate.borderRadius != borderRadius ||
@@ -746,7 +774,7 @@ final class _AssistantNameLightState extends State<_AssistantNameLight>
     if (!widget.active || MediaQuery.disableAnimationsOf(context)) {
       return widget.child;
     }
-    final spectrum = _assistantSunsetSpectrum(
+    final spectrum = _prismSpectrum(
       widget.baseColor,
       isDark: context.licoColors.isDark,
     );
@@ -761,7 +789,7 @@ final class _AssistantNameLightState extends State<_AssistantNameLight>
             begin: Alignment(center * 2 - 1 - 1.8, 0),
             end: Alignment(center * 2 - 1 + 1.8, 0),
             colors: spectrum,
-            stops: _assistantSunsetStops,
+            stops: _prismStops,
           ).createShader(rect);
         },
         child: child,

@@ -249,16 +249,28 @@ final class JourneyHost extends StatelessWidget {
                                   onCreate: onCreate,
                                 ),
                                 Expanded(
-                                  child: CanonicalGroupConversationPane(
-                                    conversation: conversation,
-                                    agents: agents,
-                                    canonical: canonical,
-                                    turns: conversation.persistentTurns.current,
-                                    composer: conversation.composer.current,
-                                    attachments:
-                                        conversation.attachments.current,
-                                    framed: false,
-                                  ),
+                                  child:
+                                      ProjectionBuilder<
+                                        ComposerProjection,
+                                        ComposerProjection
+                                      >(
+                                        source: conversation.composer,
+                                        select: (projection) => projection,
+                                        builder: (context, composer) =>
+                                            CanonicalGroupConversationPane(
+                                              conversation: conversation,
+                                              agents: agents,
+                                              canonical: canonical,
+                                              turns: conversation
+                                                  .persistentTurns
+                                                  .current,
+                                              composer: composer,
+                                              attachments: conversation
+                                                  .attachments
+                                                  .current,
+                                              framed: false,
+                                            ),
+                                      ),
                                 ),
                               ],
                             );

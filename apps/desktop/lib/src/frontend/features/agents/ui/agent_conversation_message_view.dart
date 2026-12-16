@@ -206,6 +206,8 @@ class AgentConversationMessageListState
     final timelineItems = buildConversationTimelineItems(
       messages,
       sessionIdentity,
+      historyTruncated: session?.historyTruncated ?? false,
+      messageTreeTruncated: session?.messageTreeTruncated ?? false,
     ).reversed.toList(growable: false);
     final artifacts = session?.artifacts ?? const <AgentSemanticArtifactRef>[];
     final hasDiagnostics = session?.hasDiagnostics ?? false;

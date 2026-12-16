@@ -10,7 +10,6 @@ Updated: 2026-10-03
 | **Ownership and closure rules** | `crates/licoup-extension-contracts/src/deployment.rs` (LicoUp-CLI) | The closure algorithm, the ownership table and the refusals |
 | **Package lifecycle** | `crates/licoup/src/platform/extension_packages/` (LicoUp-CLI) | Install, activation admission, uninstall and storage accounting |
 | **Security and data boundaries** | [SECURITY-AND-DATA-BOUNDARY.md](SECURITY-AND-DATA-BOUNDARY.md) | Trust, consent and data handling |
-| **Current evidence** | [STATUS.md](../STATUS.md) | Implemented and verified capability |
 | **Documentation Index** | [docs/README.md](../README.md) | Complete documentation table of contents |
 
 This document publishes what a distribution may contain, how the install closure
@@ -216,7 +215,7 @@ client failed.
 Not installing a package is a legitimate configuration, and the client must be
 able to say so. A missing optional runtime is a fact about this installation.
 
-## 9. What this milestone implements
+## 9. Implementation boundaries
 
 | Part | State |
 |:---|:---|
@@ -224,15 +223,3 @@ able to say so. A missing optional runtime is a fact about this installation.
 | The profile list | Published by `deployment.schema.json` and checked against this document's shape; no installer selects a profile yet |
 | The first-party package rule | Implemented as the manifest compatibility contract and enforced by the package store at install and at activation |
 | Package facts, lifecycle states and unavailability | Implemented in the contract crate and the package store |
-
-Selecting a profile, recommending packages at first launch and publishing an
-installation's deployment document are delivered by the package-pipeline
-milestone. This document does not claim a profile has been installed.
-
-## 10. Not claimed here
-
-This document does not state that any listed package has been built, signed,
-published or measured. Package identifiers describe the default distribution's
-intent; artifact inventories, link closures, digest material, download and
-expanded sizes, and per-platform delivery rules are separate, measured facts
-recorded in release evidence.

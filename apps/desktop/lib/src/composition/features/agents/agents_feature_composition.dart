@@ -274,17 +274,45 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
           nativeSessionId.isNotEmpty ? nativeSessionId : sessionId,
         );
       case StartAgentConversation(:final agentId):
-        _run(() async {
+        _run(() {
           _controller.clientConversationController.clearSelection();
-          await _controller.selectConversationAgent(agentId);
-          _controller.startNewConversationSession();
+          // Desktop selection creates the editable draft before awaiting
+          // binding. Reusing a selected Agent can skip that step.
+          final previous = _controller.newConversationDraftTokenFor(agentId);
+          final selection = _controller.selectConversationAgent(agentId);
+          if (_controller.selectedConversationAgentId == agentId &&
+              _controller.selectedNewConversationDraftToken == previous) {
+            _controller.startNewConversationSession();
+          }
+          return selection;
         }, trace);
       case OpenAgentConversation(:final agentId):
         _run(() async {
           _controller.clientConversationController.clearSelection();
-          await _controller.selectConversationAgent(agentId);
+          final selection = _controller.selectConversationAgent(agentId);
+          final scope = _controller.conversationComposerScopeKey;
+          final draft = _controller.conversationComposerDraft;
+          final attachments = _controller.conversationComposerAttachments;
+          final sending = _controller.sendingConversationAgentId;
+          bool stillCurrent() =>
+              !_controller.agentWorkspaceDisposed &&
+              _controller
+                  .clientConversationController
+                  .selectedConversationId
+                  .isEmpty &&
+              _controller.selectedConversationAgentId == agentId &&
+              _controller.conversationComposerScopeKey == scope &&
+              _controller.conversationComposerDraft == draft &&
+              identical(
+                _controller.conversationComposerAttachments,
+                attachments,
+              ) &&
+              _controller.sendingConversationAgentId == sending;
+          await selection;
+          if (!stillCurrent()) return;
           if (!_controller.conversationSessionsByAgent.containsKey(agentId)) {
             await _controller.loadConversationSessions(agentId);
+            if (!stillCurrent()) return;
           }
           AgentConversationSession? latest;
           for (final session
@@ -300,7 +328,9 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
             }
           }
           if (latest == null) {
-            _controller.startNewConversationSession();
+            if (!_controller.preparingNewConversation) {
+              _controller.startNewConversationSession();
+            }
           } else {
             _controller.selectConversationSession(latest.id);
           }
@@ -411,7 +441,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
   Future<void> _loadAssistantProfile({TraceContext? trace}) async {
     final conversation =
         _controller.clientConversationController.selectedConversation;
-    if (conversation == null || !conversation.group) {
+    if (conversation == null) {
       _clearAssistantProfile();
       _projection.setAssistantProfile(
         const AcativaAssistantProjection.empty(),
@@ -450,7 +480,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
         .membershipProfile(membership.id);
     final selected =
         _controller.clientConversationController.selectedConversation;
-    if (selected == null || selected.id != conversation.id || !selected.group) {
+    if (selected == null || selected.id != conversation.id) {
       return;
     }
     _assistantProfile = profile == null
@@ -531,9 +561,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
     final normalizedAgentId = agentId.trim();
     final controller = _controller.clientConversationController;
     final conversation = controller.selectedConversation;
-    if (conversation == null ||
-        !conversation.group ||
-        normalizedAgentId.isEmpty) {
+    if (conversation == null || normalizedAgentId.isEmpty) {
       effects.add(
         AcativaActionRejected('acativa_assistant_required', trace: trace),
       );

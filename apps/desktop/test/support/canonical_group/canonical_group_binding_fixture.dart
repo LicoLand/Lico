@@ -53,6 +53,7 @@ final class CanonicalGroupBindingFixture {
   }
 
   final ClientConversationController controller;
+  PostConversationMessage? lastPost;
   List<TargetCandidate> targets;
   PersistentAgentConversationGateway? _persistentGateway;
   VoidCallback? onPickComposerImages;
@@ -1021,6 +1022,10 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
   void send(ConversationIntent intent) {
     final controller = fixture.controller;
     switch (intent) {
+      case LoadRoomRoster(:final conversationId, :final result):
+        result.complete(controller.roomRoster(conversationId));
+      case SummonRoomSpecialist(:final request, :final result):
+        result.complete(controller.summonSpecialist(request));
       case RefreshConversationCatalog():
         unawaited(controller.refresh());
       case LoadMoreConversationSessions():
@@ -1049,6 +1054,7 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
         :final dispatchCanonical,
         :final suppressAssistant,
       ):
+        fixture.lastPost = intent;
         unawaited(_post(content, dispatchCanonical, suppressAssistant, intent));
       case UpdateConversationDraft(:final draft):
         controller.updateDraft(draft);

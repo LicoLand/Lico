@@ -88,6 +88,7 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
   /// conversation cancel control. Null keeps the surface silent.
   final WorkControlController? workControl;
   final RendererIntentTraceFactory? _beginRendererIntent;
+  final Map<String, Object> _pendingDraftPosts = {};
 
   void close() => _controller.providerQuotaController.releasePollingOwner(this);
 
@@ -98,6 +99,14 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
       _beginRendererIntent,
     );
     switch (intent) {
+      case LoadRoomRoster(:final conversationId, :final result):
+        result.complete(
+          _controller.clientConversationController.roomRoster(conversationId),
+        );
+      case SummonRoomSpecialist(:final request, :final result):
+        result.complete(
+          _controller.clientConversationController.summonSpecialist(request),
+        );
       case OpenConversationExecutionView(:final viewId, :final reference):
         _projection.execution.open(viewId, reference, trace: trace);
       case CloseConversationExecutionView(:final viewId):
@@ -156,6 +165,7 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
         _controller.clientConversationController.clearSelection();
         _controller.selectConversationSession(sessionId);
       case SelectCanonicalConversation(:final conversationId):
+        _controller.exitGroupMemberNativeSession();
         _run(
           () => _controller.clientConversationController.selectConversation(
             conversationId,
@@ -212,6 +222,7 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
           },
         );
       case StartConversationSession():
+        if (_controller.selectedConversationAgent == null) return;
         _controller.clientConversationController.clearSelection();
         _controller.startNewConversationSession();
       case LoadEarlierConversationEvents(:final conversationId):
@@ -260,6 +271,12 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
           trace,
         );
       case UpdateConversationDraft(:final conversationId, :final draft):
+        if (_controller.conversationPresentationSignals.composerDraftFor(
+              conversationId,
+            ) !=
+            draft) {
+          _pendingDraftPosts.remove(conversationId);
+        }
         _controller.conversationPresentationSignals.replaceComposerDraft(
           conversationId,
           draft,
@@ -278,8 +295,8 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
             trace: trace,
           ),
         );
-      case PasteConversationAttachment(:final conversationId):
-        _runPasteAttachment(conversationId, trace);
+      case PasteConversationAttachment(:final conversationId, :final consumed):
+        _runPasteAttachment(conversationId, consumed, trace);
       case StageConversationAttachments(
         :final conversationId,
         :final attachments,
@@ -576,11 +593,22 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
     }
   }
 
-  void _runPasteAttachment(String conversationId, TraceContext? trace) {
+  void _runPasteAttachment(
+    String conversationId,
+    Completer<bool>? consumed,
+    TraceContext? trace,
+  ) {
+    void completeConsumed(bool value) {
+      if (consumed != null && !consumed.isCompleted) {
+        consumed.complete(value);
+      }
+    }
+
     unawaited(
       () async {
         final result = await _controller.clientClipboardService
             .readImageAttachment();
+        completeConsumed(result.consumed);
         if (!result.consumed) return;
         final attachment = result.attachment;
         if (!result.succeeded || attachment == null) {
@@ -593,6 +621,7 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
         }
         await _stageAttachments(conversationId, [attachment], trace);
       }().catchError((Object _) {
+        completeConsumed(false);
         _setAttachmentStatus(
           conversationId,
           conversationAttachmentStatusFailed,
@@ -702,53 +731,77 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
     bool suppressAssistant,
     TraceContext? trace,
   ) {
-    final attachments = _controller.conversationPresentationSignals
-        .composerAttachmentsFor(conversationId);
+    final signals = _controller.conversationPresentationSignals;
     final canonicalId =
         _controller.clientConversationController.selectedConversationId;
-    if (canonicalId.isNotEmpty && conversationId == 'group:$canonicalId') {
-      _runResult(
-        () => _controller.clientConversationController.postMessage(
-          content,
-          dispatch: dispatchCanonical,
-          suppressAssistant: suppressAssistant,
-          attachments: attachments,
-        ),
-        trace,
-        stage: 'canonical-send',
-        conversationId: canonicalId,
-        onSuccess: () => _clearComposer(conversationId, trace: trace),
-      );
+    final canonical =
+        canonicalId.isNotEmpty && !_controller.viewingGroupMemberNativeSession;
+    final scope = canonical
+        ? 'group:$canonicalId'
+        : _controller.conversationComposerScopeKey;
+    final stage = canonical ? 'canonical-send' : 'native-send';
+    if (scope.isEmpty || conversationId != scope) {
+      _reject(trace, stage, conversationId);
       return;
     }
-    _runResult(
-      () => _controller.sendConversationMessage(
-        content,
-        attachmentOverride: attachments,
-      ),
-      trace,
-      stage: 'native-send',
-      conversationId: conversationId,
-    );
-  }
+    final attachments = signals.composerAttachmentsFor(scope);
+    final draft = signals.composerDraftFor(scope);
+    // Sticker actions post independently of the text currently being edited.
+    final submittingDraft = draft.trim() == content.trim();
+    final request = Object();
+    if (submittingDraft) {
+      if (_pendingDraftPosts.containsKey(scope)) return;
+      _pendingDraftPosts[scope] = request;
+    }
 
-  void _clearComposer(String scopeKey, {TraceContext? trace}) {
-    final attachments = _controller.conversationPresentationSignals
-        .composerAttachmentsFor(scopeKey);
-    _controller.conversationPresentationSignals.replaceComposerDraft(
-      scopeKey,
-      '',
+    void finish({required bool accepted}) {
+      if (identical(_pendingDraftPosts[scope], request)) {
+        _pendingDraftPosts.remove(scope);
+        if (accepted && signals.composerDraftFor(scope) == draft) {
+          signals.replaceComposerDraft(scope, '');
+        }
+      }
+    }
+
+    void accepted() {
+      finish(accepted: true);
+      if (canonical &&
+          attachments.isNotEmpty &&
+          identical(signals.composerAttachmentsFor(scope), attachments)) {
+        signals.replaceComposerAttachments(scope, const []);
+        signals.replaceComposerAttachmentStatus(scope, '');
+        _releaseAttachments(attachments);
+        if (_projection.composer.current.conversationId == scope) {
+          _projection.cacheAttachmentBytes(const {}, trace: trace);
+        }
+      }
+      _projection.publishComposerDraft(trace: trace);
+    }
+
+    _runResult(
+      () async {
+        try {
+          return canonical
+              ? await _controller.clientConversationController.postMessage(
+                  content,
+                  dispatch: dispatchCanonical,
+                  suppressAssistant: suppressAssistant,
+                  attachments: attachments,
+                  onAccepted: accepted,
+                )
+              : await _controller.sendConversationMessage(
+                  content,
+                  attachmentOverride: attachments,
+                  onAccepted: accepted,
+                );
+        } finally {
+          finish(accepted: false);
+        }
+      },
+      trace,
+      stage: stage,
+      conversationId: canonical ? canonicalId : scope,
     );
-    _controller.conversationPresentationSignals.replaceComposerAttachments(
-      scopeKey,
-      const <ConversationAttachment>[],
-    );
-    _controller.conversationPresentationSignals.replaceComposerAttachmentStatus(
-      scopeKey,
-      '',
-    );
-    _releaseAttachments(attachments);
-    _projection.cacheAttachmentBytes(const <String, List<int>>{}, trace: trace);
   }
 
   void _releaseAttachments(List<ConversationAttachment> attachments) {

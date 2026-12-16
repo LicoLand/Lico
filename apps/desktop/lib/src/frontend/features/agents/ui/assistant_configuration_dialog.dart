@@ -38,7 +38,7 @@ Future<void> showAssistantConfigurationDialog(
           builder: (context, slice) =>
               ProjectionBuilder<CanonicalConversationProjection, bool>(
                 source: conversation.canonicalEvents,
-                select: (projection) => projection.conversation?.group == true,
+                select: (projection) => projection.conversation != null,
                 builder: (context, groupSelected) =>
                     _AssistantConfigurationDialog(
                       agents: agents,

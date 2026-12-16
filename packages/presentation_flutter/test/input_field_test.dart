@@ -4,6 +4,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:presentation_flutter/presentation_flutter.dart';
 
 void main() {
+  testWidgets('controlled reset reapplies an equal value only once', (
+    tester,
+  ) async {
+    var edits = 0;
+    Widget field(int revision) => MaterialApp(
+      home: Scaffold(
+        body: InputField(
+          value: const TextEditingValue(),
+          valueRevision: revision,
+          onValueChanged: (_) => edits++,
+        ),
+      ),
+    );
+    await tester.pumpWidget(field(0));
+    await tester.enterText(find.byType(TextField), 'submitted');
+    final controller = tester
+        .widget<EditableText>(find.byType(EditableText))
+        .controller;
+    final before = edits;
+    await tester.pumpWidget(field(1));
+    expect(controller.text, isEmpty);
+    expect(edits, before);
+    const composing = TextEditingValue(
+      text: 'new',
+      selection: TextSelection.collapsed(offset: 2),
+      composing: TextRange(start: 0, end: 3),
+    );
+    tester.testTextInput.updateEditingValue(composing);
+    await tester.pumpWidget(field(1));
+    expect(controller.value, composing);
+  });
+
   testWidgets('InputField accepts text typing and fires onChanged', (
     tester,
   ) async {

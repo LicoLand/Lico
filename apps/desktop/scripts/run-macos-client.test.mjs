@@ -1,11 +1,40 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { realpathSync, mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, realpathSync, mkdtempSync, mkdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { resolveLocalCliBinary } from "./run-macos-client.mjs";
+import { macosLaunchOptions, resolveLocalCliBinary } from "./run-macos-client.mjs";
+
+test("ordinary launches preserve the selected data root without creating one", t => {
+  const { dir } = layout(t);
+  const options = macosLaunchOptions([], { HOME: dir }, dir);
+  assert.deepEqual(options, { env: { HOME: dir }, openArgs: ["-n"] });
+  assert.equal(existsSync(path.join(dir, ".lico-up")), false);
+});
+
+test("explicit home is private and flag overrides environment without changing it", t => {
+  const { dir } = layout(t);
+  const standard = path.join(dir, ".lico-up");
+  const custom = path.join(dir, "custom home");
+  mkdirSync(custom, { mode: 0o755 });
+  const env = { LICOUP_HOME: standard };
+  for (const [args, expected] of [[[], standard], [["--data-home", custom], custom]]) {
+    const options = macosLaunchOptions(args, env, dir);
+    assert.deepEqual(options.openArgs, ["-n", "--env", `LICOUP_HOME=${expected}`]);
+    assert.equal(options.env.LICOUP_HOME, expected);
+    if (process.platform !== "win32") assert.equal(statSync(expected).mode & 0o777, 0o700);
+    assert.equal(env.LICOUP_HOME, standard);
+  }
+  const link = path.join(dir, "alias");
+  symlinkSync(custom, link, process.platform === "win32" ? "junction" : "dir");
+  for (const value of [" ", dir, path.parse(dir).root, link]) {
+    assert.throws(() => macosLaunchOptions(["--data-home", value], env, dir));
+  }
+  assert.throws(() => macosLaunchOptions(["--data-home"], env, dir));
+  assert.throws(() => macosLaunchOptions(["--unknown"], env, dir));
+});
 
 function layout(t) {
   const dir = mkdtempSync(path.join(tmpdir(), "licoup-binding-"));

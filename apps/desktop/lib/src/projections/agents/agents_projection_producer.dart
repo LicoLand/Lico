@@ -125,6 +125,10 @@ final class AgentsProjectionProducer
       busy: acativa.busy,
       error: acativa.error,
     );
+    final scanning =
+        controller.targetController.isScanning ||
+        (targets.isEmpty &&
+            controller.targetController.initialDiscoveryPending);
     return AgentsProjection(
       targets: [
         for (final target in targets) _targetProjection(controller, target),
@@ -132,13 +136,13 @@ final class AgentsProjectionProducer
       targetDetails: targets,
       selectedAgentId: controller.selectedConversationAgentId,
       workingDirectoryLabel: controller.selectedConversationWorkingDirectory,
-      phase: controller.targetController.isScanning
+      phase: scanning
           ? PresentationPhase.loading
           : controller.targetController.lastErrorCode.isNotEmpty
           ? PresentationPhase.failed
           : PresentationPhase.ready,
       mobileRuntime: controller.mobileClientRuntimePlatform,
-      scanning: controller.targetController.isScanning,
+      scanning: scanning,
       adding: controller.targetController.isAdding,
       notice: controller.targetController.lastErrorCode.isEmpty
           ? null
@@ -294,7 +298,7 @@ final class AgentsProjectionProducer
   ) {
     final conversation =
         controller.clientConversationController.selectedConversation;
-    if (conversation == null || !conversation.group) {
+    if (conversation == null) {
       return const AcativaAssistantProjection.empty();
     }
     if (assistant.conversationId == conversation.id) return assistant;

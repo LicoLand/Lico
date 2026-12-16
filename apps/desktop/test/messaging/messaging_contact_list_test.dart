@@ -1127,6 +1127,50 @@ void main() {
     );
     expect(find.text('No available agents found'), findsOneWidget);
   });
+
+  testWidgets(
+    'loaded session catalogs stay visible while agent discovery scans',
+    (tester) async {
+      final selected = <String>[];
+      await _pumpContacts(
+        tester,
+        targets: const [],
+        scanning: true,
+        sessionsByAgent: {
+          'codex': [
+            _session(
+              'startup-cli',
+              'codex',
+              'Startup session',
+              updatedAgo: const Duration(hours: 1),
+            ),
+          ],
+        },
+        onSelectAgent: selected.add,
+      );
+
+      // The in-progress scan stays a scoped affordance above the first row;
+      // it must not cover the already-loaded conversation.
+      final contact = find.byKey(const Key('messaging-contact-codex'));
+      final indicator = find.byKey(
+        const Key('messaging-list-refresh-indicator'),
+      );
+      expect(contact, findsOneWidget);
+      expect(indicator, findsOneWidget);
+      expect(
+        find.byKey(const Key('messaging-contact-list-empty')),
+        findsNothing,
+      );
+      expect(
+        tester.getRect(indicator).overlaps(tester.getRect(contact)),
+        isFalse,
+      );
+
+      await tester.tap(contact);
+      await tester.pump();
+      expect(selected, ['codex']);
+    },
+  );
   testWidgets('unpin toggles the member that owns the pinned state', (
     tester,
   ) async {

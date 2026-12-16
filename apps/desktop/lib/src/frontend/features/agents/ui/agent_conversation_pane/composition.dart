@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:licoup/src/contracts/presentation/work_control_models.dart';
 import 'package:licoup/src/frontend/features/agents/ui/conversation_execution_entry.dart';
+import 'package:licoup/src/frontend/features/runtime_control/work_control_scope.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 
@@ -201,7 +203,12 @@ class _AgentConversationActivePaneState
     );
     final messagingFlow =
         strategy.messageStyle == AgentsMessageStyle.participantFlow;
-    final composer = RuntimeMessageComposer(
+    final workControlScope = WorkControlScope.maybeOf(context);
+    Widget buildComposer({
+      WorkStopStage workStopStage = WorkStopStage.idle,
+      String workStopDiagnosticReference = '',
+      VoidCallback? onForceStop,
+    }) => RuntimeMessageComposer(
       // Keyed per conversation scope: a switch starts a fresh composer state
       // seeded from that conversation's stored draft instead of relying on
       // didUpdateWidget restores that can race the debounced draft echo.
@@ -247,7 +254,28 @@ class _AgentConversationActivePaneState
       mentionLabels: state.composerMentionLabels,
       leading: state.composerLeading,
       fieldTrailing: state.composerFieldTrailing,
+      workStopStage: workStopStage,
+      workStopDiagnosticReference: workStopDiagnosticReference,
+      onForceStop: onForceStop,
     );
+    final composer = workControlScope == null
+        ? buildComposer()
+        : ListenableBuilder(
+            listenable: workControlScope.listenable,
+            builder: (composerContext, _) {
+              final stopStage = workControlScope.stageFor(
+                observedActive: state.turnActive,
+              );
+              return buildComposer(
+                workStopStage: stopStage,
+                workStopDiagnosticReference: workControlScope
+                    .diagnosticReferenceFor(),
+                onForceStop: stopStage == WorkStopStage.unconfirmed
+                    ? () => workControlScope.onForceStop(composerContext)
+                    : null,
+              );
+            },
+          );
     final sendUnavailable = state.composerEnabled
         ? null
         : state.sendGateResolving

@@ -159,6 +159,9 @@ mixin ClientLifecycleFacade
     final dataDir = await portableData.dataDirectory();
     portableDataPath = dataDir.path;
     portableDataSource = selection.source.name;
+    // The conversation list can finish before preferences and the target
+    // cache. Neither its completion nor an empty cache settles discovery.
+    targetController.beginInitialDiscovery();
   }
 
   Future<void> _loadPreviousRootStatus() async {
@@ -202,9 +205,18 @@ mixin ClientLifecycleFacade
   }
 
   Future<void> hydrateConversationPanel() async {
+    if (mobileClientRuntimePlatform || lifecycleProjection.disposed) return;
+    final retry = clientConversationController.catalogLoadFailed;
     await _initializeLocalConversation();
-    if (clientConversationController.failureCode.isNotEmpty) {
+    if (lifecycleProjection.disposed) return;
+    if (!clientConversationController.catalogAvailable) {
       throw StateError('conversation_list_unavailable');
+    }
+    if (retry && initialized) {
+      if (targetController.lastErrorCode == 'target_scan_failed') {
+        await scanTargets(showProgress: false, surfaceErrors: true);
+      }
+      await applyCurrentConversationViewRestore();
     }
   }
 

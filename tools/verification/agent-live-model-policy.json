@@ -1,0 +1,116 @@
+{
+  "schemaVersion": "lico.agent-live-model-policy.v1",
+  "revision": 2,
+  "updated": "2026-12-17",
+  "task": {
+    "id": "canonical-swe-task",
+    "version": 1,
+    "shape": "swe-bench-style-repository-repair"
+  },
+  "runPolicy": {
+    "userTurnsPerAgent": 1,
+    "automaticRetries": false,
+    "automaticModelEscalation": false,
+    "backgroundHealthPrompts": false
+  },
+  "agents": [
+    {
+      "agentId": "antigravity",
+      "binary": "agy",
+      "productionLane": "agy --print plus native hook receipt",
+      "isolation": "disposable-workspace-and-native-state",
+      "laneStatus": "configured"
+    },
+    {
+      "agentId": "claude-code",
+      "binary": "claude",
+      "productionLane": "stream-json over stdin and stdout",
+      "isolation": "process-settings-sidecar",
+      "laneStatus": "configured"
+    },
+    {
+      "agentId": "codex",
+      "binary": "codex",
+      "productionLane": "app-server stdio JSON-RPC",
+      "isolation": "private-codex-home-and-config-sidecar",
+      "laneStatus": "configured"
+    },
+    {
+      "agentId": "copilot",
+      "binary": "copilot",
+      "productionLane": "ACP stdio",
+      "isolation": "disposable-native-state",
+      "laneStatus": "executor-pending"
+    },
+    {
+      "agentId": "deepseek-harness",
+      "binary": "dsh",
+      "productionLane": "SDK stdio JSON-RPC",
+      "isolation": "disposable-sdk-state",
+      "laneStatus": "executor-pending"
+    },
+    {
+      "agentId": "devin",
+      "binary": "devin",
+      "productionLane": "ACP stdio",
+      "isolation": "disposable-native-state",
+      "laneStatus": "configured"
+    },
+    {
+      "agentId": "factory",
+      "binary": "droid",
+      "productionLane": "droid exec ACP output",
+      "isolation": "disposable-native-state",
+      "laneStatus": "executor-pending"
+    },
+    {
+      "agentId": "hermes",
+      "binary": "hermes",
+      "productionLane": "ACP stdio",
+      "isolation": "private-config-directory",
+      "laneStatus": "executor-pending"
+    },
+    {
+      "agentId": "kilo-code",
+      "binary": "kilo",
+      "productionLane": "local HTTP service and SSE",
+      "isolation": "disposable-service-state",
+      "laneStatus": "executor-pending"
+    },
+    {
+      "agentId": "kimi-code",
+      "binary": "kimi",
+      "productionLane": "ACP stdio",
+      "isolation": "private-config-directory",
+      "laneStatus": "executor-pending"
+    },
+    {
+      "agentId": "lico-agent",
+      "binary": "licoup",
+      "productionLane": "licoup agent run stdio JSONL RPC",
+      "isolation": "private-licoup-home",
+      "laneStatus": "configured"
+    },
+    {
+      "agentId": "openclaw",
+      "binary": "openclaw",
+      "productionLane": "ACP through the OpenClaw Gateway",
+      "isolation": "private-openclaw-gateway-state",
+      "laneStatus": "executor-pending"
+    },
+    {
+      "agentId": "opencode",
+      "binary": "opencode",
+      "productionLane": "local HTTP service and SSE",
+      "isolation": "private-xdg-roots-and-config-sidecar",
+      "laneStatus": "configured"
+    },
+    {
+      "agentId": "pi",
+      "binary": "pi",
+      "productionLane": "stdio JSONL RPC",
+      "isolation": "private-pi-config-and-model-sidecar",
+      "laneStatus": "configured"
+    }
+  ]
+}

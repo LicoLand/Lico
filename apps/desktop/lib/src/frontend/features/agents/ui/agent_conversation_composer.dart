@@ -28,6 +28,22 @@ import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:presentation_flutter/presentation_flutter.dart';
 
+/// Wraps dispatching a clipboard-image paste intent into the async `Future<bool>`
+/// contract expected by [RuntimeMessageComposer.onPasteImage], falling back to
+/// native text paste if the clipboard contains no image or times out.
+Future<bool> Function() createConversationPasteImageHandler(
+  void Function(Completer<bool> consumed) dispatchPaste,
+) {
+  return () {
+    final consumed = Completer<bool>();
+    dispatchPaste(consumed);
+    return consumed.future.timeout(
+      const Duration(seconds: 2),
+      onTimeout: () => false,
+    );
+  };
+}
+
 class RuntimeMessageComposer extends StatefulWidget {
   const RuntimeMessageComposer({
     super.key,
@@ -85,7 +101,9 @@ class RuntimeMessageComposer extends StatefulWidget {
   final ValueChanged<String> onModelChanged;
   final ValueChanged<String> onReasoningEffortChanged;
   final ValueChanged<String> onDraftChanged;
-  final Future<bool> Function(String) onSend;
+
+  /// A null result leaves the draft under the owner's projection control.
+  final Future<bool?> Function(String) onSend;
   final Future<void> Function()? onCancel;
 
   /// Optional handler for the exact slash-new command submitted alone
@@ -175,6 +193,9 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
   /// composer never keeps a second copy and never writes one back through a
   /// mirror channel.
   late TextEditingValue _value;
+  int _draftRevision = 0;
+  int? _submittedRevision;
+  int? _acceptedRevision;
   late bool _hasText;
   int? _mentionStart;
   String _mentionQuery = '';
@@ -208,8 +229,16 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
     // echo of this field's own write, or an unrelated parent rebuild: it must
     // never reinstall a value and reset the caret. Anything else is a real
     // external restore.
-    if (oldWidget.initialDraft != widget.initialDraft &&
+    // Typing and acceptance can be coalesced into one frame, with an empty
+    // projection on both sides. Only the submitted edit may be reconciled.
+    final accepted =
+        _submittedRevision == _draftRevision &&
+        !_value.isComposingRangeValid &&
+        widget.initialDraft.isEmpty;
+    if ((oldWidget.initialDraft != widget.initialDraft || accepted) &&
         widget.initialDraft != _value.text) {
+      if (accepted) _acceptedRevision = _submittedRevision;
+      _draftRevision++;
       _value = _restoredValue(widget.initialDraft);
       _hasText = _value.text.trim().isNotEmpty;
       _mentionStart = null;
@@ -253,6 +282,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
   /// it installs an incoming value, so the owner's echo cannot bounce back as
   /// another write.
   void _onValueChanged(TextEditingValue value) {
+    if (value.text != _value.text) _draftRevision++;
     _value = value;
     widget.onDraftChanged(value.text);
     final next = value.text.trim().isNotEmpty;
@@ -270,6 +300,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
   }
 
   void _dropEcho() {
+    _draftRevision++;
     _value = const TextEditingValue();
     _hasText = false;
     _mentionStart = null;
@@ -409,6 +440,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
     final insert = '${needsSpace ? ' ' : ''}@';
     final next = text.replaceRange(at, at, insert);
     setState(() {
+      _draftRevision++;
       _value = TextEditingValue(
         text: next,
         selection: TextSelection.collapsed(offset: at + insert.length),
@@ -452,6 +484,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
     final at = caret >= 0 ? caret : text.length;
     final next = text.replaceRange(at, at, emoji);
     setState(() {
+      _draftRevision++;
       _value = TextEditingValue(
         text: next,
         selection: TextSelection.collapsed(offset: at + emoji.length),
@@ -478,6 +511,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
       selection: TextSelection.collapsed(offset: start + replacement.length),
     );
     setState(() {
+      _draftRevision++;
       _value = nextValue;
       _hasText = next.trim().isNotEmpty;
       _mentionStart = null;
@@ -519,15 +553,17 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
       return;
     }
     const ConversationMotionSubmitNotification().dispatch(context);
-    _clearDraft();
+    final revision = _draftRevision;
     final consumed = await widget.onSend(text);
-    if (!consumed && mounted && _value.text.trim().isEmpty) {
-      setState(() {
-        _value = _restoredValue(text);
-        _hasText = true;
-      });
-      widget.onDraftChanged(text);
+    if (!mounted || revision != _draftRevision || _value.text.trim() != text) {
+      return;
+    }
+    if (consumed == true) {
+      _clearDraft();
+    } else if (consumed == false) {
       _focusNode.requestFocus();
+    } else {
+      _submittedRevision = revision;
     }
   }
 
@@ -549,6 +585,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
       child: Focus(
         onKeyEvent: _handleMentionKey,
         child: InputField(
+          valueRevision: _acceptedRevision,
           key: const Key('agent-conversation-composer-input'),
           value: _value,
           onValueChanged: _onValueChanged,

@@ -49,7 +49,7 @@ Reliable Exchange、协商与 Transport Profile 语义。LicoUp 执行一条固�
 Line，同时保留私钥、本地 Provider 配置、明文、会话历史、备份、用户信任、审批和
 本地效果。通讯站不获得其中任何权威。
 
-原客户端专用端点保护预览[已退役并移除](docs/STATUS.zh-CN.md)，从未成为
+原客户端专用端点保护预览已退役并移除，从未成为
 Lico Arc Profile 或稳定兼容面。当前活跃的 `devices` 模块运行在客户端自有的
 `licoarc-client` 协议线路上，经候选 `licoarc.mailbox.v1` 子协议以
 `BadTower.js` 为候选通讯站。早期五字段 `licoarc.relay.v1` 候选外层 adapter

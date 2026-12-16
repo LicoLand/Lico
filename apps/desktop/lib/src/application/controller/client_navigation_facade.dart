@@ -92,12 +92,20 @@ mixin ClientNavigationFacade
         // Canonical groups, with Local's first page already warmed on startup,
         // must become usable before Agent discovery. A shared Future.wait
         // would make a restored group wait for the slowest Agent scan again.
-        await clientConversationController.initialize();
         try {
+          await clientConversationController.initialize(retry: false);
           await applyCurrentConversationViewRestore();
         } finally {
           // A failed group read must still allow independent target discovery.
-          await scanTargets(showProgress: false, surfaceErrors: true);
+          if (!interfaceEntryHookController.disposed) {
+            // Native history is local. Warm it after Local's first page, without waiting on discovery.
+            unawaited(
+              ensureConversationAgentBrowseCatalogs(
+                additionalAgentIds: targetController.packagedTargetIds,
+              ),
+            );
+            await scanTargets(showProgress: false, surfaceErrors: true);
+          }
         }
         selectDefaultConversationAgent();
         await applyCurrentConversationViewRestore();
@@ -281,7 +289,8 @@ mixin ClientNavigationFacade
       return _tryRestoreCurrentAgentView();
     }
 
-    await clientConversationController.initialize();
+    await clientConversationController.initialize(retry: false);
+    if (!clientConversationController.catalogAvailable) return false;
     if (_currentConversationViewRestoreApplied ||
         currentViewTracker.current != restored) {
       return false;
@@ -293,14 +302,34 @@ mixin ClientNavigationFacade
       _currentConversationViewRestoreApplied = true;
       return false;
     }
+    // Selection publishes synchronously. A later user choice during the
+    // transcript read must be recorded and must win over this restore.
+    _currentConversationViewRestoreApplied = true;
     _applyingCurrentConversationViewRestore = true;
+    final Future<void> read;
     try {
       selectedConversationAgentId = '';
-      await clientConversationController.selectConversation(conversationId);
+      read = clientConversationController.selectConversation(conversationId);
     } finally {
       _applyingCurrentConversationViewRestore = false;
     }
-    _currentConversationViewRestoreApplied = true;
+    try {
+      await read;
+    } on Object {
+      if (clientConversationController.selectedConversationId !=
+          conversationId) {
+        return false;
+      }
+      clientConversationController.surfaceFailure(
+        'view-restore',
+        'conversation_operation_failed',
+        conversationId: conversationId,
+      );
+      return false;
+    }
+    if (clientConversationController.selectedConversationId != conversationId) {
+      return false;
+    }
     notifyConversationStructureChanged();
     notifyClientStateChanged();
     return true;

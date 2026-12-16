@@ -2,8 +2,7 @@
 
 English (normative) · [简体中文](README.zh-CN.md)
 
-LicoUp is a local-first open-source desktop client. Its product
-boundary is owned by [`PRODUCT.md`](../../PRODUCT.md) and
+See the desktop feature reference in
 [`CLIENT-DESKTOP.md`](../../docs/functionality/CLIENT-DESKTOP.md). This tree
 contains the desktop shell for macOS, Windows, and Ubuntu.
 

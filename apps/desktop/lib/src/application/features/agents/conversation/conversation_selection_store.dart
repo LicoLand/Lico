@@ -216,7 +216,10 @@ mixin ConversationSelectionStore on AgentWorkspaceCoordinator {
     }
     final normalized = model.trim();
     if (normalized.isNotEmpty &&
-        !selectedConversationModelOptions.contains(normalized)) {
+        !TargetCandidate.matchesDiscoveredModel(
+          normalized,
+          selectedConversationModelOptions,
+        )) {
       lastError = 'native_agent_model_not_discovered';
       agentWorkspaceNotifyActiveConversationChanged();
       agentWorkspaceNotifyStateChanged();

@@ -10,16 +10,8 @@ Updated: 2026-10-03
 | **Contract crate** | `crates/licoup-extension-contracts/` (LicoUp-CLI) | The rules, catalogs and refusals in executable form |
 | **Package lifecycle** | `crates/licoup/src/platform/extension_packages/` (LicoUp-CLI) | Install, journal, state machines, storage accounting and uninstall |
 | **Agent adapters** | [AGENT-ADAPTERS-ARCHITECTURE.md](AGENT-ADAPTERS-ARCHITECTURE.md) | Current adapter and runtime layering |
-| **Assistant and workflow** | [CONTINUOUS-ASSISTANT.md](CONTINUOUS-ASSISTANT.md) · [ASSISTANT-WORKFLOW-CONTROL.md](ASSISTANT-WORKFLOW-CONTROL.md) | Kernel capabilities, not packages |
 | **Security and data boundaries** | [SECURITY-AND-DATA-BOUNDARY.md](SECURITY-AND-DATA-BOUNDARY.md) | Trust, isolation and data-handling rules |
-| **Current evidence** | [STATUS.md](../STATUS.md) | Implemented and verified capability |
 | **Documentation Index** | [docs/README.md](../README.md) | Complete documentation table of contents |
-
-This document publishes the contract an extension is written against, and the
-kernel decision that decides which packages the client may load at all. It is a
-contract, not a claim about a shipped feature set: what the running client already
-enforces is recorded in [STATUS.md](../STATUS.md) and in release evidence, and
-section 12 states which parts of this document this milestone implements.
 
 ## 1. What an extension is
 
@@ -391,9 +383,7 @@ the published bound is truncated rather than allowed to stop the client from
 responding. An instance identity token is not diagnostics: an identity prints its
 label and never its token (`platform/extension_host/identity.rs`, LicoUp-CLI).
 
-## 12. What this milestone implements
-
-Stated plainly, because a contract document is not evidence:
+## 12. Implemented contracts
 
 | Part | State |
 |:---|:---|
@@ -408,11 +398,3 @@ Nothing above says a package was downloaded, signed or published: the package
 center reads cached catalogue metadata and the probe locations the user allowed,
 and a package reaches the store through local import. The schemas and the crate
 are the contract; the store enforces what section 9 and section 10 describe.
-
-## 13. Not claimed here
-
-This document does not install, download, execute or verify any package, and it
-does not attest that any third-party extension exists or works. It publishes the
-contract, the schemas and the rules that the host applies. Install sizes, artifact
-inventories and per-platform evidence are separate, measured facts recorded in
-release evidence.

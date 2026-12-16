@@ -113,6 +113,95 @@ void main() {
     );
   });
 
+  test('flatten renders sessions whose Agents have no scanned target yet', () {
+    final entries = flattenSidebarConversations(
+      targets: const [],
+      sessionsByAgent: {
+        'codex': [
+          _session('startup-cli', 'codex', 'Startup CLI', updatedHoursAgo: 1),
+        ],
+        'claude-code': [
+          _session(
+            'startup-claude',
+            'claude-code',
+            'Startup Claude',
+            updatedHoursAgo: 2,
+          ),
+        ],
+      },
+      activityFor: (_) => AgentConversationTabActivity.none,
+    );
+
+    // Native history lives in local stores: the rows render under a
+    // synthesized, undetected owner while the discovery scan is in flight.
+    expect(entries.map((entry) => entry.session.id), [
+      'startup-cli',
+      'startup-claude',
+    ]);
+    for (final entry in entries) {
+      expect(entry.owner.status, TargetCandidateStatus.synthesizedHistory);
+      expect(entry.brandDetected, isFalse);
+    }
+  });
+
+  test('flatten keeps uncovered session owners beside scanned groups', () {
+    final entries = flattenSidebarConversations(
+      targets: [_target('codex', 'Codex')],
+      sessionsByAgent: {
+        'codex': [
+          _session('s-codex', 'codex', 'Codex session', updatedHoursAgo: 1),
+        ],
+        'cursor': [
+          _session('s-cursor', 'cursor', 'Cursor session', updatedHoursAgo: 2),
+        ],
+        'pi': [_session('s-pi', 'pi', 'Pi session', updatedHoursAgo: 2)],
+      },
+      activityFor: (_) => AgentConversationTabActivity.none,
+    );
+
+    expect(entries, hasLength(2));
+    expect(entries.any((entry) => entry.owner.target == 'cursor'), isFalse);
+    final uncovered = entries.singleWhere(
+      (entry) => entry.session.id == 's-pi',
+    );
+    expect(uncovered.owner.status, TargetCandidateStatus.synthesizedHistory);
+    final covered = entries.singleWhere(
+      (entry) => entry.session.id == 's-codex',
+    );
+    expect(covered.owner.status, 'detected');
+    expect(covered.brandDetected, isTrue);
+  });
+
+  testWidgets(
+    'sidebar lists loaded sessions while agent discovery is still scanning',
+    (tester) async {
+      final selected = <(String, String)>[];
+      await _pumpSidebar(
+        tester,
+        targets: const [],
+        scanning: true,
+        sessionsByAgent: {
+          'codex': [
+            _session(
+              'startup-cli',
+              'codex',
+              'Startup session',
+              updatedHoursAgo: 1,
+            ),
+          ],
+        },
+        onSelectSession: (agentId, sessionId) =>
+            selected.add((agentId, sessionId)),
+      );
+
+      // The in-progress scan hint must not cover the already-loaded rows.
+      expect(find.text('Startup session'), findsOneWidget);
+      expect(find.text('正在扫描可用智能体...'), findsNothing);
+      await tester.tap(find.text('Startup session'));
+      expect(selected, [('codex', 'startup-cli')]);
+    },
+  );
+
   testWidgets('flat list shows merged-product sessions with one brand', (
     tester,
   ) async {
@@ -815,6 +904,7 @@ Future<void> _pumpSidebar(
   VoidCallback? onNewConversation,
   VoidCallback? onAddTarget,
   String selectedSessionId = '',
+  bool scanning = false,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -841,6 +931,7 @@ Future<void> _pumpSidebar(
             onPrefetchSessions: onPrefetchSessions,
             onNewConversation: onNewConversation ?? () {},
             onAddTarget: onAddTarget,
+            scanning: scanning,
           ),
         ),
       ),

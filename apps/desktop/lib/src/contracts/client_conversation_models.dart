@@ -1,5 +1,67 @@
 import 'package:licoup/src/contracts/generated/conversation.g.dart';
 
+final class RoomSpecialist {
+  const RoomSpecialist(this.agentId, this.displayName, this.models);
+  final String agentId;
+  final String displayName;
+  final List<String> models;
+
+  static List<RoomSpecialist> fromRoster(Object? value) {
+    if (value is! Map || value['specialists'] is! List) {
+      throw const FormatException('invalid_roster');
+    }
+    final seen = <String>{};
+    final result = <RoomSpecialist>[];
+    for (final raw in _maps(value['specialists'])) {
+      if (raw['status'] != 'configured' && raw['status'] != 'detected') {
+        continue;
+      }
+      final id = _optionalId(raw['agentId']);
+      if (id == null || !seen.add(id)) continue;
+      final models = <String>{};
+      if (raw['models'] case final List<dynamic> entries) {
+        for (final entry in entries) {
+          final model = entry is Map ? entry['id'] : entry;
+          if (model is String && model.trim().isNotEmpty) {
+            models.add(model.trim());
+          }
+        }
+      }
+      result.add(
+        RoomSpecialist(
+          id,
+          _optionalId(raw['displayName']) ?? id,
+          List.unmodifiable(models),
+        ),
+      );
+    }
+    return List.unmodifiable(result);
+  }
+}
+
+enum RoomPosture { speech, workcard, backstage }
+
+final class RoomSummon {
+  const RoomSummon({
+    required this.conversationId,
+    required this.agentId,
+    required this.prompt,
+    required this.posture,
+    required this.model,
+    required this.reasoningEffort,
+    required this.readOnly,
+    required this.freshSession,
+  });
+  final String conversationId;
+  final String agentId;
+  final String prompt;
+  final RoomPosture posture;
+  final String model;
+  final String reasoningEffort;
+  final bool readOnly;
+  final bool freshSession;
+}
+
 final class ClientConversationSummary {
   const ClientConversationSummary({
     required this.id,

@@ -12,7 +12,7 @@
 - [Messaging loading presentation](MESSAGING-LOADING-PRESENTATION.md) · [消息列表加载呈现](MESSAGING-LOADING-PRESENTATION.zh-CN.md)
 - [Conversation profiles](CONVERSATION-PROFILES.md) · [会话 Profile](CONVERSATION-PROFILES.zh-CN.md)
 
-`PRODUCT.md` owns the public product boundary. These documents explain
+These documents explain
 implemented client behavior and link to the code, schemas, catalogs, and
 verifiers that own detailed current implementation facts. Lico Arc Protocol,
 not these client documents, owns stable endpoint wire semantics.

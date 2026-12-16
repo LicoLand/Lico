@@ -607,6 +607,57 @@ extension LicoStringsLabels on LicoStrings {
       isChinese ? '@ $agent' : 'Mention $agent';
   String get automaticAdaptation => isChinese ? '自动适配' : 'Automatic adaptation';
   String get acativa => 'Acativa';
+  String get prismStrategyTooltip => isChinese
+      ? 'Prism 编排策略（Acativa）'
+      : 'Prism orchestration strategy (Acativa)';
+  String get dynamicRoomSidebarSubtitle =>
+      isChinese ? 'Prism 动态房间' : 'Prism dynamic room';
+  String get dynamicRoomAssistantReadySubtitle => isChinese
+      ? '主理人在线 · 按需传唤专员'
+      : 'Assistant online · Summons specialists on demand';
+  String dynamicRoomActiveStage(int count) =>
+      isChinese ? '正在执勤 · $count' : 'On stage · $count';
+  String dynamicRoomRecentCast(int count) =>
+      isChinese ? '曾参与 · $count' : 'Recent Cast · $count';
+  String get dynamicRoomRecentCastTooltip =>
+      isChinese ? '查看参与过的专员' : 'View participating specialists';
+  String dynamicRoomSummonedSpeech(String name) =>
+      isChinese ? '主理人传唤了 $name 入席发言' : 'Assistant summoned $name to speak';
+  String dynamicRoomSummonedWorkcard(String name) =>
+      isChinese ? '主理人传唤了 $name 进场执勤' : 'Assistant summoned $name to work';
+  String get dynamicRoomSpecialist =>
+      isChinese ? '受邀专员' : 'Summoned specialist';
+  String get dynamicRoomWorkcard => isChinese ? '驻场工位卡' : 'Stage Workcard';
+  String get dynamicRoomWorking => isChinese ? '执勤中' : 'Working';
+  String get roomSummon => isChinese ? '传唤专员' : 'Summon specialist';
+  String get roomSpecialist => isChinese ? '专员' : 'Specialist';
+  String get roomRosterEmpty =>
+      isChinese ? '未检测到可用专员' : 'No specialists detected';
+  String get roomRosterError =>
+      isChinese ? '无法读取专员列表' : 'Could not load specialists';
+  String get roomSummonError => isChinese
+      ? '传唤失败，请检查会话状态'
+      : 'Could not summon the specialist. Check the room status.';
+  String get roomTask => isChinese ? '专员任务' : 'Task for the specialist';
+  String get roomModelHint =>
+      isChinese ? '选择或输入模型 ID' : 'Choose or enter a model ID';
+  String get roomPosture => isChinese ? '入场方式' : 'Posture';
+  String get roomSpeech => isChinese ? '发言' : 'Speech';
+  String get roomBackstage => isChinese ? '幕后' : 'Backstage';
+  String get roomReadOnly => isChinese ? '请求只读' : 'Request read-only';
+  String get roomReadOnlyHint => isChinese
+      ? '部分专员仅接受提示，不能强制限制写入。'
+      : 'Some specialists treat this as guidance, not a write restriction.';
+  String get roomFreshSession => isChinese ? '使用新会话' : 'Start a fresh session';
+  String get roomDefault => isChinese ? '默认' : 'Default';
+  String get dynamicRoomEscalated =>
+      isChinese ? '已请示主理人' : 'Escalated to Assistant';
+  String dynamicRoomChangedFiles(int count) => isChinese
+      ? '改动 $count 个文件'
+      : '$count ${count == 1 ? 'file' : 'files'} changed';
+  String dynamicRoomSandboxPromoted(int count) => isChinese
+      ? '主理人已合并沙箱变更（$count 个文件）'
+      : 'Assistant promoted sandbox changes ($count ${count == 1 ? 'file' : 'files'})';
   String get noAuthorizedStrategies =>
       isChinese ? '没有已授权的策略' : 'No authorized strategies';
   String get exitStrategyMode => isChinese ? '退出策略模式' : 'Exit strategy mode';
@@ -620,7 +671,7 @@ extension LicoStringsLabels on LicoStrings {
       : 'At least one available Agent is required.';
   String get noGroupConversationsYet => isChinese ? '还没有群聊' : 'No groups yet';
   String groupConversationMemberCount(int count) =>
-      isChinese ? '$count 位成员' : '$count members';
+      isChinese ? '$count 位成员' : '$count ${count == 1 ? 'member' : 'members'}';
   String groupConversationMemberTag(int count) =>
       isChinese ? '$count 人' : '$count';
   String memberPresenceStatus(String name, String status) =>

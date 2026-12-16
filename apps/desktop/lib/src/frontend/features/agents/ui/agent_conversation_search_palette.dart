@@ -148,9 +148,8 @@ class _AgentConversationSearchPaletteState
     }
     if (event.logicalKey == LogicalKeyboardKey.enter) {
       if (results.isNotEmpty) {
-        widget.binding.intents.send(
-          SelectSearchResult(results[_selectedIndex].id),
-        );
+        final index = _selectedIndex.clamp(0, results.length - 1);
+        widget.binding.intents.send(SelectSearchResult(results[index].id));
         Navigator.of(context).pop();
       }
       return KeyEventResult.handled;

@@ -4,18 +4,10 @@
 |:---|:---|:---|
 | **Normative Version** | English (Normative) | Authoritative technical architecture specification |
 | **Localization** | [简体中文](README.zh-CN.md) | Localized Chinese projection |
-| **Product Goal** | [PRODUCT.md](../../PRODUCT.md) | Durable product goal, design philosophy, and promises |
-| **Current Status** | [STATUS.md](../STATUS.md) | Current implementation facts and release evidence |
 | **Adapter Readiness** | [agent-conversation-readiness.json](../../tools/agent-conversation-readiness.json) | Generated agent conversation readiness matrix |
 | **Domain Vocabulary** | [CONTEXT.md](../../CONTEXT.md) | Unified domain vocabulary definitions |
 | **Documentation Index** | [docs/README.md](../README.md) | Complete documentation table of contents |
-| **Continuous Assistant** | [CONTINUOUS-ASSISTANT.md](CONTINUOUS-ASSISTANT.md) | Target continuity semantics; current facts stay in STATUS |
-| **Workflow control and compiler** | [ASSISTANT-WORKFLOW-CONTROL.md](ASSISTANT-WORKFLOW-CONTROL.md) | Target compiler layers, Proxy, node publish/subscribe and graceful intervention |
 | **Global Model Registry** | [MODEL-REGISTRY.md](MODEL-REGISTRY.md) | Canonical model identity, dynamic directory, and actual usage controls |
-
-[`PRODUCT.md`](../../PRODUCT.md) owns the durable product goal and boundary. [`../STATUS.md`](../STATUS.md) owns current status. Current component and dependency facts are owned by the native modules in LicoUp-CLI, the Flutter modules in this repository, and `apps/desktop/packaging.modules.json`. This document is their public architectural projection.
-
----
 
 ## Security and Public-Source Boundary
 
@@ -183,22 +175,7 @@ Plans, temporary scripts, local skills, raw evidence, and runtime data belong to
 
 ---
 
-## Current Architecture Debt & Migration Status
-
-> This section documents known structural problems and the approved migration path.
-> It is maintained alongside the living codebase and updated as migration progresses.
-
-### Known Structural Problems (as of 2026-08-24)
-
-| Problem | Severity | Location | Impact |
-|:---|:---|:---|:---|
-| **Application orchestrator breadth** | Medium | `apps/desktop/lib/src/application/controller/` | `ClientController` remains an internal, Flutter-free lifetime/orchestration aggregate. Renderers cannot import it; feature-local composition exposes only semantic bindings. |
-| **Mixin abuse as decomposition** | High | `application/controller/`, `application/features/agents/conversation/` | All 24 mixins in the app sit on a single inheritance chain; shared `this` means no encapsulation. |
-| **Monolithic Rust crate** | High | `crates/licoup/` (~299K lines, LicoUp-CLI) | `domain/` has 48 entries, `core/` 52, `platform/` 85 (72K lines). Compilation slow, boundaries unclear. Largest files: `client_conversation/store.rs` (6.6K lines), `ffi/commands/mod.rs` (5.2K). |
-| **Contracts layer bloat** | Medium | `apps/desktop/lib/src/contracts/` (93 files, 15.7K lines) | Mixes models, interfaces, parsing logic, and generated code in one layer. |
-| **Large Flutter surfaces** | Medium | `frontend/features/` | The former 2.6K-line Canonical pane is split into focused files (largest leaf: 572 lines). Remaining large feature files include `acativa_multi_capsule_section.dart` (1626), `settings_panel.dart` (1184), `agent_conversation_composer_capsules.dart` (1135), and `agent_conversation_workspace.dart` (1132). |
-
-### Native boundary migration
+### Native boundary
 
 Conversation services use named native ports. The platform adapter owns generated
 RPC method selection and encoding; generic command execution rejects stateful
@@ -207,7 +184,7 @@ MCP module can change independently through their owned contracts. The
 [client-native boundary](CLIENT-NATIVE-INTERACTION.md) and
 [native CLI](NATIVE-CLI.md) define these contracts and transport ownership.
 
-### Implemented Presentation Boundary (M3–M6)
+### Presentation boundary
 
 > **Functional layer produces meaning; Renderer produces pixels.**
 >
@@ -217,11 +194,10 @@ MCP module can change independently through their owned contracts. The
 >
 > **Any UI refactor that does not change user semantics must not require Functional Core changes.**
 
-The terminal M3–M6 boundary is implemented. Flutter renderers consume named,
+Flutter renderers consume named,
 immutable semantic bindings; feature-local producers read the smallest
 Application owners and suppress equal projections. Application state uses
 synchronous Dart streams and has no Flutter notifier or lifecycle dependency.
-The M2 shell transition adapter and migration allowlists have been removed.
 
 ```mermaid
 flowchart LR
@@ -287,118 +263,6 @@ readers, sources, implementation layers, and unclassified internal roots fail
 closed. Environment/viewport collection never enters Application state; one
 resize publishes one Environment update and causes one Layout resolution.
 
-Acceptance is executable: the M3 matrix asserts independent Functional,
-Layout, Appearance, and Environment emissions; the replacement proof mounts a
-second shell, Conversation renderer, Dashboard/Messaging arrangement, and
-appearance resolver using the same bindings without importing or changing
-Application. Golden images remain unchanged. Renderer optimization and scroll
-pipeline work remain outside this boundary closure as M7.
-
-Verified terminal counts are zero Application Flutter imports, zero Application
-notifier/listenable dependencies, zero frontend implementation imports, zero
-frontend `ClientController` imports, and zero stable Presentation implementation
-imports. The binding catalog contains thirteen named bindings. Causal telemetry
-is local, bounded, content-free, and does not cross a native or network boundary.
-Renderer optimization remains profile-driven M7 work and is intentionally
-deferred until profiling identifies a measured bottleneck; M3–M6 changes no
-tokens, layout, motion, Conversation authority, or wire behavior.
-
-### Target Architecture (Migration Destination)
-
-#### Foundational Principle: CLI is the Product, Flutter is a Display Adapter
-
-The Rust native host (`licoup`) is a **complete semantic client** that runs independently
-of any UI. It owns all conversation state, agent runtime, persistence, authorization, and
-protocol execution. Flutter's sole responsibility is to **send user events** and **faithfully
-render projected state**. Flutter contains zero business logic.
-
-This architecture directly supports the product's IM destination: the same Rust host that
-today processes local agent conversations will tomorrow also process messages from remote
-peer endpoints via Lico Arc — with Flutter unchanged.
-
-See [CONVERSATION-VERTICAL-CONTRACT.md](CONVERSATION-VERTICAL-CONTRACT.md) for the precise
-L1-L6 interface specification.
-
-#### Flutter App — Thin Display Shell (`apps/desktop/lib/src/`)
-
-```
-src/
-├── events/              # L1: User gesture → typed ConversationCommand mapping
-├── projections/         # Projection stream decoders (codegen from schema)
-├── display/             # L6: Pure rendering of projected state
-│   ├── conversation/    # Conversation message list, composer, streaming
-│   ├── agent_hub/       # Agent discovery and management display
-│   ├── settings/        # Settings panel display
-│   ├── targets/         # Target list display
-│   └── ...              # Other display panels
-├── protocol/            # L2: stdio frame management, connection state
-└── shared/              # Reusable widgets, theme, l10n
-```
-
-**Key decisions:**
-- **Presentation migration target** — Riverpod owns presentation dependencies, derived
-  state and observer lifetimes. `presentation_contract` stays pure Dart without Riverpod;
-  `presentation_runtime` uses Dart Riverpod and owns source consistency, preparation and
-  capacity; `presentation_flutter` supplies thin Consumer/Region adapters. Business views
-  receive ordinary narrow Inputs/Actions. Existing signals, `ProjectionSource<T>` and
-  `ProjectionBuilder` describe the current implementation until each consumer migrates.
-- **Keep stdio JSON-RPC** — CLI process independence is a core product feature (host survives
-  GUI crash). Add **codegen** from a shared schema to enforce type safety.
-- **Controller decomposition** — Use typed actions and domain Sources through the
-  presentation boundary. Changing theme or layout must not recreate business reads or
-  execution. Provider disposal releases observation; Rust retains durable execution.
-- **No business logic in Flutter** — Send button disabled? Read that from projected
-  `TurnState`. Never infer, never fabricate.
-
-A Source consistency group remains atomic through asynchronous preparation and final
-installation. Install X/Y from the same admitted group version, never X2/Y1. Wait only
-for that small group; permission revocation invalidates protected presentation immediately
-and cannot wait for a replacement frame. Control latency and causal measurements follow
-[the native interaction boundary](CLIENT-NATIVE-INTERACTION.md). These are migration
-requirements, not claims that the current frontend already implements them.
-
-#### Rust Crates (Target Decomposition, LicoUp-CLI repository)
-
-```
-crates/
-├── licoup/              # Host binary + FFI entry points
-│   ├── src/bin/                # licoup: the single shipped binary
-│   │   │                     # (agent run / migrate / gateway run are
-│   │   │                     #  process entries, not executables)
-│   └── src/ffi/                # Command admission and generated DTOs
-├── licoup-private-gateway/     # Private Gateway Runtime: loopback model server
-│   │                           # the gateway service runs inside licoup
-│   └── package/                # The release source the host installs as a package
-├── licoup-public-gateway/      # Public gateway: MCP engine + optional services, Telegram channel
-│   ├── entry/src/bin/          # The channel package's program: lico-telegram-channel
-│   └── package*/               # The release sources the host installs as packages
-├── licoup-vault/               # Gateway credential lease, handoff and vault port contracts
-├── licoup-conversation/        # L3: Conversation domain (state machine, events, projections)
-├── licoup-workflow/            # Pure workflow compiler and transition machine
-├── licoup-agent-runtime/       # L4+L5: Agent adapters + settlement arbiter
-├── licoup-endpoint-core/       # Endpoint identity, key derivation, crypto
-├── licoup-protocol-bindings/   # L2: Fixed-input admission for the LicoArc Candidate
-├── licoup-client-state/        # Client state management (quotas, persistence)
-├── licoup-platform-bridges/    # OS-specific bridges (Keychain, WinCred, etc.)
-├── licoup-agent-adapter-sdk/   # Shared adapter contract, registry, replay harness, parser lifecycle
-├── licoup-agent-adapters/      # Agent adapter trait definitions
-└── lico-catalog-convergence/   # Catalog management
-```
-
-**Key decisions:**
-- `licoup-conversation` owns L3 exclusively: Conversation state machine, Event store,
-  Projection emission. Source-agnostic (handles local and future remote events identically).
-- `licoup-agent-runtime` owns L4+L5: adapter dispatch, protocol translation, settlement.
-  Adapters REPORT signals; settlement DECIDES outcomes.
-- `licoup` remains the binary host that composes these crates. It declares
-  no gateway program: the runtime's programs belong to the optional packages
-  (`licoup-private-gateway/entry`, `licoup-public-gateway/entry`), and the host
-  reaches a running runtime only through the lane, vault and readiness ports
-  installed for it. A client build that never installs the packages carries
-  neither the runtime nor its listeners.
-- Crate boundaries enforce: conversation logic cannot depend on adapter details, and
-  adapters cannot decide conversation outcomes.
-
 ### Flutter Rendering Performance — Maintenance Requirements
 
 LicoUp is a desktop-class agent conversation client with streaming content, real-time status updates, and complex layout compositions. Flutter rendering performance is a first-class architectural concern.
@@ -446,31 +310,3 @@ LicoUp is a desktop-class agent conversation client with streaming content, real
 - Memory growth > 50MB during a single conversation session
 
 ---
-
-### Migration Strategy
-
-The migration direction is decided (see Key decisions above and
-[CONVERSATION-VERTICAL-CONTRACT.md](CONVERSATION-VERTICAL-CONTRACT.md)); detailed
-sequencing, task boundaries, and progress live in the local plan workspace, not in
-this document.
-
-1. **Protocol codegen first** — extend the existing `schemas/client_bridge`
-   generation pipeline to cover stdio method frames, commands, and state deltas on
-   both sides. stdio JSON-RPC stays: CLI process independence is a product feature.
-   No flutter_rust_bridge, no second wire.
-
-2. **Presentation feature extraction (completed in M3–M6)** — every destination now
-   consumes a named immutable Binding. Application owners use synchronous Dart streams;
-   feature producers map them to equality-suppressed semantic projections, and Flutter
-   observes only those projections. The M2 adapter, controller renderer ports, notifier
-   presentation paths, and migration allowlists were deleted in the same migration.
-
-3. **Rust crate extraction** — `licoup-conversation` and
-   `licoup-agent-runtime` are workspace members; continue extracting L3 from
-   `licoup/src/domain/` and L4+L5 from `licoup/src/platform/`
-   into them, and reduce `licoup` to the binary host + FFI shell.
-
-The legacy directory tree, the architecture verifier allowlist, and the target
-tree must switch atomically per migrated feature; a false "done" claim in either
-direction is a defect. Superseded structures are deleted in the same change, never
-kept as a parallel doctrine.

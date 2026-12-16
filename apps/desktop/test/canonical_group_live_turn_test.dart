@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoup/src/application/features/agents/conversation/conversation_state_holder.dart';
 import 'package:licoup/src/application/features/agents/conversation/conversation_turn_process_state.dart';
 import 'package:licoup/src/application/features/agents/conversation/persistent_turn_process_observer.dart';
 import 'package:licoup/src/contracts/agent_dispatch_lane.dart';
+import 'package:licoup/src/contracts/generated/conversation_protocol.g.dart';
 
 void main() {
   ConversationTurnProcessState state() => ConversationTurnProcessState(
@@ -165,6 +167,197 @@ void main() {
         'responding',
         'completed',
       ]);
+    },
+  );
+
+  test(
+    'ConversationStateHolder keeps user bubble when turn fails after user delta',
+    () {
+      final holder = ConversationStateHolder();
+      addTearDown(holder.dispose);
+      const scopeKey = 'session:antigravity:s1';
+      const turnHandle = 'turn:user-bubble-test';
+      expect(
+        holder.applyDelta(
+          const ConversationDeltaEvent({
+            'event': 'conversation.user.message',
+            'sessionId': 's1',
+            'turnId': '',
+            'turnHandle': turnHandle,
+            'payload': {
+              'text': 'Hello Antigravity',
+              'lifecyclePrefix': ['submitted'],
+            },
+          }),
+          scopeKey: scopeKey,
+          participantAgentId: 'antigravity',
+          participantLabel: 'Antigravity',
+        ),
+        isTrue,
+      );
+      expect(
+        holder.applyDelta(
+          const ConversationDeltaEvent({
+            'event': 'agent.turn.accepted',
+            'sessionId': '',
+            'turnId': '',
+            'turnHandle': turnHandle,
+            'payload': {
+              'status': 'accepted',
+              'lifecyclePrefix': ['submitted', 'accepted'],
+            },
+          }),
+          scopeKey: scopeKey,
+          participantAgentId: 'antigravity',
+          participantLabel: 'Antigravity',
+        ),
+        isTrue,
+      );
+      expect(
+        holder.applyDelta(
+          const ConversationDeltaEvent({
+            'event': 'dispatch.turn.failed',
+            'sessionId': 's1',
+            'turnId': 'agy-1',
+            'turnHandle': turnHandle,
+            'payload': {
+              'ok': false,
+              'terminalTransition': {
+                'kind': 'failed',
+                'code': 'antigravity_cli_turn_failed',
+                'stage': 'turn/execute',
+                'recovery': 'review_terminal_result',
+              },
+              'error': {
+                'code': 'antigravity_cli_turn_failed',
+                'message':
+                    'This conversation cannot be resumed by Antigravity CLI (Desktop-only or missing CLI trajectory).',
+              },
+            },
+          }),
+          scopeKey: scopeKey,
+          participantAgentId: 'antigravity',
+          participantLabel: 'Antigravity',
+        ),
+        isTrue,
+      );
+
+      final messages = holder.messagesFor(scopeKey);
+      expect(
+        messages.any(
+          (msg) => msg.role == 'user' && msg.text == 'Hello Antigravity',
+        ),
+        isTrue,
+      );
+      final diagnostic = messages.firstWhere(
+        (msg) => msg.cardType == 'diagnostic',
+      );
+      final parsed = persistentTurnDiagnosticFailure(diagnostic.text);
+      expect(parsed?.code, 'antigravity_cli_turn_failed');
+      expect(parsed?.message, contains('Desktop-only'));
+    },
+  );
+
+  test(
+    'ConversationStateHolder deduplicates trailing conversation.user.message with same turnHandle and preserves assistant reply',
+    () {
+      final holder = ConversationStateHolder();
+      addTearDown(holder.dispose);
+      const scopeKey = 'session:antigravity:s2';
+      const turnHandle = 'turn:trailing-dedup-test';
+      for (final raw in [
+        {
+          'event': 'conversation.user.message',
+          'sessionId': 's2',
+          'turnId': '',
+          'turnHandle': turnHandle,
+          'payload': {
+            'text': 'Reply with OK only',
+            'lifecyclePrefix': ['submitted'],
+          },
+        },
+        {
+          'event': 'agent.turn.accepted',
+          'sessionId': '',
+          'turnId': '',
+          'turnHandle': turnHandle,
+          'payload': {
+            'status': 'accepted',
+            'lifecyclePrefix': ['submitted', 'accepted'],
+          },
+        },
+        {
+          'event': 'agent.turn.processing',
+          'sessionId': 's2',
+          'turnId': 'agy-2',
+          'turnHandle': turnHandle,
+          'payload': {
+            'status': 'processing',
+            'lifecyclePrefix': ['submitted', 'accepted', 'processing'],
+          },
+        },
+        {
+          'event': 'agent.message.chunk',
+          'sessionId': 's2',
+          'turnId': 'agy-2',
+          'turnHandle': turnHandle,
+          'payload': {
+            'text': 'OK',
+            'lifecyclePrefix': [
+              'submitted',
+              'accepted',
+              'processing',
+              'responding',
+            ],
+          },
+        },
+        {
+          'event': 'agent.message.completed',
+          'sessionId': 's2',
+          'turnId': 'agy-2',
+          'turnHandle': turnHandle,
+          'payload': {
+            'text': 'OK',
+            'lifecyclePrefix': [
+              'submitted',
+              'accepted',
+              'processing',
+              'responding',
+            ],
+          },
+        },
+        {
+          'event': 'conversation.user.message',
+          'sessionId': 's2',
+          'turnId': 'agy-2',
+          'turnHandle': turnHandle,
+          'payload': {
+            'text': 'Reply with OK only',
+            'role': 'user',
+            'lifecyclePrefix': ['submitted'],
+          },
+        },
+      ]) {
+        expect(
+          holder.applyDelta(
+            ConversationDeltaEvent(raw),
+            scopeKey: scopeKey,
+            participantAgentId: 'antigravity',
+            participantLabel: 'Antigravity',
+          ),
+          isTrue,
+        );
+      }
+
+      final messages = holder.messagesFor(scopeKey);
+      final userMessages = messages.where((msg) => msg.role == 'user').toList();
+      final assistantMessages = messages
+          .where((msg) => msg.role == 'assistant')
+          .toList();
+      expect(userMessages, hasLength(1));
+      expect(userMessages.single.text, 'Reply with OK only');
+      expect(assistantMessages, hasLength(1));
+      expect(assistantMessages.single.text, 'OK');
     },
   );
 }

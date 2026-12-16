@@ -79,16 +79,30 @@ class TargetController extends ApplicationStateOwner {
   final Set<String> _cachedTargetIds = {};
   bool _cachedTargetsNeedRefresh = false;
   int _scanGeneration = 0;
+  bool _initialDiscoveryPending = false;
   String _lastErrorCode = '';
 
   List<TargetCandidate> get targets => _targets;
   List<String> get tabOrder => _tabOrder;
+  List<String> get packagedTargetIds => _packagedTargetIds;
   List<String> get pinnedConversationTargetIds =>
       TargetPolicy.effectivePinnedConversationTargetIds(
         persistedPinnedIds: _pinnedIds,
         pinsInitialized: _pinsInitialized,
       );
   String get lastErrorCode => _lastErrorCode;
+  bool get initialDiscoveryPending => _initialDiscoveryPending;
+
+  void beginInitialDiscovery() {
+    if (_disposed ||
+        _isMobileRuntime() ||
+        _scanGeneration != 0 ||
+        _initialDiscoveryPending) {
+      return;
+    }
+    _initialDiscoveryPending = true;
+    publishChange();
+  }
 
   void replaceTargets(List<TargetCandidate> value) {
     _targets = List.unmodifiable(value);
@@ -250,6 +264,12 @@ class TargetController extends ApplicationStateOwner {
       publishChange();
     } else if (reportErrors) {
       _lastErrorCode = '';
+      // An empty sidebar must distinguish first discovery from a settled
+      // empty result, even when a quiet scan suppresses progress messages.
+      if (_targets.isEmpty) {
+        isScanning = true;
+        publishChange();
+      }
     }
     // Conversation history loading stays outside the scan critical section:
     // a slow or failing history read must neither be reported as a scan
@@ -325,7 +345,8 @@ class TargetController extends ApplicationStateOwner {
       if (failures == 0) {
         _cachedTargetsNeedRefresh = false;
       }
-      if (failures == request.targetIds.length && _targets.isEmpty) {
+      if (failures > 0 &&
+          !_targets.any((target) => target.isConversationAgent)) {
         if (reportErrors) {
           _lastErrorCode = 'target_scan_failed';
           _onStatus(
@@ -366,7 +387,8 @@ class TargetController extends ApplicationStateOwner {
     } finally {
       if (_isCurrentScan(generation)) {
         _refreshing = false;
-        if (showProgress) isScanning = false;
+        _initialDiscoveryPending = false;
+        isScanning = false;
         publishChange();
       }
       if (identical(_refreshCompletion, refreshCompletion)) {

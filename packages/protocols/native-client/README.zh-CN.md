@@ -6,7 +6,7 @@ Updated: 2026-09-30
 
 本目录记录 LicoUp Flutter 客户端、Rust native library 与本机智能体之间的客户端内部
 适配边界。“稳定”不适用于已退役的协议预览；见
-[docs/STATUS.zh-CN.md](../../../docs/STATUS.zh-CN.md)。
+[通讯站适配器](../../../docs/protocols/licoarc-station-adapter.zh-CN.md)。
 
 实现入口（Rust workspace 位于 LicoUp-CLI 仓库，归其所有）：
 

@@ -65,6 +65,27 @@ Future<void> showConversationQuickSwitcher(
   );
 }
 
+Future<void> showNewConversationAgentPicker(
+  BuildContext context, {
+  required Iterable<TargetCandidate> targets,
+  required ValueChanged<String> onChoose,
+}) => showDialog<void>(
+  context: context,
+  barrierColor: Colors.black.withAlpha(36),
+  builder: (_) => _ConversationQuickSwitcher(
+    agentsOnly: true,
+    conversations: [
+      for (final target in targets)
+        _SwitcherItem.agent(
+          target: target,
+          label: agentConversationTargetDisplayName(target),
+        ),
+    ],
+    apps: const [],
+    onChoose: (item) => onChoose(item.id),
+  ),
+);
+
 enum _SwitcherKind { group, agent, app }
 
 final class _SwitcherItem {
@@ -101,11 +122,13 @@ final class _ConversationQuickSwitcher extends StatefulWidget {
     required this.conversations,
     required this.apps,
     required this.onChoose,
+    this.agentsOnly = false,
   });
 
   final List<_SwitcherItem> conversations;
   final List<_SwitcherItem> apps;
   final ValueChanged<_SwitcherItem> onChoose;
+  final bool agentsOnly;
 
   @override
   State<_ConversationQuickSwitcher> createState() =>
@@ -195,7 +218,11 @@ final class _ConversationQuickSwitcherState
       }
     }
 
-    section(strings.conversations, conversations, 0);
+    section(
+      widget.agentsOnly ? strings.agents : strings.conversations,
+      conversations,
+      0,
+    );
     section(strings.quickSwitcherApps, apps, conversations.length);
 
     return Dialog(
@@ -230,7 +257,9 @@ final class _ConversationQuickSwitcherState
                       if (selected >= 0) _choose(ordered[selected]);
                     },
                     decoration: InputDecoration(
-                      hintText: strings.quickSwitcherHint,
+                      hintText: widget.agentsOnly
+                          ? strings.newConversation
+                          : strings.quickSwitcherHint,
                       prefixIcon: const Icon(Icons.search_rounded, size: 18),
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,

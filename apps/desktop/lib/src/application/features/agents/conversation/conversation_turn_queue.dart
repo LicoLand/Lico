@@ -30,8 +30,11 @@ final class ConversationQueuedTurn {
     this.dailyQuotaFallbackAttemptedKeys = const <String>{},
     this.allowedTools = const <String>[],
     this.scopeKey = '',
+    this.groupId = '',
+    String? attachmentScopeKey,
     List<ConversationAttachment> attachments = const <ConversationAttachment>[],
-  }) : attachments = List<ConversationAttachment>.unmodifiable(attachments);
+  }) : attachmentScopeKey = attachmentScopeKey ?? scopeKey,
+       attachments = List<ConversationAttachment>.unmodifiable(attachments);
 
   final int submissionId;
   final TargetCandidate agent;
@@ -65,6 +68,8 @@ final class ConversationQueuedTurn {
   /// (same identity as [AgentWorkspaceCoordinator.conversationComposerScopeKey]).
   /// The live process card renders only while the user is viewing this scope.
   final String scopeKey;
+  final String groupId;
+  final String attachmentScopeKey;
 
   /// Immutable ordered snapshot of the local image attachments submitted with
   /// this turn. Captured at submission time; a retry carries the same list and
@@ -88,11 +93,13 @@ final class ConversationQueuedTurn {
       conversationOwnerAgentId: conversationOwnerAgentId,
       participantLabel: participantLabel,
       participantRole: participantRole,
-      newConversationDraftToken: newConversationDraftToken,
+      allowedTools: allowedTools,
       promoteToCurrentConversationOnSuccess:
           promoteToCurrentConversationOnSuccess,
       dailyQuotaFallbackAttemptedKeys: dailyQuotaFallbackAttemptedKeys,
-      scopeKey: scopeKey,
+      scopeKey: 'session:${agent.target}:$normalized',
+      groupId: groupId,
+      attachmentScopeKey: attachmentScopeKey,
       attachments: attachments,
     );
   }
@@ -113,6 +120,14 @@ final class ConversationTurnQueue {
 
   int get length => _pending.length;
   bool get isEmpty => _pending.isEmpty;
+
+  bool hasPendingScope(String scopeKey) =>
+      _pending.any((turn) => turn.scopeKey == scopeKey);
+
+  Iterable<ConversationAttachment> pendingAttachments(String scopeKey) =>
+      _pending
+          .where((turn) => turn.attachmentScopeKey == scopeKey)
+          .expand((turn) => turn.attachments);
 
   ConversationTurnEnqueueResult add(ConversationQueuedTurn turn) {
     if (_pendingSubmissionIds.contains(turn.submissionId)) {
@@ -136,6 +151,7 @@ final class ConversationTurnQueue {
   void bindAwaitingSession({
     required String agentId,
     required String nativeSessionId,
+    String scopeKey = '',
   }) {
     final normalizedAgent = agentId.trim();
     final normalizedSession = nativeSessionId.trim();
@@ -143,7 +159,7 @@ final class ConversationTurnQueue {
     final rebound = ListQueue<ConversationQueuedTurn>();
     for (final turn in _pending) {
       rebound.addLast(
-        turn.agent.target == normalizedAgent
+        turn.agent.target == normalizedAgent && turn.scopeKey == scopeKey
             ? turn.bindActiveSession(normalizedSession)
             : turn,
       );

@@ -22,7 +22,9 @@ import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_elevation.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_search_capsule.dart';
 import 'package:licoup/src/frontend/features/agent_hub/ui/agent_hub_surface.dart';
+import 'package:licoup/src/frontend/features/plugin_management/ui/plugin_management_effect_handler.dart';
 import 'package:licoup/src/presentation/plugin_management/plugin_management_binding.dart';
+import 'package:licoup/src/presentation/plugin_management/plugin_management_effect.dart';
 import 'package:licoup/src/presentation/plugin_management/plugin_management_intent.dart';
 import 'package:licoup/src/presentation/plugin_management/plugin_management_projection.dart';
 import 'package:licoup/src/presentation/skill_hub/skill_hub_binding.dart';
@@ -189,20 +191,7 @@ final class _AgentHubPanelState extends State<AgentHubPanel> {
     setState(() {
       _detailEntryId = entryId;
     });
-    // The single-page detail renders the plugin and skill shelves at once;
-    // both catalogs load lazily so opening a card never shows empty sections
-    // that merely nobody refreshed yet.
-    final plugins = widget.plugins;
-    if (plugins != null &&
-        plugins.projection.current.phase == PresentationPhase.idle) {
-      plugins.intents.send(const RefreshPlugins());
-    }
-    final skills = widget.skills;
-    if (skills != null &&
-        skills.projection.current.phase == PresentationPhase.idle) {
-      skills.intents.send(const RefreshSkillHub());
-    }
-    // Start both resources without making either one wait for its sibling.
+    // Start both resources once without making either wait for its sibling.
     widget.plugins?.intents.send(const RefreshPlugins());
     widget.skills?.intents.send(const RefreshSkillHub());
   }
@@ -1613,56 +1602,64 @@ final class _DetailPluginShelf extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = LicoStrings.of(context);
     final chinese = strings.isChinese;
-    return ProjectionBuilder<
-      PluginManagementProjection,
-      PluginManagementProjection
-    >(
-      source: binding.projection,
-      select: (projection) => projection,
-      builder: (context, projection) {
-        final item = projection.plugins
-            .where((plugin) => plugin.id == agentId)
-            .firstOrNull;
-        final entries = item?.plugins ?? const <PluginEntryProjection>[];
-        final loading = projection.phase == PresentationPhase.loading;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _DetailSectionHeader(
-              title: chinese ? '插件' : 'Plugins',
-              count: entries.length,
-            ),
-            const SizedBox(height: 10),
-            if (loading && entries.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: LicoLoadingIndicator(size: 16),
-              )
-            else if (entries.isEmpty)
-              Text(
-                chinese ? '此智能体暂无可用插件' : 'No plugins available for this agent',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: context.licoColors.textMuted,
-                ),
-              )
-            else
-              SizedBox(
-                height: 118,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: entries.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 10),
-                  itemBuilder: (context, index) => _DetailPluginCard(
-                    agentId: agentId,
-                    entry: entries[index],
-                    binding: binding,
+    return EffectListener<PluginManagementEffect>(
+      source: binding.effects,
+      onEffect: (effect) =>
+          handlePluginManagementEffect(context, binding, effect),
+      child:
+          ProjectionBuilder<
+            PluginManagementProjection,
+            PluginManagementProjection
+          >(
+            source: binding.projection,
+            select: (projection) => projection,
+            builder: (context, projection) {
+              final item = projection.plugins
+                  .where((plugin) => plugin.id == agentId)
+                  .firstOrNull;
+              final entries = item?.plugins ?? const <PluginEntryProjection>[];
+              final loading = projection.phase == PresentationPhase.loading;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _DetailSectionHeader(
+                    title: chinese ? '插件' : 'Plugins',
+                    count: entries.length,
                   ),
-                ),
-              ),
-          ],
-        );
-      },
+                  const SizedBox(height: 10),
+                  if (loading && entries.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: LicoLoadingIndicator(size: 16),
+                    )
+                  else if (entries.isEmpty)
+                    Text(
+                      chinese
+                          ? '此智能体暂无可用插件'
+                          : 'No plugins available for this agent',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.licoColors.textMuted,
+                      ),
+                    )
+                  else
+                    SizedBox(
+                      height: 118,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: entries.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 10),
+                        itemBuilder: (context, index) => _DetailPluginCard(
+                          agentId: agentId,
+                          entry: entries[index],
+                          binding: binding,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
     );
   }
 }

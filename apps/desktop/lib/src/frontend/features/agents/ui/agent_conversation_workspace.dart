@@ -23,10 +23,12 @@ import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_pane.d
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_message_blocks/native_subagent_history_scope.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_workspace_sidebar.dart';
 import 'package:licoup/src/frontend/features/agents/ui/conversation_archive_dialog.dart';
+import 'package:licoup/src/frontend/features/agents/ui/conversation_quick_switcher.dart';
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_contact_list.dart';
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_conversation_header.dart';
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_conversation_history_menu.dart';
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_conversation_overlay_glass.dart';
+import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_details_panel.dart';
 import 'package:licoup/src/frontend/features/agents/ui/conversation/canonical_group_conversation_pane.dart';
 import 'package:licoup/src/frontend/features/agents/ui/conversation/conversation_profile_create_dialog.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
@@ -43,6 +45,7 @@ import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_window_ground.dart';
 import 'package:licoup/src/frontend/shared/ui/messaging_desktop_tokens.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
+import 'package:licoup/src/frontend/shell/panel_recovery.dart';
 import 'package:licoup/src/presentation/agents/agents_binding.dart';
 import 'package:licoup/src/presentation/agents/agents_intent.dart';
 import 'package:licoup/src/presentation/agents/agents_projection.dart';
@@ -501,6 +504,8 @@ class _AgentConversationWorkspaceState
     final sidebarCollapsed = directive?.sidebarCollapsed ?? _sidebarCollapsed;
     final presentation = layoutAgentsPresentationOf(context);
     final selectedTarget = _selectedTarget(agents);
+    final hasGroups = canonical.groupConversations.isNotEmpty;
+    final hasRows = hasGroups || agents.targetDetails.isNotEmpty;
     final selectedSession = _selectedSession(native);
     final mobile = agents.mobileRuntime || isMobileClientPlatform(context);
     final canonicalDetail =
@@ -522,6 +527,9 @@ class _AgentConversationWorkspaceState
           )
         : selectedTarget == null
         ? _EmptyConversation(
+            hasGroups: hasGroups,
+            hasRows: hasRows,
+            scanning: agents.scanning,
             onAddTarget: widget.allowManualTargetActions
                 ? widget.onAddTarget
                 : null,
@@ -547,7 +555,7 @@ class _AgentConversationWorkspaceState
                   }
                 : null,
           );
-    final detail = tabActivity.pendingApprovals.isEmpty
+    final content = tabActivity.pendingApprovals.isEmpty
         ? pane
         : Column(
             children: [
@@ -562,6 +570,15 @@ class _AgentConversationWorkspaceState
               Expanded(child: pane),
             ],
           );
+    final detail = DestinationBody(
+      section: ClientSection.agents,
+      centerRecovery:
+          !hasRows &&
+          !canonicalDetail &&
+          selectedTarget == null &&
+          tabActivity.pendingApprovals.isEmpty,
+      child: content,
+    );
     if (mobile) {
       return LicoWindowGround(
         key: const Key('agents-workspace-shell'),
@@ -845,6 +862,37 @@ class _AgentConversationWorkspaceState
       );
     }
 
+    void startConversation() {
+      final current = widget.agents.projection.current;
+      if (_selectedTarget(current)?.isConversationAgent == true) {
+        afterSelect?.call();
+        widget.conversation.intents.send(const StartConversationSession());
+        return;
+      }
+      final targets = current.targetDetails.where(
+        (target) => target.isConversationAgent,
+      );
+      if (targets.isEmpty) {
+        if (widget.allowManualTargetActions) {
+          widget.onAddTarget();
+        } else {
+          widget.onSearch?.call();
+        }
+        return;
+      }
+      unawaited(
+        showNewConversationAgentPicker(
+          context,
+          targets: targets,
+          onChoose: (agentId) {
+            if (!mounted) return;
+            afterSelect?.call();
+            widget.agents.intents.send(StartAgentConversation(agentId));
+          },
+        ),
+      );
+    }
+
     void createGroup() => unawaited(
       showCreateCanonicalGroupConversationDialog(
         context: context,
@@ -861,12 +909,18 @@ class _AgentConversationWorkspaceState
         effects: widget.conversation.effects,
         agentsIntents: widget.agents.intents,
         targets: agents.targetDetails,
+        agentsProjection: widget.agents.projection,
         isRefreshingAgentCatalog: (agentId) =>
             agents.acativa.agent(agentId)?.refreshingModelCatalog ?? false,
       ),
     );
 
     void refreshSidebarCatalog() {
+      final recovery = context.getInheritedWidgetOfExactType<PanelRecovery>();
+      if (recovery?.conversationPlaceholder != null) {
+        recovery?.retryConversations?.call();
+        return;
+      }
       // Read current projections, not the last rendered snapshot: a second
       // gesture must not redispatch during the frame before loading paints.
       if (widget.conversation.nativeCatalog.current.phase ==
@@ -881,6 +935,18 @@ class _AgentConversationWorkspaceState
     final sidebarRefreshing =
         native.phase == PresentationPhase.loading ||
         canonical.phase == PresentationPhase.loading;
+    final room = canonical.conversation;
+    final activeSeats =
+        room == null || !room.group || room.id != canonical.conversationId
+        ? 0
+        : resolveDynamicRoomStage(
+            canonical: canonical,
+            turns: widget.conversation.persistentTurns.current,
+            rosterTargets: resolveCanonicalGroupParticipantTargets(
+              room,
+              agents.targetDetails,
+            ),
+          ).activeTargets.length;
     final strategy = LayoutAgentsStrategyScope.maybeOf(context);
     // The pinned avatar column is the same rail in every sidebar style — the
     // tree-style list must never be squeezed into the 64px column.
@@ -894,6 +960,7 @@ class _AgentConversationWorkspaceState
         groupConversations: canonical.groupConversations,
         directConversations: canonical.directConversations,
         selectedGroupConversationId: canonical.conversationId,
+        activeGroupSeats: activeSeats,
         onSelectGroupConversation: selectGroup,
         onSetGroupConversationPinned: (conversationId, pinned) => widget
             .conversation
@@ -915,10 +982,7 @@ class _AgentConversationWorkspaceState
           widget.agents.intents.send(OpenAgentConversation(agentId));
         },
         onSelectAgentSession: onSelectSession,
-        onNewConversation: () {
-          afterSelect?.call();
-          widget.conversation.intents.send(const StartConversationSession());
-        },
+        onNewConversation: startConversation,
         onSearch: widget.onSearch,
         onRefresh: refreshSidebarCatalog,
         onPrefetchSessions: (agentId) => widget.conversation.intents.send(
@@ -951,8 +1015,7 @@ class _AgentConversationWorkspaceState
       activityFor: activityFor,
       runningFor: runningFor,
       onSelectSession: onSelectSession,
-      onNewConversation: () =>
-          widget.conversation.intents.send(const StartConversationSession()),
+      onNewConversation: startConversation,
       onPrefetchSessions: (agentId) => widget.conversation.intents.send(
         RefreshConversationCatalog(agentId: agentId),
       ),
@@ -974,6 +1037,7 @@ class _AgentConversationWorkspaceState
       children: [
         CanonicalGroupConversationSidebar(
           conversations: canonical.groupConversations,
+          activeGroupSeats: activeSeats,
           selectedConversationId: canonical.conversationId,
           highlightedChildConversationId: canonical.conversationId,
           targets: agents.targetDetails,
@@ -1033,23 +1097,19 @@ class _AgentConversationWorkspaceState
     },
   );
 
-  Widget _nativeConversationPane(
-    BuildContext context,
-    TargetCandidate target,
-    AgentConversationSession? session,
-    NativeConversationCatalogProjection native,
-    PersistentTurnProjection turns,
-    ComposerProjection composer,
-    ConversationAttachmentsProjection attachments, {
+  AgentConversationPaneState _nativePaneState({
+    required TargetCandidate target,
+    required AgentConversationSession? session,
+    required NativeConversationCatalogProjection native,
+    required PersistentTurnProjection turns,
+    required ComposerProjection composer,
+    required ConversationAttachmentsProjection attachments,
     required bool mobile,
-    VoidCallback? onBackToGroup,
   }) {
     final turn = turns.memberships.isEmpty ? null : turns.memberships.first;
     final active =
         turn?.phase == PersistentTurnPhase.running ||
         turn?.phase == PersistentTurnPhase.waiting;
-    final strings = LicoStrings.of(context);
-    final strategy = LayoutAgentsStrategyScope.maybeOf(context);
     final showWorkingDirectory =
         !mobile && !target.hasValidVirtualMachineConnection;
     final composerEnabled =
@@ -1059,17 +1119,6 @@ class _AgentConversationWorkspaceState
               ? attachments.statusCode
               : turn?.failureReasonCode ?? native.notice?.reasonCode ?? '')
         : target.conversationSendGateReason;
-    final unblockSend = switch (gateReasonCode) {
-      'native_agent_executable_not_detected' ||
-      'native_agent_runtime_profile_unavailable' ||
-      'runtime_message_send_unavailable' => () => widget.agents.intents.send(
-        const ScanAgents(),
-      ),
-      'antigravity_auth_required' => () => widget.conversation.intents.send(
-        const AuthorizeConversationRuntime(),
-      ),
-      _ => null,
-    };
     // Runtime-binding gate codes are provisional while a scan or the
     // selection-time executable binding is still in flight: the gate area
     // shows a loading indicator instead of a verdict that can resolve itself
@@ -1083,7 +1132,7 @@ class _AgentConversationWorkspaceState
         }.contains(gateReasonCode) &&
         (native.phase == PresentationPhase.loading ||
             widget.agents.projection.current.scanning);
-    final state = AgentConversationPaneState(
+    return AgentConversationPaneState(
       target: target,
       session: session,
       liveMessages: turn?.messages ?? const <AgentConversationMessage>[],
@@ -1122,6 +1171,44 @@ class _AgentConversationWorkspaceState
       runningRecentSessionIds: native.runningSessionIds.toSet(),
       recentSessionsCached: native.nativeSessions.isNotEmpty,
     );
+  }
+
+  Widget _nativeConversationPane(
+    BuildContext context,
+    TargetCandidate target,
+    AgentConversationSession? session,
+    NativeConversationCatalogProjection native,
+    PersistentTurnProjection turns,
+    ComposerProjection composer,
+    ConversationAttachmentsProjection attachments, {
+    required bool mobile,
+    VoidCallback? onBackToGroup,
+  }) {
+    final turn = turns.memberships.isEmpty ? null : turns.memberships.first;
+    final strings = LicoStrings.of(context);
+    final strategy = LayoutAgentsStrategyScope.maybeOf(context);
+    final showWorkingDirectory =
+        !mobile && !target.hasValidVirtualMachineConnection;
+    final state = _nativePaneState(
+      target: target,
+      session: session,
+      native: native,
+      turns: turns,
+      composer: composer,
+      attachments: attachments,
+      mobile: mobile,
+    );
+    final unblockSend = switch (state.sendGateReasonCode) {
+      'native_agent_executable_not_detected' ||
+      'native_agent_runtime_profile_unavailable' ||
+      'runtime_message_send_unavailable' => () => widget.agents.intents.send(
+        const ScanAgents(),
+      ),
+      'antigravity_auth_required' => () => widget.conversation.intents.send(
+        const AuthorizeConversationRuntime(),
+      ),
+      _ => null,
+    };
     final actions = AgentConversationPaneActions(
       onOpenExecution: (context, message, speakingTarget, returnFocusNode) =>
           unawaited(
@@ -1169,7 +1256,7 @@ class _AgentConversationWorkspaceState
             dispatchCanonical: false,
           ),
         );
-        return true;
+        return null;
       },
       onCancel: turn?.cancelEnabled == true
           ? () async => widget.conversation.intents.send(
@@ -1207,12 +1294,14 @@ class _AgentConversationWorkspaceState
       onPasteImage:
           strategy.messageStyle == AgentsMessageStyle.participantFlow &&
               attachments.acceptsImages
-          ? () async {
-              widget.conversation.intents.send(
-                PasteConversationAttachment(composer.conversationId),
-              );
-              return true;
-            }
+          ? createConversationPasteImageHandler(
+              (consumed) => widget.conversation.intents.send(
+                PasteConversationAttachment(
+                  composer.conversationId,
+                  consumed: consumed,
+                ),
+              ),
+            )
           : null,
       onLicoProfileChanged: native.supportsLicoProfile
           ? (profile) => widget.conversation.intents.send(
@@ -1263,6 +1352,37 @@ class _AgentConversationWorkspaceState
                 : null,
             historyRunningFor: (candidate) =>
                 native.runningSessionIds.contains(candidate.id),
+            historyHasMore: native.hasMore,
+            onLoadMoreHistorySessions: native.hasMore
+                ? () => widget.conversation.intents.send(
+                    const LoadMoreConversationSessions(),
+                  )
+                : null,
+            detailsBuilder: (dialogContext, onClose) =>
+                ProjectionBuilder<ComposerProjection, ComposerProjection>(
+                  source: widget.conversation.composer,
+                  select: (projection) => projection,
+                  builder: (_, liveComposer) {
+                    final liveNative =
+                        widget.conversation.nativeCatalog.current;
+                    final liveSession = _selectedSession(liveNative);
+                    final liveState = _nativePaneState(
+                      target: target,
+                      session: liveSession,
+                      native: liveNative,
+                      turns: widget.conversation.persistentTurns.current,
+                      composer: liveComposer,
+                      attachments: widget.conversation.attachments.current,
+                      mobile: mobile,
+                    );
+                    return MessagingDetailsPanel(
+                      state: liveState,
+                      actions: actions,
+                      opencodeServeState: serveState,
+                      onClose: onClose,
+                    );
+                  },
+                ),
             onBackToGroup: onBackToGroup,
           )
         : ConversationPaneHeader(state: headerState, actions: headerActions);
@@ -1308,14 +1428,26 @@ class _AgentConversationWorkspaceState
 }
 
 class _EmptyConversation extends StatelessWidget {
-  const _EmptyConversation({this.onAddTarget});
+  const _EmptyConversation({
+    required this.hasGroups,
+    required this.hasRows,
+    required this.scanning,
+    this.onAddTarget,
+  });
 
+  final bool hasGroups;
+  final bool hasRows;
+  final bool scanning;
   final VoidCallback? onAddTarget;
 
   @override
   Widget build(BuildContext context) {
     final strings = LicoStrings.of(context);
     final colors = context.licoColors;
+    final recovery = PanelRecovery.maybeOf(context);
+    if (!hasRows && (scanning || recovery?.emptyPlaceholder(context) != null)) {
+      return const SizedBox.expand();
+    }
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -1325,7 +1457,9 @@ class _EmptyConversation extends StatelessWidget {
             Icon(Icons.psychology_outlined, color: colors.textMuted, size: 28),
             const SizedBox(height: 10),
             Text(
-              strings.selectAgentToView,
+              hasGroups
+                  ? strings.messagingEmptyConversationGuide
+                  : strings.selectAgentToView,
               textAlign: TextAlign.center,
               style: TextStyle(color: colors.textMuted),
             ),

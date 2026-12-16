@@ -5,6 +5,8 @@ import 'package:licoup/src/application/features/agents/conversation/conversation
 import 'package:licoup/src/contracts/agent_conversation_models.dart';
 import 'package:licoup/src/contracts/agent_dispatch_lane.dart';
 
+export 'package:licoup/src/contracts/persistent_turn_diagnostic.dart';
+
 /// Whether one PersistentTurn event carries a terminal transition.
 ///
 /// The observer's turn state machine owns this rule; callers that need the
@@ -144,44 +146,6 @@ String _eventCreatedAt(AgentDispatchEvent event) {
 /// Only a successful terminal may advance the next Graph actor.
 bool persistentTurnAllowsNextActor(ConversationTurnProcessState state) {
   return state.stage == ConversationTurnProcessStage.completed;
-}
-
-final class PersistentTurnDiagnosticFailure {
-  const PersistentTurnDiagnosticFailure({
-    required this.code,
-    required this.stage,
-    required this.component,
-    required this.retryable,
-    required this.recovery,
-  });
-
-  final String code;
-  final String stage;
-  final String component;
-  final bool? retryable;
-  final String recovery;
-}
-
-PersistentTurnDiagnosticFailure? persistentTurnDiagnosticFailure(
-  String content,
-) {
-  try {
-    final decoded = jsonDecode(content);
-    if (decoded is! Map) return null;
-    final code = (decoded['code'] ?? '').toString().trim();
-    if (code.isEmpty) return null;
-    return PersistentTurnDiagnosticFailure(
-      code: code,
-      stage: (decoded['stage'] ?? '').toString().trim(),
-      component: (decoded['component'] ?? '').toString().trim(),
-      retryable: decoded['retryable'] is bool
-          ? decoded['retryable'] as bool
-          : null,
-      recovery: (decoded['recovery'] ?? '').toString().trim(),
-    );
-  } catch (_) {
-    return null;
-  }
 }
 
 String? _persistentTurnDiagnosticText(AgentDispatchEvent event) {

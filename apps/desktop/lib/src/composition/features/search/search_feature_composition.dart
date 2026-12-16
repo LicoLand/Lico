@@ -131,7 +131,10 @@ final class _SearchIntents implements IntentSink<SearchIntent> {
     final value = resultId.substring(separator + 1);
     switch (kind) {
       case 'agent':
-        _controller.selectSection(ClientSection.agents);
+        _controller.clientConversationController.clearSelection();
+        if (_controller.currentSection != ClientSection.agents) {
+          _controller.selectSection(ClientSection.agents);
+        }
         unawaited(_controller.selectConversationAgent(value));
       case 'conversation':
         final identity = value.split('\u0000');
@@ -144,6 +147,10 @@ final class _SearchIntents implements IntentSink<SearchIntent> {
             ),
           );
           return;
+        }
+        _controller.clientConversationController.clearSelection();
+        if (_controller.currentSection != ClientSection.agents) {
+          _controller.selectSection(ClientSection.agents);
         }
         unawaited(() async {
           await _controller.selectConversationAgent(identity.first);
@@ -207,7 +214,13 @@ final class _SearchCatalog {
         buildGlobalSearchFeatures(
           strings: strings,
           onSelectSection: _controller.selectSection,
-          onNewConversation: _controller.startNewConversationSession,
+          onNewConversation: () {
+            _controller.clientConversationController.clearSelection();
+            if (_controller.currentSection != ClientSection.agents) {
+              _controller.selectSection(ClientSection.agents);
+            }
+            _controller.startNewConversationSession();
+          },
         );
     final resolvedSettings =
         settingsFeatures ??

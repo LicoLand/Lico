@@ -707,6 +707,7 @@ final class ClientAppComposition {
   Future<void> dispose() => _disposal ??= _dispose();
 
   Future<void> _dispose() async {
+    _controller.conversationPresentationSignals.stopComposerDraftWrites();
     await _controller.portableData.stopAppManagedWritersAndDrain();
     await disposeAll([
       _renderer.dispose,

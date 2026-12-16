@@ -1,7 +1,10 @@
 part of 'conversation_message_controller.dart';
 
 extension _ConversationTurnDispatch on AgentConversationMessageController {
-  Future<void> _sendConversationTurn(ConversationQueuedTurn initialTurn) async {
+  Future<bool> _sendConversationTurn(
+    ConversationQueuedTurn initialTurn, {
+    void Function()? onAccepted,
+  }) async {
     var queuedTurn = initialTurn;
     final conversationOwnerAgentId =
         queuedTurn.conversationOwnerAgentId.trim().isEmpty
@@ -10,6 +13,9 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
     final messageText = queuedTurn.text;
     final selectedSession = queuedTurn.session;
     var completedSuccessfully = false;
+    _sendingScopeKey = queuedTurn.scopeKey;
+    _sendGeneration++;
+    _sendCompleted = false;
     isSendingConversationMessage = true;
     conversationTurnCancellationRequested = false;
     sendingConversationAgentId = queuedTurn.agent.target;
@@ -47,7 +53,8 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
         late final Map<String, dynamic> result;
         var streamedText = '';
         final streamedTextByParticipant = <String, String>{};
-        AgentDispatchTurnResult? turn;
+        Map<String, dynamic>? terminalResult;
+        var conflictingTerminal = false;
         await for (final event in conversationGateway.sendStreaming(
           agentId: agent.target,
           text: messageText,
@@ -73,6 +80,17 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
           // still owns this turn and must keep draining it to completion.
           // Returning here would cancel the Dart subscription and close the
           // transport that carries the already accepted Agent work.
+          final terminalTransition = event.payload['terminalTransition'];
+          if (terminalTransition is Map &&
+              terminalTransition['kind'] == 'failed') {
+            conflictingTerminal = true;
+          }
+          if (event.kind == 'dispatch.turn.completed' ||
+              event.kind == 'dispatch.turn.failed') {
+            conflictingTerminal |=
+                terminalResult != null || event.kind == 'dispatch.turn.failed';
+            terminalResult = Map<String, dynamic>.from(event.payload);
+          }
           if (agentWorkspaceDisposed) continue;
           _capturePersistentTurn(event);
           final eventSessionId = event.sessionId.trim();
@@ -83,14 +101,26 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
           if (eventTurnId.isNotEmpty) {
             sendingConversationTurnId = eventTurnId;
           }
+          // Session-only frames would give every turn the same message IDs.
+          // Keep the fallback local to presentation, never native controls.
+          final projectionEvent =
+              eventTurnId.isEmpty && _persistentTurnHandle.isEmpty
+              ? AgentDispatchEvent(
+                  kind: event.kind,
+                  sessionId: event.sessionId,
+                  turnId: sendingConversationTurnId.isEmpty
+                      ? 'submission:${queuedTurn.submissionId}'
+                      : sendingConversationTurnId,
+                  payload: event.payload,
+                )
+              : event;
           conversationApplyDelta(
             scopeKey: queuedTurn.scopeKey,
-            event: event,
+            event: projectionEvent,
             participantAgentId: agent.target,
             participantLabel: queuedTurn.participantLabel,
             participantRole: queuedTurn.participantRole,
           );
-          final terminalTransition = event.payload['terminalTransition'];
           if (terminalTransition is Map) {
             final terminalKind = (terminalTransition['kind'] ?? '').toString();
             if (terminalKind == 'failed') {
@@ -99,6 +129,15 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
                 firstTerminalFailureCode = code;
               }
             }
+          }
+          if (onAccepted != null &&
+              (event.kind == 'agent.turn.accepted' ||
+                  event.kind == 'agent.turn.processing' ||
+                  event.kind == 'agent.turn.started' ||
+                  event.kind == 'agent.message.chunk' ||
+                  event.kind == 'agent.message.completed')) {
+            onAccepted();
+            onAccepted = null;
           }
           if (event.kind == 'dispatch.turn.bound' ||
               event.kind == 'agent.turn.accepted' ||
@@ -148,7 +187,7 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
             );
           } else if (event.kind == 'dispatch.turn.completed' ||
               event.kind == 'dispatch.turn.failed') {
-            final raw = Map<String, dynamic>.from(event.payload);
+            final raw = event.payload;
             final ok = raw['ok'] == true;
             // Defer lifecycle `failed` until quota fallback is ruled out so a
             // later Daily Conversation capsule can still advance the turn.
@@ -159,17 +198,6 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
             if (!ok && firstTerminalFailureCode.isEmpty) {
               firstTerminalFailureCode = rawCode.toString().trim();
             }
-            turn = AgentDispatchTurnResult(
-              ok: ok,
-              sessionId: event.sessionId,
-              turnId: event.turnId,
-              status: (raw['turnStatus'] ?? raw['status'] ?? '').toString(),
-              failureCode: ok ? '' : rawCode.toString(),
-              errorMessage: ok
-                  ? ''
-                  : (nested is Map ? (nested['message'] ?? '') : '').toString(),
-              raw: raw,
-            );
             if (ok && streamedText.trim().isEmpty) {
               final terminalText = (raw['text'] ?? '').toString().trim();
               if (terminalText.isNotEmpty) {
@@ -179,24 +207,11 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
           }
         }
         result =
-            (turn ??
-                    AgentDispatchTurnResult(
-                      ok: false,
-                      sessionId: sessionId,
-                      failureCode: 'dispatch_stream_incomplete',
-                      raw: const <String, dynamic>{
-                        'ok': false,
-                        'code': 'dispatch_stream_incomplete',
-                      },
-                    ))
-                .raw;
-        if (agentWorkspaceDisposed) {
-          // The turn has reached a terminal native result. The disposed UI no
-          // longer projects it, but returning here must not reclassify the
-          // completed Agent work as a transport failure.
-          completedSuccessfully = result['ok'] == true;
-          break;
-        }
+            terminalResult ??
+            const <String, dynamic>{
+              'ok': false,
+              'code': 'dispatch_stream_incomplete',
+            };
         final returnedSessionId =
             (result['nativeSessionId'] ??
                     result['threadId'] ??
@@ -204,16 +219,24 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
                     '')
                 .toString()
                 .trim();
+        if (agentWorkspaceDisposed) {
+          return !conflictingTerminal &&
+              result['ok'] == true &&
+              returnedSessionId.isNotEmpty &&
+              (sessionId.isEmpty || returnedSessionId == sessionId) &&
+              ConversationRuntimeResultPolicy.effectiveSettingsMatch(
+                result,
+                requestedModel: queuedTurn.model,
+                requestedReasoningEffort: queuedTurn.reasoningEffort,
+              );
+        }
         if (returnedSessionId.isNotEmpty) {
           sendingConversationNativeSessionId = returnedSessionId;
-          conversationTurnQueue.bindAwaitingSession(
-            agentId: agent.target,
-            nativeSessionId: returnedSessionId,
-          );
         }
         if (result['ok'] == true) {
           if (returnedSessionId.isEmpty) {
-            if (sessionId.isNotEmpty) {
+            if (sessionId.isNotEmpty &&
+                conversationComposerScopeKey == queuedTurn.scopeKey) {
               conversationMarkNativeSessionPending(agent.target, sessionId);
             }
             lastError = 'native_session_id_missing_from_result';
@@ -230,10 +253,12 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
             break;
           }
           if (sessionId.isNotEmpty && returnedSessionId != sessionId) {
-            setSelectedConversationSessionId(
-              agent.target,
-              conversationSessionLoadFailedSelectionId,
-            );
+            if (conversationComposerScopeKey == queuedTurn.scopeKey) {
+              setSelectedConversationSessionId(
+                agent.target,
+                conversationSessionLoadFailedSelectionId,
+              );
+            }
             lastError = 'native_session_id_mismatch';
             recordConversationTabSendOutcome(
               agentId: agent.target,
@@ -252,10 +277,12 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
             requestedModel: queuedTurn.model,
             requestedReasoningEffort: queuedTurn.reasoningEffort,
           )) {
-            conversationMarkNativeSessionPending(
-              agent.target,
-              returnedSessionId,
-            );
+            if (conversationComposerScopeKey == queuedTurn.scopeKey) {
+              conversationMarkNativeSessionPending(
+                agent.target,
+                returnedSessionId,
+              );
+            }
             lastError = 'native_effective_settings_mismatch';
             recordConversationTabSendOutcome(
               agentId: agent.target,
@@ -286,7 +313,8 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
           if (ConversationRuntimeResultPolicy.outcomeMayBeUnknown(
             clientError,
           )) {
-            if (sessionId.isNotEmpty) {
+            if (sessionId.isNotEmpty &&
+                conversationComposerScopeKey == queuedTurn.scopeKey) {
               conversationMarkNativeSessionPending(agent.target, sessionId);
             }
           }
@@ -297,6 +325,8 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
           statusCaption = 'Agent chat';
           break;
         }
+        onAccepted?.call();
+        if (agentWorkspaceDisposed) return true;
         recordConversationTabSendOutcome(agentId: agent.target, ok: true);
         agentWorkspaceSetLocalizedStatusMessage(
           'Sent the message through the ${agent.label} runtime adapter.',
@@ -308,41 +338,64 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
         // background once the runtime has finished persisting its transcript.
         final projectionSaved = await conversationCommitTurnBoundNativeReadback(
           agentId: conversationOwnerAgentId,
+          originatingScope: queuedTurn.scopeKey,
+          originatingGroupId: queuedTurn.groupId,
+          originatingSession: selectedSession,
           nativeSessionId: returnedSessionId,
           messages: conversationStateHolder.messagesFor(queuedTurn.scopeKey),
           mergeWithSelectedSession: sessionId.isNotEmpty,
           workingDirectory: workingDirectory,
           sourcePath: selectedSession?.sourcePath.trim() ?? '',
         );
+        if (agentWorkspaceDisposed) return true;
         if (!projectionSaved) {
           agentWorkspaceSetLocalizedStatusMessage(
             '消息已发送，但本地会话记录保存失败。',
             'The message was sent, but its local conversation record could not be saved.',
           );
         }
-        finishNewConversationDraft(
+        if (sessionId.isEmpty) {
+          _moveUnsubmittedDraft(
+            queuedTurn,
+            'session:$conversationOwnerAgentId:$returnedSessionId',
+          );
+        }
+        conversationTurnQueue.bindAwaitingSession(
+          agentId: agent.target,
+          nativeSessionId: returnedSessionId,
+          scopeKey: queuedTurn.scopeKey,
+        );
+        final finishedDraft = finishNewConversationDraft(
           conversationOwnerAgentId,
           queuedTurn.newConversationDraftToken,
         );
-        unawaited(
-          reloadSelectedConversationSessionsAfterSend(
-            agent.target,
-            preferredNativeSessionId: returnedSessionId,
-          ),
-        );
-        newConversationWorkingDirectories =
-            {...newConversationWorkingDirectories}
-              ..remove(agent.target)
-              ..remove(conversationOwnerAgentId);
+        if (queuedTurn.groupId == groupNativeSessions.conversationId) {
+          unawaited(
+            reloadSelectedConversationSessionsAfterSend(
+              agent.target,
+              preferredNativeSessionId: returnedSessionId,
+            ),
+          );
+        }
+        if (finishedDraft ||
+            conversationComposerScopeKey == queuedTurn.scopeKey) {
+          newConversationWorkingDirectories =
+              {...newConversationWorkingDirectories}
+                ..remove(agent.target)
+                ..remove(conversationOwnerAgentId);
+        }
         statusCaption = 'Agent chat';
-        await clearConversationComposerAttachmentsForScope(
-          queuedTurn.scopeKey,
-          ifMatching: queuedTurn.attachments,
-        );
+        if (queuedTurn.attachments.isNotEmpty) {
+          await clearConversationComposerAttachmentsForScope(
+            queuedTurn.attachmentScopeKey,
+            ifMatching: queuedTurn.attachments,
+          );
+        }
         completedSuccessfully = true;
         break;
       }
     } on AgentDispatchStreamException catch (error) {
+      if (agentWorkspaceDisposed) return false;
       lastError = firstTerminalFailureCode.isNotEmpty
           ? firstTerminalFailureCode
           : 'native_agent_${error.failureCode}';
@@ -357,6 +410,7 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
       );
       statusCaption = 'Agent chat';
     } catch (error) {
+      if (agentWorkspaceDisposed) return false;
       lastError = firstTerminalFailureCode.isNotEmpty
           ? firstTerminalFailureCode
           : 'native_agent_transport_failed';
@@ -371,41 +425,108 @@ extension _ConversationTurnDispatch on AgentConversationMessageController {
       );
       statusCaption = 'Agent chat';
     } finally {
-      isSendingConversationMessage = false;
-      sendingConversationAgentId = '';
-      sendingConversationSessionId = '';
-      sendingConversationNativeSessionId = '';
-      sendingConversationTurnId = '';
-      _clearPersistentTurn();
       if (!agentWorkspaceDisposed) {
+        _sendCompleted = completedSuccessfully;
+        _sendingScopeKey = '';
+        isSendingConversationMessage = false;
+        sendingConversationAgentId = '';
+        sendingConversationSessionId = '';
+        sendingConversationNativeSessionId = '';
+        sendingConversationTurnId = '';
+        _clearPersistentTurn();
         agentWorkspaceNotifyConversationStructureChanged();
         agentWorkspaceNotifyStateChanged();
         conversationAttentionContextChanged();
-      }
-      if (agentWorkspaceDisposed) {
-        // Disposal already cleared the queue; nothing to drain or report.
-      } else if (completedSuccessfully ||
-          conversationTurnCancellationRequested) {
-        // A completed turn drains its follow-ups. A cancelled turn stops only
-        // itself: the cancel already cleared the queue, so anything enqueued
-        // afterwards is new user intent and must still drain instead of being
-        // discarded by the cancelled turn's teardown.
-        _scheduleNextConversationTurn();
-      } else if (!conversationTurnQueue.isEmpty) {
-        // The turn failed. Pending messages cannot keep sending on a session
-        // whose last turn did not complete, so the queue is dropped — but
-        // never silently: the user must see exactly how many messages were
-        // discarded.
-        final droppedCount = conversationTurnQueue.length;
-        conversationTurnQueue.clear();
-        agentWorkspaceSetLocalizedStatusMessage(
-          '发送未完成，队列中的 $droppedCount 条消息已丢弃。',
-          'The send did not complete. $droppedCount queued '
-              '${droppedCount == 1 ? 'message was' : 'messages were'} dropped.',
+        _finishConversationQueue(
+          completedSuccessfully || conversationTurnCancellationRequested,
         );
-        statusCaption = 'Agent chat';
-        agentWorkspaceNotifyStateChanged();
       }
+    }
+    return completedSuccessfully;
+  }
+
+  void _moveUnsubmittedDraft(ConversationQueuedTurn turn, String target) {
+    final source = turn.scopeKey;
+    final signals = conversationPresentationSignals;
+    if (source == target ||
+        signals.composerDraftFor(target).isNotEmpty ||
+        signals.composerAttachmentsFor(target).isNotEmpty ||
+        signals.composerAttachmentStatusFor(target).isNotEmpty) {
+      return;
+    }
+    final draft = signals.composerDraftFor(source);
+    if (draft.isNotEmpty) {
+      signals.replaceComposerDraft(target, draft);
+      signals.replaceComposerDraft(source, '');
+    }
+    final attachments = signals.composerAttachmentsFor(source);
+    final submitted = {
+      for (final item in turn.attachments) item.id,
+      for (final item in conversationTurnQueue.pendingAttachments(source))
+        item.id,
+    };
+    final unsent = attachments
+        .where((item) => !submitted.contains(item.id))
+        .toList();
+    if (unsent.isNotEmpty) {
+      signals.replaceComposerAttachments(target, unsent);
+      signals.replaceComposerAttachments(source, [
+        for (final item in attachments)
+          if (submitted.contains(item.id)) item,
+      ]);
+    }
+    final status = signals.composerAttachmentStatusFor(source);
+    if (status.isNotEmpty) {
+      signals.replaceComposerAttachmentStatus(target, status);
+      signals.replaceComposerAttachmentStatus(source, '');
+    }
+  }
+
+  void _restoreUnsentQueue({String? cancelledScope}) {
+    final signals = conversationPresentationSignals;
+    final texts = <String, List<String>>{};
+    while (!conversationTurnQueue.isEmpty) {
+      final turn = conversationTurnQueue.removeFirst()!;
+      if (turn.scopeKey == cancelledScope) continue;
+      if (turn.text.isNotEmpty) {
+        (texts[turn.scopeKey] ??= []).add(turn.text);
+      }
+      if (turn.attachments.isNotEmpty &&
+          signals.composerAttachmentsFor(turn.scopeKey).isEmpty) {
+        signals.replaceComposerAttachments(turn.scopeKey, turn.attachments);
+      }
+    }
+    for (final entry in texts.entries) {
+      final current = signals.composerDraftFor(entry.key);
+      signals.replaceComposerDraft(
+        entry.key,
+        [...entry.value, if (current.isNotEmpty) current].join('\n'),
+      );
+    }
+  }
+
+  void _finishConversationQueue(bool canContinue) {
+    if (agentWorkspaceDisposed) return;
+    if (canContinue) {
+      // A completed turn drains its follow-ups. A cancelled turn stops only
+      // itself: the cancel already cleared the queue, so anything enqueued
+      // afterwards is new user intent and must still drain instead of being
+      // discarded by the cancelled turn's teardown.
+      _scheduleNextConversationTurn();
+    } else if (!conversationTurnQueue.isEmpty) {
+      // The turn failed. Pending messages cannot keep sending on a session
+      // whose last turn did not complete, so the queue is dropped — but
+      // never silently: the user must see exactly how many messages were
+      // discarded.
+      final droppedCount = conversationTurnQueue.length;
+      _restoreUnsentQueue();
+      agentWorkspaceSetLocalizedStatusMessage(
+        '发送未完成，已丢弃 $droppedCount 个排队请求，未发送的内容已恢复到草稿。',
+        'The send did not complete. $droppedCount queued '
+            '${droppedCount == 1 ? 'message was' : 'messages were'} returned to drafts.',
+      );
+      statusCaption = 'Agent chat';
+      agentWorkspaceNotifyStateChanged();
     }
   }
 

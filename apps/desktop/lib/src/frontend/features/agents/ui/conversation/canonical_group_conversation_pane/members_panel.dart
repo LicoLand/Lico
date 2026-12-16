@@ -53,6 +53,8 @@ class CanonicalGroupMembersPanel extends StatelessWidget {
     this.selfMascotId,
     this.onSelfMascotChanged,
     this.memberSessionCounts = const {},
+    this.availableTargets = const [],
+    this.onAddMember,
     this.width = canonicalGroupMembersPanelExtent,
   });
 
@@ -76,6 +78,12 @@ class CanonicalGroupMembersPanel extends StatelessWidget {
   /// In-group session counts keyed by agent id for the card's facts grid.
   final Map<String, int> memberSessionCounts;
 
+  /// All discovered targets for picking a new member to add to the group.
+  final List<TargetCandidate> availableTargets;
+
+  /// Invoked when the user picks an agent from the Add Member menu.
+  final ValueChanged<TargetCandidate>? onAddMember;
+
   /// Drag-adjustable panel width from the pane's edge handle.
   final double width;
 
@@ -98,6 +106,13 @@ class CanonicalGroupMembersPanel extends StatelessWidget {
       for (final membership in conversation.activeAgentMemberships)
         membership.principal.agentId: membership,
     };
+    final addableTargets = [
+      for (final target in availableTargets)
+        if (target.isConversationAgent &&
+            target.canRelayRuntime &&
+            !membershipsByAgentId.containsKey(target.target))
+          target,
+    ];
     final count = (owner == null ? 0 : 1) + targets.length;
     return SizedBox(
       key: const Key('canonical-group-members-panel'),
@@ -131,6 +146,53 @@ class CanonicalGroupMembersPanel extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (conversation.group &&
+                        onAddMember != null &&
+                        addableTargets.isNotEmpty)
+                      PopupMenuButton<TargetCandidate>(
+                        key: const Key('canonical-group-members-add'),
+                        tooltip: strings.isChinese ? '添加成员' : 'Add member',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 24,
+                          minHeight: 24,
+                        ),
+                        iconSize: 16,
+                        icon: Icon(
+                          Icons.person_add_alt_1_outlined,
+                          size: 15,
+                          color: colors.textMuted,
+                        ),
+                        onSelected: onAddMember,
+                        itemBuilder: (context) => [
+                          for (final target in addableTargets)
+                            PopupMenuItem<TargetCandidate>(
+                              key: Key(
+                                'canonical-group-members-add-${target.target}',
+                              ),
+                              value: target,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  MessagingAgentAvatar(
+                                    target: target,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      agentConversationTargetDisplayName(
+                                        target,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
                     if (onCollapse != null)
                       Tooltip(
                         message: strings.hideGroupMembers,

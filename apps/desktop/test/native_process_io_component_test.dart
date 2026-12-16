@@ -240,6 +240,42 @@ sleep 60
     );
     expect(exitCode, isNot(0));
   });
+
+  test(
+    'runCliWithStdin preserves structured JSON failure on non-zero exit',
+    () async {
+      if (Platform.isWindows) {
+        return;
+      }
+      final directory = await Directory.systemTemp.createTemp(
+        'bounded-native-err-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final executable = File('${directory.path}/sidecar');
+      await executable.writeAsString(r'''#!/bin/sh
+printf '{"ok":false,"error":{"code":"invalid_invitation"}}'
+exit 1
+''');
+      expect((await Process.run('chmod', ['+x', executable.path])).exitCode, 0);
+      final processIo = BoundedNativeProcessIo(
+        processContext: _LiveProcessContext(executable),
+        commandExecutor: _StaticExecutor(const {}),
+        stdioRpcTransport: _FakeStdioTransport(),
+        persistentStdioRpcEnabled: false,
+      );
+
+      final result = await processIo.runCliWithStdin(const [
+        'network',
+        'enroll',
+        '--stdin-json',
+        'true',
+      ], '{}');
+      expect(result, {
+        'ok': false,
+        'error': {'code': 'invalid_invitation'},
+      });
+    },
+  );
 }
 
 class _StaticExecutor implements NativeCommandExecutor {

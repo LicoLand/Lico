@@ -1351,7 +1351,9 @@ String _activeModelName({
   required String selectedModel,
 }) {
   final trimmed = selectedModel.trim();
-  return trimmed.isNotEmpty && modelOptions.contains(trimmed) ? trimmed : '';
+  return TargetCandidate.matchesDiscoveredModel(trimmed, modelOptions)
+      ? trimmed
+      : '';
 }
 
 /// Capsule and menu-row text for the runtime model. An empty selection shows

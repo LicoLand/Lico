@@ -175,7 +175,7 @@ final class AgentConversationPaneActions {
   final ValueChanged<String> onReasoningEffortChanged;
   final ValueChanged<String>? onPermissionModeChanged;
   final ValueChanged<String> onDraftChanged;
-  final Future<bool> Function(String) onSend;
+  final Future<bool?> Function(String) onSend;
   final Future<void> Function()? onCancel;
   final ValueChanged<String> onSelectSession;
   final VoidCallback? onNewConversation;

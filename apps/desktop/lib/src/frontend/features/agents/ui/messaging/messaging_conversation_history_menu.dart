@@ -37,6 +37,8 @@ Future<void> showMessagingConversationHistoryMenu({
   required ValueChanged<String> onSelect,
   VoidCallback? onNewConversation,
   bool Function(AgentConversationSession session)? runningFor,
+  bool hasMore = false,
+  VoidCallback? onLoadMore,
   Key? menuKey,
 }) {
   final navigator = Navigator.of(context, rootNavigator: false);
@@ -52,6 +54,8 @@ Future<void> showMessagingConversationHistoryMenu({
       onSelect: onSelect,
       onNewConversation: onNewConversation,
       runningFor: runningFor,
+      hasMore: hasMore,
+      onLoadMore: onLoadMore,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       menuKey: menuKey,
       treatment: treatment,
@@ -150,6 +154,8 @@ final class _MessagingConversationHistoryRoute extends PopupRoute<void> {
     required this.onSelect,
     required this.onNewConversation,
     required this.runningFor,
+    required this.hasMore,
+    required this.onLoadMore,
     required this.barrierLabel,
     required this.treatment,
     required this.typography,
@@ -162,6 +168,8 @@ final class _MessagingConversationHistoryRoute extends PopupRoute<void> {
   final ValueChanged<String> onSelect;
   final VoidCallback? onNewConversation;
   final bool Function(AgentConversationSession session)? runningFor;
+  final bool hasMore;
+  final VoidCallback? onLoadMore;
   final Key? menuKey;
   final LicoSelectionTreatment treatment;
 
@@ -225,6 +233,8 @@ final class _MessagingConversationHistoryRoute extends PopupRoute<void> {
                           onNewConversation!();
                         },
                   runningFor: runningFor,
+                  hasMore: hasMore,
+                  onLoadMore: onLoadMore,
                 ),
               ),
             ),
@@ -286,6 +296,8 @@ final class _HistoryMenuBody extends StatelessWidget {
     required this.onSelect,
     required this.onNewConversation,
     required this.runningFor,
+    required this.hasMore,
+    required this.onLoadMore,
   });
 
   final List<AgentConversationSession> sessions;
@@ -293,6 +305,8 @@ final class _HistoryMenuBody extends StatelessWidget {
   final ValueChanged<String> onSelect;
   final VoidCallback? onNewConversation;
   final bool Function(AgentConversationSession session)? runningFor;
+  final bool hasMore;
+  final VoidCallback? onLoadMore;
 
   @override
   Widget build(BuildContext context) {
@@ -338,7 +352,47 @@ final class _HistoryMenuBody extends StatelessWidget {
                     onTap: () => onSelect(session.id),
                   ),
               },
+          if (hasMore && onLoadMore != null)
+            _HistoryLoadMoreRow(
+              onPressed: () {
+                Navigator.of(context).pop();
+                onLoadMore!();
+              },
+            ),
         ],
+      ),
+    );
+  }
+}
+
+final class _HistoryLoadMoreRow extends StatelessWidget {
+  const _HistoryLoadMoreRow({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.licoColors;
+    final strings = LicoStrings.of(context);
+    return InkWell(
+      key: const Key('messaging-conversation-history-load-more'),
+      onTap: onPressed,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        child: Row(
+          children: [
+            Icon(Icons.expand_more_rounded, size: 15, color: colors.accent),
+            const SizedBox(width: 8),
+            Text(
+              strings.isChinese ? '加载更多对话' : 'Load more',
+              style: TextStyle(
+                color: colors.accent,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

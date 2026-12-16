@@ -1,15 +1,16 @@
 import 'package:licoup/src/contracts/agent_product_identity.dart';
 
-/// Well-known [TargetCandidate.status] values. Membership-synthesized
-/// candidates use [synthesizedMembership] to mark that the native side does
-/// not project per-membership runtime readiness; they are never reported as
-/// detected/available from an installed binary.
+/// Well-known [TargetCandidate.status] values. Synthesized candidates use
+/// [synthesizedMembership] or [synthesizedHistory] to mark that the native
+/// side did not produce a runtime probe for them; they are never reported
+/// as detected/available from an installed binary.
 class TargetCandidateStatus {
   static const String detected = 'detected';
   static const String unavailable = 'unavailable';
   static const String pending = 'pending';
   static const String invalid = 'invalid';
   static const String synthesizedMembership = 'membership-unverified';
+  static const String synthesizedHistory = 'history-unverified';
 }
 
 class TargetCandidate {
@@ -59,6 +60,22 @@ class TargetCandidate {
        supportedActions = supportedActions ?? const [],
        runtimeConnection = Map.unmodifiable(runtimeConnection ?? const {}),
        modelCatalog = modelCatalog ?? const {};
+
+  /// Placeholder for an Agent whose local session catalog is already loaded
+  /// while target discovery has not yet projected a runtime candidate. The
+  /// [TargetCandidateStatus.synthesizedHistory] marker keeps it honest: it
+  /// is never detected, configured or runnable until the scan resolves the
+  /// real identity.
+  factory TargetCandidate.synthesizedHistory(String agentId) => TargetCandidate(
+    target: agentId,
+    label: agentId,
+    kind: 'cli',
+    status: TargetCandidateStatus.synthesizedHistory,
+    configured: false,
+    confidence: 0,
+    adapterStatus: 'unknown',
+    scanSource: 'native-history',
+  );
 
   bool supportsAction(String action) {
     return supportedActions.contains(action);
@@ -163,6 +180,21 @@ class TargetCandidate {
 
   static String composeFusionModelId(String lead, String sidekick) {
     return 'fusion-$lead-sidekick-$sidekick';
+  }
+
+  /// True when [model] matches either a single discovered option or a valid
+  /// dual-model fusion id whose distinct lead and sidekick both exist in
+  /// [options].
+  static bool matchesDiscoveredModel(String model, Iterable<String> options) {
+    final normalized = model.trim();
+    if (normalized.isEmpty) return false;
+    final optionSet = options is Set<String> ? options : options.toSet();
+    if (optionSet.contains(normalized)) return true;
+    final fusion = parseFusionModelId(normalized);
+    return fusion != null &&
+        fusion.lead != fusion.sidekick &&
+        optionSet.contains(fusion.lead) &&
+        optionSet.contains(fusion.sidekick);
   }
 
   /// Host-local presence used by Agent Hub: a detected/configured/available

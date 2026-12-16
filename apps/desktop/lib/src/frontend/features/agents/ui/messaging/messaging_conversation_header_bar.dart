@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_window_drag_region.dart';
 
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_header_directive_controls.dart';
 import 'package:licoup/src/frontend/layout/layout_destination_presentation.dart';
@@ -114,35 +115,45 @@ final class MessagingConversationHeaderBar extends StatelessWidget {
       ),
       child: ColoredBox(
         color: fill,
-        child: Padding(
-          // While the native lights sit inside this detail card (sidebar
-          // pinned right), the identity capsule yields the cluster zone.
-          padding: EdgeInsets.only(
-            left:
-                18 +
-                (MessagingTrafficLightLeadingClearance.maybeOf(
-                      context,
-                    )?.leadingExtent ??
-                    0),
-            right: 18,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: switcherTriggerKey == null
-                      ? identity
-                      : MessagingHeaderSwitcherTrigger(
-                          triggerKey: switcherTriggerKey!,
-                          identity: identity,
-                        ),
-                ),
+        child: Stack(
+          children: [
+            const Positioned.fill(
+              child: LicoWindowDragRegion(child: SizedBox.expand()),
+            ),
+            Padding(
+              // While the native lights sit inside this detail card (sidebar
+              // pinned right), the identity capsule yields the cluster zone.
+              padding: EdgeInsets.only(
+                left:
+                    18 +
+                    (MessagingTrafficLightLeadingClearance.maybeOf(
+                          context,
+                        )?.leadingExtent ??
+                        0),
+                right: 18,
               ),
-              if (actions.isNotEmpty) ...[const SizedBox(width: 8), ...actions],
-              const MessagingHeaderCollapseControl(),
-            ],
-          ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: switcherTriggerKey == null
+                          ? identity
+                          : MessagingHeaderSwitcherTrigger(
+                              triggerKey: switcherTriggerKey!,
+                              identity: identity,
+                            ),
+                    ),
+                  ),
+                  if (actions.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    ...actions,
+                  ],
+                  const MessagingHeaderCollapseControl(),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

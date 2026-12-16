@@ -19,6 +19,7 @@ import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_glass
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_group_mosaic_avatar.dart';
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_member_profile_card.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shell/panel_recovery.dart';
 import 'package:licoup/src/frontend/layout/layout_destination_presentation.dart';
 import 'package:licoup/src/frontend/shared/client_platform_ports.dart';
 import 'package:licoup/src/frontend/shared/mascot/mascot_catalog.dart';
@@ -62,6 +63,7 @@ class MessagingContactList extends StatefulWidget {
     this.onRefresh,
     this.runningFor,
     this.groupConversations = const [],
+    this.activeGroupSeats = 0,
     this.directConversations = const [],
     this.selectedGroupConversationId = '',
     this.onSelectGroupConversation,
@@ -110,6 +112,7 @@ class MessagingContactList extends StatefulWidget {
   final VoidCallback? onRefresh;
   final bool Function(AgentConversationSession session)? runningFor;
   final List<ClientConversationSummary> groupConversations;
+  final int activeGroupSeats;
 
   /// Direct (non-group) canonical Conversations — Profile persona chats —
   /// rendered as mascot-avatar contact rows. They belong to the Agents
@@ -220,6 +223,8 @@ class _MessagingContactListState extends State<MessagingContactList> {
     final totals = <String, int>{
       for (final conversation in widget.groupConversations)
         conversation.id: conversation.eventCount,
+      for (final conversation in widget.directConversations)
+        conversation.id: conversation.eventCount,
     };
     for (final entry in _entries()) {
       for (final session in entry.sessions) {
@@ -329,6 +334,12 @@ class _MessagingContactListState extends State<MessagingContactList> {
     final groupId = widget.selectedGroupConversationId;
     if (groupId.isNotEmpty) {
       for (final conversation in widget.groupConversations) {
+        if (conversation.id == groupId) {
+          _markSeen(conversation.id, conversation.eventCount);
+          return;
+        }
+      }
+      for (final conversation in widget.directConversations) {
         if (conversation.id == groupId) {
           _markSeen(conversation.id, conversation.eventCount);
           return;
@@ -470,6 +481,34 @@ class _MessagingContactListState extends State<MessagingContactList> {
         groups.add(_MessagingContactGroup(name, [target]));
       } else {
         groups[index].members.add(target);
+      }
+    }
+    // Agents whose local session catalog is already loaded still earn a
+    // contact row while discovery is scanning: native history never waits
+    // for target detection. The placeholder member carries the
+    // history-unverified status so the brand renders undetected until the
+    // scan resolves the real candidate.
+    final coveredAgentIds = <String>{
+      for (final group in groups)
+        for (final member in group.members) ...[member.id, member.target],
+    };
+    for (final catalogEntry in widget.sessionsByAgent.entries) {
+      final agentId = catalogEntry.key.trim();
+      if (agentId.isEmpty ||
+          coveredAgentIds.contains(agentId) ||
+          catalogEntry.value.isEmpty) {
+        continue;
+      }
+      final member = TargetCandidate.synthesizedHistory(agentId);
+      if (!member.visibleInClient) continue;
+      final name = agentConversationTargetDisplayName(member);
+      final key = name.toLowerCase();
+      final index = indexByName[key];
+      if (index == null) {
+        indexByName[key] = groups.length;
+        groups.add(_MessagingContactGroup(name, [member]));
+      } else {
+        groups[index].members.add(member);
       }
     }
     return groups;
@@ -716,7 +755,13 @@ class _MessagingContactListState extends State<MessagingContactList> {
               // The top slot is reserved for list-level work — an agent
               // discovery scan. One conversation loading marks only its own
               // row; the right pane keeps the spinner for opened content.
-              refreshing: widget.scanning,
+              refreshing:
+                  widget.scanning &&
+                  (widget.targets.isNotEmpty ||
+                      widget.sessionsByAgent.values.any(
+                        (sessions) => sessions.isNotEmpty,
+                      )) &&
+                  _effectiveFilter != _MessagingConversationFilter.groups,
               child: ValueListenableBuilder(
                 valueListenable: conversationProfiles,
                 builder: (context, profiles, child) => _sidebarBody(),
@@ -782,6 +827,7 @@ class _MessagingContactListState extends State<MessagingContactList> {
   }
 
   Widget _contactListBody() {
+    final strings = LicoStrings.of(context);
     final filter = _effectiveFilter;
     final listItems = _combinedItems(_entries())
         .where(
@@ -798,7 +844,29 @@ class _MessagingContactListState extends State<MessagingContactList> {
         ? const <ClientConversationSummary>[]
         : _archivedContinuityChildren;
     if (listItems.isEmpty && archivedChildren.isEmpty) {
-      if (filter == _MessagingConversationFilter.groups) {
+      final groupsOnly = filter == _MessagingConversationFilter.groups;
+      final recovery = PanelRecovery.maybeOf(context);
+      final placeholder = recovery?.emptyPlaceholder(
+        context,
+        groupsOnly: groupsOnly,
+      );
+      if (placeholder != null) {
+        return ListView(
+          physics: messagingListScrollPhysics,
+          padding: const EdgeInsets.fromLTRB(18, 24, 18, 12),
+          children: [
+            if (recovery?.footer == null)
+              Text(
+                placeholder,
+                style: TextStyle(
+                  color: context.licoColors.textMuted,
+                  fontSize: 12.5,
+                ),
+              ),
+          ],
+        );
+      }
+      if (groupsOnly) {
         return const _MessagingNoGroupsEmpty();
       }
       return _MessagingContactListEmpty(
@@ -863,8 +931,12 @@ class _MessagingContactListState extends State<MessagingContactList> {
                   conversation.eventCount,
                   activityAtUnixMs: conversation.updatedAtUnixMs,
                 ),
-                onAvatarTap: (rect) =>
-                    _openGroupProfile(context, conversation, rect),
+                onAvatarTap: widget.onSelectGroupConversation == null
+                    ? null
+                    : (_) {
+                        _markSeen(conversation.id, conversation.eventCount);
+                        widget.onSelectGroupConversation!(conversation.id);
+                      },
                 onTap: widget.onSelectGroupConversation == null
                     ? null
                     : () {
@@ -899,6 +971,11 @@ class _MessagingContactListState extends State<MessagingContactList> {
                 widget.targets,
               ),
               hasLocalOwner: conversation.hasLocalOwner,
+              subtitleLabel:
+                  conversation.id == widget.selectedGroupConversationId &&
+                      widget.activeGroupSeats > 0
+                  ? strings.dynamicRoomActiveStage(widget.activeGroupSeats)
+                  : strings.dynamicRoomSidebarSubtitle,
               selected: conversation.id == widget.selectedGroupConversationId,
               loading: conversation.id == widget.loadingGroupConversationId,
               unreadCount: _unreadFor(
@@ -1363,6 +1440,7 @@ class _MessagingCanonicalGroupRow extends StatelessWidget {
                                 ),
                               ],
                               if (memberTagLabel != '' &&
+                                  resolvedMemberCount > 2 &&
                                   nameConstraints.maxWidth >= 96) ...[
                                 const SizedBox(width: 6),
                                 ramp.memberCountAsText
@@ -1710,11 +1788,6 @@ class _MessagingContactListEmpty extends StatelessWidget {
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          strings.messagingEmptyConversationGuide,
-          style: TextStyle(color: colors.textMuted, fontSize: 12),
         ),
       ],
     );

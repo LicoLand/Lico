@@ -27,10 +27,7 @@ const nameFor = (target) => `licoup-${version}-${target}.tar.gz`;
 const api = `https://api.github.com/repos/LicoLand/LicoUp-CLI/releases/tags/v${version}`;
 const downloadBase = `https://github.com/LicoLand/LicoUp-CLI/releases/download/v${version}/`;
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const keys = ["offline-root-2026-08-r2", "online-channel-stable-2026-08-r2"].map((keyId) => ({
-  keyId,
-  ...generateKeyPairSync("ed25519"),
-}));
+const defaultKeyIds = ["offline-root-fixture", "online-channel-stable-fixture"];
 
 function tarMember(name, value) {
   const bytes = Buffer.from(value);
@@ -42,7 +39,8 @@ function tarMember(name, value) {
   return record;
 }
 
-function fixture(t, { shipped = [mac], contract = {} } = {}) {
+function fixture(t, { shipped = [mac], contract = {}, keyIds = defaultKeyIds } = {}) {
+  const keys = keyIds.map((keyId) => ({ keyId, ...generateKeyPairSync("ed25519") }));
   const repositoryRoot = mkdtempSync(path.join(os.tmpdir(), "cli-release-test-"));
   t.after(() => rmSync(repositoryRoot, { force: true, recursive: true }));
   const tools = path.join(repositoryRoot, "tools");
@@ -264,10 +262,37 @@ test("invalid Desktop versions and unsupported hosts fail before network access"
   assert.deepEqual(f.requests, []);
 });
 
+test("accepts either trusted rotation in any order, but only one key per required role", async (t) => {
+  const f = fixture(t, {
+    keyIds: ["offline-root", "offline-root-next", "online-channel-stable-next", "unrelated"],
+  });
+  for (const indices of [[2, 1], [0, 2]]) {
+    f.publish((entries) => indices.map((index) => entries[index]));
+    assert.equal((await stageCliRelease(f.options)).digestVerified, true);
+  }
+  for (const indices of [[0, 1], [0, 3], [1, 2, 3]]) {
+    const requests = f.requests.length;
+    f.publish((entries) => indices.map((index) => entries[index]));
+    await assert.rejects(stageCliRelease(f.options), { code: "cli_release_signature_invalid" });
+    assert.equal(f.requests.length, requests + 2);
+  }
+});
+
+test("rejects a key document missing either signing role before network access", async (t) => {
+  for (const keyIds of [["offline-root"], ["offline-rooted", "online-channel-stable"]]) {
+    const f = fixture(t, { keyIds });
+    await assert.rejects(stageCliRelease(f.options), { code: "cli_release_keys_invalid" });
+    assert.deepEqual(f.requests, []);
+  }
+});
+
 test("rejects missing, duplicated and invalid role signatures", async (t) => {
   for (const mutate of [
     ([offline]) => [offline],
     ([offline]) => [offline, offline],
+    ([offline, online]) => [offline, { ...online, keyId: "online-channel-stable-unknown" }],
+    ([offline, online]) => [offline, { ...online, keyId: null }],
+    ([offline]) => [offline, null],
     ([offline, online]) => [offline, { ...online, signature: offline.signature }],
   ]) {
     const f = fixture(t);

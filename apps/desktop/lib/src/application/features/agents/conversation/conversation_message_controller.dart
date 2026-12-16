@@ -24,6 +24,9 @@ mixin AgentConversationMessageController
         AgentConversationSessionController,
         AgentConversationLiveProjectionController {
   bool _reattachingActiveConversationTurn = false;
+  String _sendingScopeKey = '';
+  int _sendGeneration = 0;
+  bool _sendCompleted = false;
   String _persistentTurnHandle = '';
   String _persistentConversationId = '';
   int _persistentTurnCursor = 0;
@@ -64,6 +67,14 @@ mixin AgentConversationMessageController
     final persistent =
         conversationGateway as PersistentAgentConversationGateway;
     final selected = selectedConversationSession;
+    if (selectedConversationAgentId != agentId ||
+        selectedConversationSessionId.trim() != sessionId ||
+        preparingNewConversation) {
+      return false;
+    }
+    final scopeKey = conversationComposerScopeKey;
+    final groupId = groupNativeSessions.conversationId;
+    final submission = conversationTurnSubmissionSequence;
     final nativeSessionId = selected?.nativeSessionId.trim() ?? '';
     final scopedSession = nativeSessionId.isNotEmpty
         ? nativeSessionId
@@ -77,26 +88,45 @@ mixin AgentConversationMessageController
     } on Object {
       return false;
     }
-    if (active.length != 1 || agentWorkspaceDisposed) return false;
+    if (active.length != 1 ||
+        agentWorkspaceDisposed ||
+        _reattachingActiveConversationTurn ||
+        isSendingConversationMessage ||
+        conversationTurnSubmissionSequence != submission ||
+        groupNativeSessions.conversationId != groupId ||
+        conversationComposerScopeKey != scopeKey) {
+      return false;
+    }
     final turn = active.single;
     final handle = (turn['turnHandle'] ?? '').toString().trim();
     final conversationId = (turn['conversationId'] ?? '').toString().trim();
-    if (handle.isEmpty || conversationId.isEmpty) return false;
+    final recoveredSession = (turn['sessionId'] ?? scopedSession)
+        .toString()
+        .trim();
+    if (handle.isEmpty ||
+        conversationId.isEmpty ||
+        recoveredSession.isEmpty ||
+        recoveredSession != scopedSession) {
+      return false;
+    }
 
     _reattachingActiveConversationTurn = true;
+    _sendGeneration++;
+    _sendCompleted = false;
+    _sendingScopeKey = scopeKey;
+    conversationTurnCancellationRequested = false;
     _persistentTurnHandle = handle;
     _persistentConversationId = conversationId;
     _persistentTurnCursor = 0;
     isSendingConversationMessage = true;
     sendingConversationAgentId = agentId;
     sendingConversationSessionId = sessionId;
-    sendingConversationNativeSessionId = (turn['sessionId'] ?? scopedSession)
-        .toString()
-        .trim();
+    sendingConversationNativeSessionId = recoveredSession;
     sendingConversationTurnId = (turn['turnId'] ?? '').toString().trim();
-    final scopeKey = conversationComposerScopeKey;
     agentWorkspaceNotifyStateChanged();
     var attached = false;
+    var completed = false;
+    var failed = false;
     try {
       await for (final event in persistent.attachActiveTurn(
         turnHandle: handle,
@@ -104,8 +134,12 @@ mixin AgentConversationMessageController
         afterCursor: _persistentTurnCursor,
       )) {
         attached = true;
-        _capturePersistentTurn(event);
         final eventSession = event.sessionId.trim();
+        if (eventSession.isNotEmpty && eventSession != recoveredSession) {
+          failed = true;
+          continue;
+        }
+        _capturePersistentTurn(event);
         final eventTurn = event.turnId.trim();
         if (eventSession.isNotEmpty) {
           sendingConversationNativeSessionId = eventSession;
@@ -126,32 +160,40 @@ mixin AgentConversationMessageController
           );
         }
         final terminal = event.payload['terminalTransition'];
+        if (event.kind == 'dispatch.turn.completed') {
+          if (completed || event.payload['ok'] != true) failed = true;
+          completed = true;
+        }
+        if (event.kind == 'dispatch.turn.failed') failed = true;
         if (terminal is Map && terminal['kind'] == 'failed') {
+          failed = true;
           lastError = (terminal['code'] ?? '').toString();
         }
       }
     } on AgentDispatchStreamException {
+      failed = true;
       // Observer disconnect is detach. The persisted native terminal remains
       // the only failure authority and is recovered by the normal reload.
     } on Object {
+      failed = true;
       // Same rule for an untyped transport closure: do not invent failure.
     } finally {
       _reattachingActiveConversationTurn = false;
+      _sendCompleted = completed && !failed;
+      _sendingScopeKey = '';
       isSendingConversationMessage = false;
       sendingConversationAgentId = '';
       sendingConversationSessionId = '';
       sendingConversationNativeSessionId = '';
       sendingConversationTurnId = '';
       _clearPersistentTurn();
+      _finishConversationQueue(_sendCompleted);
       agentWorkspaceNotifyStateChanged();
     }
     if (attached && !agentWorkspaceDisposed) {
       // Only a session the catalog does not know yet justifies a foreground
       // refresh; reattaching to an already-listed conversation must not churn
       // the sidebar after every send.
-      final recoveredSession = (turn['sessionId'] ?? scopedSession)
-          .toString()
-          .trim();
       final catalogKnowsSession = groupNativeSessions.conversationId.isNotEmpty
           ? groupNativeSessions.resolve(agentId, recoveredSession) != null
           : (conversationSessionsByAgent[agentId] ??
@@ -170,6 +212,7 @@ mixin AgentConversationMessageController
 
   Future<bool> sendConversationMessage(
     String text, {
+    void Function()? onAccepted,
     List<String> allowedTools = const <String>[],
     List<ConversationAttachment>? attachmentOverride,
   }) async {
@@ -264,13 +307,13 @@ mixin AgentConversationMessageController
     }
     // The message is committed to dispatch: clear only this conversation's
     // composer draft, leaving every other conversation's draft untouched.
-    clearConversationComposerDraft();
+    if (onAccepted == null) clearConversationComposerDraft();
     if (isSendingConversationMessage) {
-      await _steerOrEnqueueConversationTurn(turn);
-      return ConversationRuntimeResultPolicy.submissionConsumed(lastError);
+      final accepted = await _steerOrEnqueueConversationTurn(turn);
+      if (accepted) onAccepted?.call();
+      return accepted;
     }
-    await _sendConversationTurn(turn);
-    return lastError.isEmpty;
+    return _sendConversationTurn(turn, onAccepted: onAccepted);
   }
 
   /// Resend the last permission-denied turn with the denied tool allowed
@@ -336,7 +379,13 @@ mixin AgentConversationMessageController
       conversationOwnerAgentId,
     );
     final startsNewConversation = newConversationDraftToken.isNotEmpty;
-    final activeNativeSession = sendingConversationAgentId == agent.target
+    final scopeKey = conversationComposerScopeKey;
+    final sameScope =
+        isSendingConversationMessage && _sendingScopeKey == scopeKey;
+    final activeNativeSession =
+        sameScope &&
+            (!scopeKey.startsWith('new:') ||
+                conversationTurnCancellationRequested)
         ? sendingConversationNativeSessionId.trim()
         : '';
     final selectedNativeSession = startsNewConversation
@@ -367,7 +416,7 @@ mixin AgentConversationMessageController
       submissionId: ++conversationTurnSubmissionSequence,
       agent: agent,
       text: messageText,
-      session: session,
+      session: startsNewConversation ? null : session,
       nativeSessionId: nativeSessionId,
       workingDirectory: workingDirectory,
       model: model,
@@ -380,11 +429,11 @@ mixin AgentConversationMessageController
       participantRole: participantRole,
       newConversationDraftToken: newConversationDraftToken,
       awaitActiveSession:
-          isSendingConversationMessage &&
-          sendingConversationAgentId == agent.target &&
-          nativeSessionId.isEmpty,
+          nativeSessionId.isEmpty &&
+          (sameScope || conversationTurnQueue.hasPendingScope(scopeKey)),
       allowedTools: allowedTools,
-      scopeKey: conversationComposerScopeKey,
+      scopeKey: scopeKey,
+      groupId: groupNativeSessions.conversationId,
       attachments: attachments,
     );
   }
@@ -416,7 +465,7 @@ mixin AgentConversationMessageController
     );
   }
 
-  Future<void> _steerOrEnqueueConversationTurn(
+  Future<bool> _steerOrEnqueueConversationTurn(
     ConversationQueuedTurn turn,
   ) async {
     final activeNativeSessionId = sendingConversationNativeSessionId.trim();
@@ -429,9 +478,9 @@ mixin AgentConversationMessageController
         turn.nativeSessionId == activeNativeSessionId;
     final canSteerWithoutAttachments = canSteer && turn.attachments.isEmpty;
     if (!canSteerWithoutAttachments) {
-      _enqueueConversationTurn(turn);
-      return;
+      return _enqueueConversationTurn(turn);
     }
+    final generation = _sendGeneration;
     final persistent = conversationGateway is PersistentAgentConversationGateway
         ? conversationGateway as PersistentAgentConversationGateway
         : null;
@@ -459,7 +508,7 @@ mixin AgentConversationMessageController
               runtimeConnection: turn.agent.runtimeConnection,
             ),
           );
-    if (agentWorkspaceDisposed) return;
+    if (agentWorkspaceDisposed) return false;
     if (result.ok) {
       agentWorkspaceSetLocalizedStatusMessage(
         'Steered the active ${turn.agent.label} reply through its native channel.',
@@ -467,11 +516,19 @@ mixin AgentConversationMessageController
       );
       statusCaption = 'Agent chat';
       agentWorkspaceNotifyStateChanged();
-      return;
+      return true;
     }
     if (_steerFailureAllowsQueueFallback(result.failureCode)) {
-      _enqueueConversationTurn(turn);
-      return;
+      if (generation != _sendGeneration ||
+          conversationTurnCancellationRequested ||
+          (!isSendingConversationMessage && !_sendCompleted)) {
+        return false;
+      }
+      final queued = _enqueueConversationTurn(turn);
+      if (queued && !isSendingConversationMessage) {
+        _scheduleNextConversationTurn();
+      }
+      return queued;
     }
     lastError = result.failureCode.isEmpty
         ? 'dispatch_steer_outcome_unknown'
@@ -482,6 +539,7 @@ mixin AgentConversationMessageController
     );
     statusCaption = 'Agent chat';
     agentWorkspaceNotifyStateChanged();
+    return false;
   }
 
   bool _steerFailureAllowsQueueFallback(String code) {
@@ -493,7 +551,7 @@ mixin AgentConversationMessageController
         normalized.endsWith('_session_unavailable');
   }
 
-  void _enqueueConversationTurn(ConversationQueuedTurn turn) {
+  bool _enqueueConversationTurn(ConversationQueuedTurn turn) {
     final result = conversationTurnQueue.add(turn);
     switch (result) {
       case ConversationTurnEnqueueResult.accepted:
@@ -520,11 +578,12 @@ mixin AgentConversationMessageController
     }
     statusCaption = 'Agent chat';
     agentWorkspaceNotifyStateChanged();
+    return result == ConversationTurnEnqueueResult.accepted;
   }
 
   Future<void> cancelActiveConversationTurn() async {
     conversationTurnCancellationRequested = true;
-    conversationTurnQueue.clear();
+    _restoreUnsentQueue(cancelledScope: _sendingScopeKey);
     final agentId = sendingConversationAgentId.trim();
     final sessionId = sendingConversationNativeSessionId.trim();
     if (!isSendingConversationMessage || agentId.isEmpty) {

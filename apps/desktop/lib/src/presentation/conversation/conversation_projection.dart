@@ -3,6 +3,7 @@ import 'package:licoup/src/contracts/agent_conversation_tab_activity.dart';
 import 'package:licoup/src/contracts/client_conversation_models.dart';
 import 'package:licoup/src/contracts/provider_quota_models.dart';
 import 'package:licoup/src/presentation/presentation_semantics.dart';
+import 'package:licoup/src/presentation/conversation/canonical_conversation_event_metadata.dart';
 
 enum ConversationAuthority { nativeCatalog, canonicalConversation }
 
@@ -393,6 +394,7 @@ final class CanonicalConversationProjection {
   final List<CanonicalConversationEventProjection> events;
   final ClientConversation? conversation;
   final List<ClientConversationEvent> canonicalEvents;
+  late final dynamicRoomHistory = DynamicRoomHistory(canonicalEvents);
   final List<String> recentParticipantAgentIds;
   final List<ClientConversationSummary> groupConversations;
 

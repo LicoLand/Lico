@@ -614,6 +614,11 @@ void _applyUserMessageDelta(
   final text = _text(event.payload['text']);
   if (text.isEmpty) return;
   final identity = '${state.turnId}-user';
+  if (state.evidence.any(
+    (entry) => entry.id == identity || entry.stableIdentity == identity,
+  )) {
+    return;
+  }
   state.appendEvidence(
     AgentConversationMessage(
       id: identity,

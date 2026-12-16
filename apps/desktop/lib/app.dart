@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'src/composition/client_app_composition.dart';
 import 'src/composition/client_hydration_banner.dart';
+import 'src/contracts/presentation/semantic_destination.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'src/presentation/settings/settings_effect.dart';
 import 'src/platform/native_client/agent_service.dart';
@@ -250,6 +251,33 @@ class _LicoAppState extends State<LicoApp> with WidgetsBindingObserver {
     _ => 'data_home_operation_failed',
   };
 
+  Widget _wrapLayout(ClientSection section, Widget child) =>
+      ClientHydrationBanner(
+        section: section,
+        enabled: widget.initializeController,
+        binding: _composition.binding,
+        agents: _composition.agents,
+        chooseRoot: _chooseDataHomeRecovery,
+        dataHomeFailure: _dataHomeFailure,
+        dataHomeOperation: _dataHomeOperation,
+        dismissFailure: () => setState(() => _dataHomeFailure = null),
+        child: child,
+      );
+
+  Widget _home(BuildContext context) {
+    final binding = _composition.binding;
+    final renderer = _composition.renderer;
+    final custom = widget.homeBuilder?.call(context, binding, renderer);
+    if (custom != null) {
+      return _wrapLayout(binding.navigation.current.destination, custom);
+    }
+    return ClientShell(
+      binding: binding,
+      renderer: renderer,
+      wrapLayout: _wrapLayout,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_dataHomeRelocating) {
@@ -284,42 +312,19 @@ class _LicoAppState extends State<LicoApp> with WidgetsBindingObserver {
                 GlobalCupertinoLocalizations.delegate,
                 GlobalWidgetsLocalizations.delegate,
               ],
-              builder: (context, child) => Column(
-                children: [
-                  if (_dataHomeFailure != null)
-                    MaterialBanner(
-                      content: Text(
-                        LicoStrings.of(context).dataHomeOperationFailed(
-                          _dataHomeOperation,
-                          _dataHomeFailure!,
-                        ),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () =>
-                              setState(() => _dataHomeFailure = null),
-                          child: Text(LicoStrings.of(context).dismiss),
-                        ),
-                      ],
-                    ),
-                  Expanded(
-                    child: ProjectionBuilder<EnvironmentProjection, bool>(
-                      source: _composition.binding.environment,
-                      select: _systemReduceMotion,
-                      builder: (context, systemReduceMotion) => LicoMotionScope(
-                        reduceMotion: appearance.reduceMotion,
-                        systemReduceMotion: systemReduceMotion,
-                        child: LicoLoadingEffectScope(
-                          effect: loadingEffectForId(
-                            appearance.loadingEffectId,
-                          ),
-                          child: child ?? const SizedBox.shrink(),
-                        ),
+              builder: (context, child) =>
+                  ProjectionBuilder<EnvironmentProjection, bool>(
+                    source: _composition.binding.environment,
+                    select: _systemReduceMotion,
+                    builder: (context, systemReduceMotion) => LicoMotionScope(
+                      reduceMotion: appearance.reduceMotion,
+                      systemReduceMotion: systemReduceMotion,
+                      child: LicoLoadingEffectScope(
+                        effect: loadingEffectForId(appearance.loadingEffectId),
+                        child: child ?? const SizedBox.shrink(),
                       ),
                     ),
                   ),
-                ],
-              ),
               // Theme changes are atomic visual updates; this also prevents the
               // MaterialApp-owned AnimatedTheme from outrunning the motion scope.
               themeAnimationDuration: Duration.zero,
@@ -332,27 +337,7 @@ class _LicoAppState extends State<LicoApp> with WidgetsBindingObserver {
                 appearance,
                 platformBrightness: Brightness.dark,
               ),
-              home: Column(
-                children: [
-                  if (widget.initializeController)
-                    ClientHydrationBanner(
-                      binding: _composition.binding,
-                      chooseRoot: _chooseDataHomeRecovery,
-                    ),
-                  Expanded(
-                    child:
-                        widget.homeBuilder?.call(
-                          context,
-                          _composition.binding,
-                          _composition.renderer,
-                        ) ??
-                        ClientShell(
-                          binding: _composition.binding,
-                          renderer: _composition.renderer,
-                        ),
-                  ),
-                ],
-              ),
+              home: _home(context),
             ),
           ),
         );

@@ -69,7 +69,8 @@ void main() {
       expect(pane.state.liveMessages.last.text, 'message 120');
       expect(pane.state.turnActive, isTrue);
 
-      expect(await pane.actions.onSend('steer while waiting'), isTrue);
+      // Recording the intent alone is not acceptance by the owner.
+      expect(await pane.actions.onSend('steer while waiting'), isNull);
       final sent = conversationIntents.values
           .whereType<PostConversationMessage>();
       expect(sent, hasLength(1));

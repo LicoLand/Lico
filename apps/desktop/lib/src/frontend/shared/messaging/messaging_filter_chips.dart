@@ -36,23 +36,52 @@ final class MessagingFilterChips<T> extends StatelessWidget {
   final ValueChanged<T> onSelected;
   final String semanticLabel;
 
+  double _horizontalInset(BuildContext context, double width) {
+    if (options.isEmpty || !width.isFinite) return 11;
+    final ramp = LicoListTypeRamp.of(context);
+    final base = DefaultTextStyle.of(context).style;
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    // Reserve both hairlines and the gaps before sharing the remaining
+    // width. Wrap when the minimum inset no longer fits, never scale text.
+    var remaining = width - 6 * (options.length - 1) - 2 * options.length;
+    for (final option in options) {
+      final style = option.value == selected
+          ? ramp.chipLabelSelected
+          : ramp.chipLabel;
+      remaining -= TextPainter.computeWidth(
+        text: TextSpan(text: option.label, style: base.merge(style)),
+        textScaler: scaler,
+        textDirection: direction,
+        maxLines: 1,
+      ).ceilToDouble();
+    }
+    return (remaining / (2 * options.length)).clamp(6.0, 11.0).toDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
       container: true,
       label: semanticLabel,
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final option in options)
-            _MessagingFilterChip(
-              key: option.key,
-              label: option.label,
-              selected: option.value == selected,
-              onTap: () => onSelected(option.value),
-            ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final inset = _horizontalInset(context, constraints.maxWidth);
+          return Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final option in options)
+                _MessagingFilterChip(
+                  key: option.key,
+                  label: option.label,
+                  inset: inset,
+                  selected: option.value == selected,
+                  onTap: () => onSelected(option.value),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -62,11 +91,13 @@ final class _MessagingFilterChip extends StatefulWidget {
   const _MessagingFilterChip({
     super.key,
     required this.label,
+    required this.inset,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
+  final double inset;
   final bool selected;
   final VoidCallback onTap;
 
@@ -136,7 +167,6 @@ final class _MessagingFilterChipState extends State<_MessagingFilterChip> {
           child: AnimatedContainer(
             duration: context.motion(LicoMotion.micro),
             curve: LicoMotion.standard,
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
             decoration: continuousHairlineDecoration(
               color: glow == null ? fill : null,
               gradient: glow,
@@ -147,12 +177,18 @@ final class _MessagingFilterChipState extends State<_MessagingFilterChip> {
                         : colors.brandBorder
                   : colors.line,
             ),
-            child: Text(
-              widget.label,
-              maxLines: 1,
-              style: selected
-                  ? LicoListTypeRamp.of(context).chipLabelSelected
-                  : LicoListTypeRamp.of(context).chipLabel,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: widget.inset,
+                vertical: 4,
+              ),
+              child: Text(
+                widget.label,
+                maxLines: 1,
+                style: selected
+                    ? LicoListTypeRamp.of(context).chipLabelSelected
+                    : LicoListTypeRamp.of(context).chipLabel,
+              ),
             ),
           ),
         ),

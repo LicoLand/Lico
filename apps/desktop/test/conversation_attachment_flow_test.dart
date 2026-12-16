@@ -187,6 +187,9 @@ void main() {
       final scopeKey = controller.conversationComposerScopeKey;
       controller.replaceConversationComposerAttachments(const [image]);
       composition.binding.intents.send(
+        UpdateConversationDraft(scopeKey, 'queued'),
+      );
+      composition.binding.intents.send(
         PostConversationMessage(
           conversationId: scopeKey,
           content: 'queued',
@@ -195,6 +198,7 @@ void main() {
         ),
       );
       await _settleUntil(() => controller.queuedConversationTurnCount == 1);
+      expect(composition.binding.composer.current.draft, isEmpty);
 
       expect(
         controller.conversationPresentationSignals.composerAttachmentsFor(
@@ -225,6 +229,94 @@ void main() {
       await controller.close();
     },
   );
+
+  test(
+    'native rejection and stale posts preserve the original draft',
+    () async {
+      final controller = ClientController(agentService: FakeAgentService())
+        ..scannedTargets = [_conversationTarget()]
+        ..selectedConversationAgentId = 'codex'
+        ..selectedConversationSessionId = 'unresolved';
+      addTearDown(controller.dispose);
+      final composition = ConversationFeatureComposition(controller);
+      addTearDown(composition.close);
+      final scope = controller.conversationComposerScopeKey;
+      final binding = composition.binding;
+      binding.intents.send(UpdateConversationDraft(scope, '  not sent  '));
+      controller.replaceConversationComposerAttachments(const [image]);
+      final rejected = binding.effects.effects.first;
+      binding.intents.send(
+        PostConversationMessage(
+          conversationId: scope,
+          content: 'not sent',
+          addressedMembershipIds: const [],
+          dispatchCanonical: false,
+        ),
+      );
+      await rejected;
+      expect(binding.composer.current.draft, '  not sent  ');
+      expect(controller.conversationComposerAttachments, const [image]);
+      await Future<void>.delayed(Duration.zero);
+      final stale = binding.effects.effects.first;
+      binding.intents.send(
+        PostConversationMessage(
+          conversationId: 'group:previous',
+          content: 'other',
+          addressedMembershipIds: const [],
+        ),
+      );
+      await stale;
+      expect(controller.conversationComposerDraft, '  not sent  ');
+    },
+  );
+
+  for (final edit in [false, true]) {
+    test(
+      'committed post survives dispatch failure (new edits: $edit)',
+      () async {
+        final gate = Completer<void>();
+        final service = _CanonicalAttachmentAgentService()..postGate = gate;
+        final clipboard = _RecordingClipboardService();
+        final controller = ClientController(
+          agentService: service,
+          conversationNativePort: service,
+          clientClipboardService: clipboard,
+        );
+        addTearDown(controller.dispose);
+        final group = controller.clientConversationController;
+        await group.initialize();
+        await group.selectConversation('conversation:group');
+        final composition = ConversationFeatureComposition(controller);
+        addTearDown(composition.close);
+        final binding = composition.binding;
+        const scope = 'group:conversation:group';
+        final signals = controller.conversationPresentationSignals;
+        signals.replaceComposerAttachments(scope, const [image]);
+        binding.intents.send(const UpdateConversationDraft(scope, ' first '));
+        final post = PostConversationMessage(
+          conversationId: scope,
+          content: 'first',
+          addressedMembershipIds: const [],
+          suppressAssistant: true,
+        );
+        binding.intents.send(post);
+        binding.intents.send(post);
+        expect(binding.composer.current.draft, ' first ');
+        if (edit) {
+          binding.intents.send(const UpdateConversationDraft(scope, 'second'));
+          binding.intents.send(const UpdateConversationDraft(scope, ' first '));
+          signals.replaceComposerAttachments(scope, const []);
+        }
+        gate.complete();
+        await _settleUntil(() => !group.sending);
+        expect(service.posts, 1);
+        expect(service.dispatches, 1);
+        expect(binding.composer.current.draft, edit ? ' first ' : '');
+        expect(signals.composerDraftFor(scope), edit ? ' first ' : '');
+        expect(clipboard.releasedIds, edit ? isEmpty : ['selection-1']);
+      },
+    );
+  }
 
   test('canonical send releases staged attachments after success', () async {
     final service = _CanonicalAttachmentAgentService();
@@ -315,6 +407,9 @@ final class _RecordingClipboardService extends ClientClipboardService {
 
 final class _CanonicalAttachmentAgentService extends FakeAgentService
     implements ClientConversationNativePort {
+  Completer<void>? postGate;
+  int posts = 0;
+  int dispatches = 0;
   List<Object?> postedAttachments = const [];
 
   @override
@@ -324,9 +419,18 @@ final class _CanonicalAttachmentAgentService extends FakeAgentService
     final request = command.payload;
     final action = (request['action'] ?? '').toString();
     if (action == 'conversation.message.post') {
+      posts++;
+      await postGate?.future;
       postedAttachments = List<Object?>.from(
         request['attachments'] as List? ?? const [],
       );
+    }
+    if (action == 'conversation.dispatch.after-post') {
+      dispatches++;
+      return {
+        'ok': false,
+        'error': {'code': 'conversation_dispatch_failed'},
+      };
     }
     return {
       'ok': true,

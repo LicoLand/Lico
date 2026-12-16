@@ -6,6 +6,13 @@ const roles = [
   ["online-channel-stable", "LICO_UPDATE_ONLINE_SIGNING_KEY"],
 ];
 
+export const requiredUpdateKeyRoles = Object.freeze(roles.map(([role]) => role));
+
+export function updateKeyRole(id) {
+  if (typeof id !== "string") return undefined;
+  return requiredUpdateKeyRoles.find((role) => id === role || id.startsWith(`${role}-`));
+}
+
 export function validateUpdateKeys(document) {
   if (!document?.keys || typeof document.keys !== "object" || Array.isArray(document.keys)) {
     throw new Error("Invalid update key document");
@@ -19,14 +26,11 @@ export function validateUpdateKeys(document) {
         keys.has(raw)) throw new Error("Invalid or duplicate update public key");
     keys.set(raw, id);
   }
-  for (const [role] of roles) {
-    if (![...keys.values()].some((id) => matchesRole(id, role))) throw new Error("Missing update key role");
+  const present = new Set([...keys.values()].map(updateKeyRole));
+  if (!requiredUpdateKeyRoles.every((role) => present.has(role))) {
+    throw new Error("Missing update key role");
   }
   return keys;
-}
-
-function matchesRole(id, role) {
-  return id === role || id?.startsWith(`${role}-`);
 }
 
 // The client verifies both roles over the *same* sorted UTF-8 JSON document,
@@ -43,7 +47,7 @@ export function signClientRelease({ releaseTrack, version, tag, repository, arti
     if (privateKey.asymmetricKeyType !== "ed25519") throw new Error("Ed25519 signing key required");
     const { x } = createPublicKey(privateKey).export({ format: "jwk" });
     const keyId = trusted.get(Buffer.from(x, "base64url").toString("base64"));
-    if (!matchesRole(keyId, role)) throw new Error(`Untrusted ${role} signing key`);
+    if (updateKeyRole(keyId) !== role) throw new Error(`Untrusted ${role} signing key`);
     return { keyId, privateKey };
   });
   const body = {

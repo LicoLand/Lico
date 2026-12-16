@@ -4,7 +4,7 @@ This directory defines the DTO schemas owned by the LicoUp client boundary.
 They cover local agent execution, conversation backup, and encrypted mobile
 relay without defining a default server-ingestion path. Endpoint-protection
 DTOs belong only to the
-[current retiring Preview](../../../docs/STATUS.md), not to a stable Lico Arc
+[Devices preview](../../../docs/protocols/licoarc-station-adapter.md), not to a stable Lico Arc
 Profile or future compatibility contract.
 
 ## Schemas

@@ -814,6 +814,7 @@ void main() {
               onCopyText: (_) async {},
               framed: false,
               reduceMotion: reduceMotion,
+              assistantSupportsImageAttachments: true,
             ),
           ),
         );

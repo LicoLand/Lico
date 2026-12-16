@@ -9,8 +9,8 @@ import 'package:licoup/src/frontend/shared/ui/agent_brand_icon.dart';
 import 'package:licoup/src/frontend/shared/ui/conversation_visual_tokens.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 
-/// The demo's `.av-mosaic`: a 2x2 grid of square member tiles, the local
-/// user's cell first, under a single rounded-square clip. Cells are flat
+/// A single member fills the avatar; multiple members form a 2x2 grid
+/// with the local user's cell first. Cells are flat
 /// tiles — mascot art fills the cell, agent marks sit centered at 58% over a
 /// brand-hue wash — never circular wells. With no resolvable member cells it
 /// falls back to the generic group mark so empty rosters still read as a
@@ -93,7 +93,8 @@ final class MessagingGroupMosaicAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.licoColors;
     final cornerRadius = cornerRadiusFor(context);
-    final cellExtent = (extent - 1) / 2;
+    final memberCount = rosterTargets.length + (hasLocalOwner ? 1 : 0);
+    final cellExtent = memberCount == 1 ? extent : (extent - 1) / 2;
     final cells = <Widget>[
       if (hasLocalOwner) _selfCell(colors, cellExtent),
       for (final target in rosterTargets.take(4 - (hasLocalOwner ? 1 : 0)))
@@ -114,10 +115,6 @@ final class MessagingGroupMosaicAvatar extends StatelessWidget {
         ),
       );
     }
-    while (cells.length < 4) {
-      cells.add(const SizedBox.shrink());
-    }
-
     return Container(
       width: extent,
       height: extent,
@@ -126,29 +123,36 @@ final class MessagingGroupMosaicAvatar extends StatelessWidget {
         borderRadius: BorderRadius.circular(cornerRadius),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          Expanded(
-            child: Row(
-              children: [
-                Expanded(child: cells[0]),
-                const SizedBox(width: 1),
-                Expanded(child: cells[1]),
-              ],
-            ),
+      child: cells.length == 1 ? cells.single : _grid(cells),
+    );
+  }
+
+  Widget _grid(List<Widget> cells) {
+    while (cells.length < 4) {
+      cells.add(const SizedBox.shrink());
+    }
+    return Column(
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              Expanded(child: cells[0]),
+              const SizedBox(width: 1),
+              Expanded(child: cells[1]),
+            ],
           ),
-          const SizedBox(height: 1),
-          Expanded(
-            child: Row(
-              children: [
-                Expanded(child: cells[2]),
-                const SizedBox(width: 1),
-                Expanded(child: cells[3]),
-              ],
-            ),
+        ),
+        const SizedBox(height: 1),
+        Expanded(
+          child: Row(
+            children: [
+              Expanded(child: cells[2]),
+              const SizedBox(width: 1),
+              Expanded(child: cells[3]),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

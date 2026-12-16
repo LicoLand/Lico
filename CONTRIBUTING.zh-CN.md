@@ -9,7 +9,7 @@ Updated: 2026-10-12
 
 ## 环境准备
 
-桌面开发使用 Node.js 22 或 24 和 Flutter 稳定版。只有构建 LicoUp-CLI 源码或运行其 Rust 测试时才需要 Rust 工具链。开发时请将 `LICOUP_HOME` 设为 `~/.lico-up` 以外的专用目录。
+桌面开发使用 Node.js 22 或 24 和 Flutter 稳定版。macOS 开发版和已安装的应用默认使用已保存的数据位置或 `~/.lico-up`。`npm run client:run:macos -- --data-home <dir>` 优先于 `LICOUP_HOME`；显式指定的专用目录使用 `0700` 权限。自动化测试始终在全新的临时 `LICOUP_HOME`（`0700`）中运行，不接触日常数据。
 
 ```bash
 npm ci
@@ -124,8 +124,7 @@ cd crates/licoup-extension-contracts && python3 -B -m unittest discover -s tests
 npm run client:package -- --platform macos --mode release
 ```
 
-若要本地安装并启动，请按[macOS 本地安装步骤](docs/releases/PROMOTION-GATES.zh-CN.md#macos-本地安装)
-准备 CLI。安装器会自行构建，无需先运行打包命令。纯文档改动不必安装客户端。
+运行 `npm run client:install:macos -- --launch` 即可在本地构建、安装并启动。详见[macOS 本地安装步骤](docs/releases/PROMOTION-GATES.zh-CN.md#macos-本地安装)。
 本地安装不等于签名发行：发布预检使用 `node tools/scripts/macos-release/gate-source.mjs`
 和 `node tools/scripts/macos-release/gate-release-policy.mjs`，随后按
 [macOS 发布指南](docs/releases/PROMOTION-GATES.zh-CN.md)执行测试、构建、签名和公证。
@@ -164,7 +163,7 @@ Agent 可以辅助开发者，但严禁替换、覆盖或抢占开发者署名�
 ## 隐私规则
 
 - 严禁提交秘密、本地路径、用户内容、账户数据、设备信息、日志或原始运行时报告。
-- 测试数据必须是合成数据并完成脱敏。测试框架可以公开，真实用户和系统数据不能公开。
+- 测试只使用合成并脱敏的数据。
 - 敏感数据留在客户端。对端内容离开发送端前必须完成加密。
 - 不得增加把用户内容或运行时数据发送给服务端的通用路径。
 - 任何允许的对外传输都必须要求一次新的用户直接确认，并准确绑定目标、用途、范围和
@@ -186,7 +185,7 @@ Agent 可以辅助开发者，但严禁替换、覆盖或抢占开发者署名�
 - **跨文档引用表格化**：所有文档顶部的关联引用（规范版本、本地化版本、产品定义等）一律采用 Markdown 表格形式列出。
 - **语言与同步**：英文是规范的公开入口（Normative）；每份持续维护的简体中文本地化文档都要链接回英文版本。两份根目录 README 中的共同产品事实必须同步更新。
 - 使用短句和常用词。数据流程难以只用文字解释时，使用简洁的 Mermaid 图。
-- 产品文字应围绕多元、互联、开放、融合和用户控制。设计理念与顶层承诺归入 `PRODUCT.md`。
+- 仅记录已实现的技术契约、操作流程与公开接口。
 - 把 `README.md` 作为产品对外页面，逐条检查其中的声明。
 - 计划、审计报告、临时方案及其他一次性文档只保存在本地，不要提交到仓库。
 - 不要把本地技能或临时脚本加入仓库。

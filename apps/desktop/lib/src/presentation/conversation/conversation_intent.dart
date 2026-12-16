@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:presentation_contract/presentation_contract.dart';
 
 import 'package:licoup/src/contracts/agent_conversation_attachment.dart';
@@ -27,6 +29,18 @@ final class CloseConversationExecutionView extends ConversationIntent {
   const CloseConversationExecutionView(this.viewId, {super.trace});
 
   final ConversationExecutionViewId viewId;
+}
+
+final class LoadRoomRoster extends ConversationIntent {
+  const LoadRoomRoster(this.conversationId, this.result);
+  final String conversationId;
+  final Completer<List<RoomSpecialist>> result;
+}
+
+final class SummonRoomSpecialist extends ConversationIntent {
+  const SummonRoomSpecialist(this.request, this.result);
+  final RoomSummon request;
+  final Completer<void> result;
 }
 
 final class RefreshConversationCatalog extends ConversationIntent {
@@ -152,9 +166,14 @@ final class AddConversationAttachment extends ConversationIntent {
 }
 
 final class PasteConversationAttachment extends ConversationIntent {
-  const PasteConversationAttachment(this.conversationId, {super.trace});
+  const PasteConversationAttachment(
+    this.conversationId, {
+    this.consumed,
+    super.trace,
+  });
 
   final String conversationId;
+  final Completer<bool>? consumed;
 }
 
 final class StageConversationAttachments extends ConversationIntent {

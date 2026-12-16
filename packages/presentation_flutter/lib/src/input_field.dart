@@ -17,6 +17,7 @@ class InputField extends StatefulWidget {
     super.key,
     this.controller,
     this.value,
+    this.valueRevision,
     this.onValueChanged,
     this.focusNode,
     this.hintText,
@@ -45,6 +46,10 @@ class InputField extends StatefulWidget {
   /// Selection and composing ranges travel with the text, not through a second
   /// business-state channel. The owner clears a controlled value after submit.
   final TextEditingValue? value;
+
+  /// Change only to reapply an authoritative value when intermediate edits
+  /// were coalesced before the parent could render them.
+  final int? valueRevision;
   final ValueChanged<TextEditingValue>? onValueChanged;
 
   /// Optional external text editing controller. If omitted, an internal
@@ -154,7 +159,8 @@ class _InputFieldState extends State<InputField> {
       _effectiveController.addListener(_editingChanged);
     }
     if (widget.value != null &&
-        widget.value != oldWidget.value &&
+        (widget.value != oldWidget.value ||
+            widget.valueRevision != oldWidget.valueRevision) &&
         widget.value != _effectiveController.value) {
       _installingValue = true;
       _effectiveController.value = widget.value!;

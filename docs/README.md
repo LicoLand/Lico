@@ -1,18 +1,12 @@
 # LicoUp Documentation
 
-Updated: 2026-12-10
+Updated: 2026-12-16
 
 [Project](../README.md) · [简体中文项目入口](../README.zh-CN.md)
 
-English is the normative language for shared technical facts. Files marked
-Simplified Chinese are localized projections and link back to their English
-authority.
-
 ## Project entry documents
 
-- [Product goal and boundary](../PRODUCT.md) · [产品目标与边界](../PRODUCT.zh-CN.md)
 - [Domain language](../CONTEXT.md)
-- [Current status](STATUS.md) · [当前状态](STATUS.zh-CN.md)
 - [Contributing](../CONTRIBUTING.md) · [参与贡献](../CONTRIBUTING.zh-CN.md)
 - [Code of Conduct](../CODE_OF_CONDUCT.md)
 - [Changelog](../CHANGELOG.md)
@@ -24,9 +18,7 @@ authority.
 ## Architecture
 
 - [Architecture](architecture/README.md) · [架构](architecture/README.zh-CN.md)
-- [Continuous Assistant target architecture](architecture/CONTINUOUS-ASSISTANT.md) · [持续 Assistant 目标架构](architecture/CONTINUOUS-ASSISTANT.zh-CN.md)
-- [Assistant workflow control and compiler](architecture/ASSISTANT-WORKFLOW-CONTROL.md) · [Assistant 工作流控制与编译器](architecture/ASSISTANT-WORKFLOW-CONTROL.zh-CN.md)
-- [Conversation vertical contract — Reactive State Binding](architecture/CONVERSATION-VERTICAL-CONTRACT.md)
+- [Conversation presentation bindings](architecture/CONVERSATION-VERTICAL-CONTRACT.md)
 - [Client-native interaction boundary](architecture/CLIENT-NATIVE-INTERACTION.md)
 - [Native CLI](architecture/NATIVE-CLI.md) · [原生 CLI](architecture/NATIVE-CLI.zh-CN.md)
 - [Global model registry](architecture/MODEL-REGISTRY.md) · [全局模型注册表](architecture/MODEL-REGISTRY.zh-CN.md)
@@ -104,7 +96,6 @@ projection, owned by the native readiness catalog.
 - [ADR 0005: Assistant auto-adaptation, diagnostics, and DeepSeek Harness](adrs/0005-assistant-auto-adaptation-and-deepseek-harness.md)
 - [ADR 0007: User-terminal Agent command identity](adrs/0007-user-terminal-agent-command-identity.md)
 - [ADR 0008: Native Agent parser and conversation integrity](adrs/0008-native-agent-parser-and-conversation-integrity.md)
-- [ADR 0010: Continuous Assistant, Matters and Goal Follow-through](adrs/0010-continuous-assistant.md) · [中文版](adrs/0010-continuous-assistant.zh-CN.md)
 
 Keep working plans, proposals, reports, raw audit material, caches, and build
 output local. Do not commit them as project documentation.

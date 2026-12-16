@@ -54,7 +54,7 @@ npm ci
 (cd apps/desktop && flutter pub get)
 npm run client:stage:cli  # verify and stage the matching LicoUp-CLI release
 npm run verify            # source guard, format check, analysis, and tests
-npm run client:run:macos  # launch against an isolated development home
+npm run client:run:macos  # use the normal desktop data location
 ```
 
 Desktop reads `productVersion` from `tools/client-version.json` and stages
@@ -68,23 +68,7 @@ official archive and accepts no CLI overrides.
 This repository contains the desktop client for macOS, Windows, and Ubuntu.
 Mobile clients are outside its scope.
 
-> [!NOTE]
-> The `macos-arm64` client shell is `supported`; the `devices` peer-transfer
-> module is a `preview`. Packaged agent conversation adapters are presently
-> `unverified` (0/12 verified, send disabled) until real CLI verification
-> evidence is recorded. Check [Status](docs/STATUS.md) before relying on a
-> platform or feature.
-
-## Perspective
-
-Building a distributed collaboration network for the agentic era — where humans and agents across endpoints connect and create freely, while privacy and ownership remain firmly with the individual.
-
-| Principle | Idea |
-| --- | --- |
-| **Diverse** | Work with different agents, devices, and local setups. |
-| **Connected** | Move between local agents and trusted peer devices with less friction. |
-| **Open** | Keep the source, client protocols, and contribution path visible. |
-| **Integrated** | Give different tools one simple client experience. |
+See [adapter readiness](tools/agent-conversation-readiness.json) for verification coverage.
 
 ## Capabilities
 
@@ -96,14 +80,11 @@ Building a distributed collaboration network for the agentic era — where human
 | **Token Usage Analytics** | Per-agent and per-model usage and quota insight from locally recorded token and request counts; records without token fields stay request counts, never estimates. |
 | **Custom Workflows** | Acativa is a strategy generator for your way of working: one-shot pipelines, branching flows, or self-looping agent cycles that keep iterating toward the goal. Bind each role's agent, model, and reasoning effort, authorize the exact revision, and let the conversation run it. |
 | **Skills and MCP** | Discover local skills, resources, and MCP servers and put them to work for your agents. |
-| **Privacy and Security** | Sensitive runtime data stays on the device; default scenarios do not upload plaintext. Peer transfers are end-to-end encrypted before they leave the sender, and no protected content leaves the client without explicit approval, unless you choose Telegram or another external messenger as a trusted channel — details in [Privacy concerns](#privacy-concerns). |
+| **Privacy and Security** | Peer transfers are end-to-end encrypted before they leave the sender, and no protected content leaves the client without explicit approval, unless you choose Telegram or another external messenger as a trusted channel — details in [Privacy concerns](#privacy-concerns). |
 
 ## Privacy concerns
 
-**Local first.** Sensitive runtime data stays on the device. Default client
-scenarios upload no local paths, logs, conversation history, usage records,
-credentials, or plaintext user content. Provider-managed history is a separate
-authorization-bound path.
+**Local first.** By default, sensitive runtime data stays on the device. Provider-managed history requires separate authorization.
 
 **Endpoint-protected peer transfer (preview).** Content is encrypted with the
 selected peer's keys before it leaves the device; the receiving endpoint
@@ -125,15 +106,6 @@ flowchart LR
     E --> F["Client B<br/>local data"]
 ```
 
-**Provider-managed history (planned).** Recovery restores every retained history
-object still available under the provider authorization. Provider access rules
-still apply, so recovery cannot bypass access or recreate missing,
-deleted, or expired objects. Identity recovery material is separately
-protected and does not lock default reads. Replacement-device recovery commits
-prepared identity authority and complete available history together. LicoUp
-does not use Stations for this history path. This path makes no mandatory
-notary or endpoint-evidence promise.
-
 **Only with your authorization.** LicoUp acts only under your authorization.
 For peer transfers, protected content leaves the client only as an
 end-to-end-encrypted transfer you authorized to another client, unless you
@@ -141,7 +113,6 @@ choose Telegram or another external messenger as a trusted channel.
 
 ---
 
-[Product definition](PRODUCT.md) · [Changelog](CHANGELOG.md) ·
-[Status](docs/STATUS.md) · [Security](SECURITY.md) ·
+[Changelog](CHANGELOG.md) · [Security](SECURITY.md) ·
 [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) ·
 Licensed under [`AGPL-3.0-or-later`](LICENSE)

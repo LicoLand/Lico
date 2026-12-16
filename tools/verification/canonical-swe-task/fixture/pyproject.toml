@@ -1,0 +1,5 @@
+[project]
+name = "canonical-csv-report"
+version = "1.0.0"
+description = "Small synthetic repository used for agent verification"
+requires-python = ">=3.11"

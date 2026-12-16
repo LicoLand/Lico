@@ -26,6 +26,115 @@ import '../support/agent_conversation_workspace_fixture.dart';
 import '../support/fake_conversation_transport.dart';
 
 void main() {
+  for (final hasTarget in [false, true]) {
+    testWidgets(
+      'New Chat preserves the group until an Agent is chosen (targets: $hasTarget)',
+      (tester) async {
+        final service = _GroupNavigationAgentService();
+        addTearDown(service.dispose);
+        final controller = _GroupNavigationController(
+          agentService: service,
+          conversationNativePort: service,
+          llmGatewayMonitorInterval: Duration.zero,
+        )..scannedTargets = [if (hasTarget) _groupTarget];
+        addTearDown(controller.dispose);
+        final group = controller.clientConversationController;
+        await group.initialize();
+        await group.selectConversation('conversation:local');
+        var adds = 0;
+        await tester.binding.setSurfaceSize(const Size(1180, 820));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            theme: buildLicoTheme(
+              platformBrightness: Brightness.light,
+            ).copyWith(platform: TargetPlatform.macOS),
+            home: FixtureLayoutPresentationScope(
+              child: LayoutAgentsStrategyScope(
+                strategy: const AgentsPresentationStrategy.messaging(),
+                child: Scaffold(
+                  body: AgentConversationWorkspaceFixture(
+                    controller: controller,
+                    targets: controller.scannedTargets,
+                    scanning: false,
+                    adding: false,
+                    onAddTarget: () => adds++,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final field = find.byType(TextField).last;
+        await tester.enterText(field, '  keep this  ');
+        await tester.pump();
+        await tester.tap(
+          find.byKey(const Key('agent-conversation-composer-send')),
+        );
+        await tester.pumpAndSettle();
+        expect(service.posts, 1);
+        expect(
+          tester.widget<TextField>(field).controller!.text,
+          '  keep this  ',
+        );
+        Future<void> open() async {
+          await tester.tap(
+            find.byKey(const Key('messaging-create-conversation')),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('New Chat'));
+          await tester.pumpAndSettle();
+        }
+
+        await open();
+        final target = find.byKey(const Key('quick-switcher-agent:codex'));
+        if (hasTarget) {
+          expect(target, findsOneWidget);
+          await tester.tapAt(const Offset(5, 5));
+          await tester.pumpAndSettle();
+        }
+        expect(adds, hasTarget ? 0 : 1);
+        expect(group.selectedConversationId, 'conversation:local');
+        expect(controller.selectedConversationAgentId, isEmpty);
+        expect(
+          tester.widget<TextField>(field).controller!.text,
+          '  keep this  ',
+        );
+        if (!hasTarget) {
+          service.acceptPosts = true;
+          await tester.tap(
+            find.byKey(const Key('agent-conversation-composer-send')),
+          );
+          await tester.pumpAndSettle();
+          expect(service.posts, 2);
+          expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+        }
+        if (hasTarget) {
+          await open();
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+          expect(group.selectedConversationId, isEmpty);
+          expect(controller.selectedConversationAgentId, 'codex');
+          final token = controller.selectedNewConversationDraftToken;
+          expect(token, isNotEmpty);
+          await open();
+          expect(target, findsNothing);
+          expect(controller.selectedNewConversationDraftToken, isNot(token));
+          expect(
+            controller.conversationPresentationSignals.composerDraftFor(
+              'group:conversation:local',
+            ),
+            '  keep this  ',
+          );
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(controller.close);
+      },
+    );
+  }
+
   testWidgets(
     'tapping a messaging contact opens its conversation list and new-conversation home',
     (tester) async {
@@ -511,6 +620,8 @@ final class _GroupNavigationController extends ClientController {
 
 final class _GroupNavigationAgentService extends AgentService
     implements ClientConversationNativePort {
+  int posts = 0;
+  bool acceptPosts = false;
   _GroupNavigationAgentService()
     : super(conversationNativePort: FakeConversationTransport().native);
 
@@ -528,9 +639,13 @@ final class _GroupNavigationAgentService extends AgentService
     ClientConversationCommand command,
   ) async {
     final request = command.payload;
+    if (request['action'] == 'conversation.message.post') posts++;
     return {
       'ok': true,
       'result': switch (request['action']) {
+        'conversation.message.post' when acceptPosts => {
+          'event': {'id': 'event:posted'},
+        },
         'conversation.list' => [_groupSummary],
         'conversation.get' => {
           ..._groupConversation,

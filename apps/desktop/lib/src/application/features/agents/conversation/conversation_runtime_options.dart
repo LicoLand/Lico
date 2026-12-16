@@ -5,7 +5,9 @@ List<String> conversationReasoningEffortsForModel(
   String modelName,
 ) {
   if (target.target == 'antigravity') return const [];
-  final normalizedModel = modelName.trim();
+  final rawModel = modelName.trim();
+  final normalizedModel =
+      TargetCandidate.parseFusionModelId(rawModel)?.lead ?? rawModel;
   final efforts = <String>[];
   for (final raw
       in target.modelCatalog['models'] is Iterable
@@ -50,7 +52,9 @@ String conversationDefaultReasoningEffortForModel(
 ) {
   final efforts = conversationReasoningEffortsForModel(target, modelName);
   if (efforts.isEmpty) return '';
-  final normalizedModel = modelName.trim();
+  final rawModel = modelName.trim();
+  final normalizedModel =
+      TargetCandidate.parseFusionModelId(rawModel)?.lead ?? rawModel;
   for (final raw
       in target.modelCatalog['models'] is Iterable
           ? target.modelCatalog['models'] as Iterable

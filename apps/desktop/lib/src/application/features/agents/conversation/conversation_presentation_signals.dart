@@ -23,7 +23,9 @@ final class ConversationPresentationSignals {
   bool _draftsBound = false;
   final Set<String> _draftScopesEditedDuringLoad = <String>{};
   Map<String, String>? _queuedDraftSnapshot;
-  Future<void> _draftWriteTail = Future<void>.value();
+  Future<void> Function(Future<void> Function())? _admitDraftWrite;
+  Future<void>? _draftWriteTail;
+  bool _draftWritesClosed = false;
   bool _draftWriteActive = false;
 
   Stream<ApplicationChange> get structureChanges => _structure.signal.changes;
@@ -41,7 +43,7 @@ final class ConversationPresentationSignals {
   }
 
   void replaceComposerDraft(String scopeKey, String value) {
-    if (_disposed) return;
+    if (_disposed || _draftWritesClosed) return;
     final normalized = scopeKey.trim();
     if (normalized.isEmpty) return;
     final next = value;
@@ -70,6 +72,7 @@ final class ConversationPresentationSignals {
   Future<bool> loadComposerDrafts({
     required ComposerDraftStore store,
     required Object portableData,
+    Future<void> Function(Future<void> Function())? admitWrite,
   }) async {
     if (_disposed) return false;
     _draftsBound = false;
@@ -87,6 +90,7 @@ final class ConversationPresentationSignals {
     if (restored == null) return false;
     _draftStore = store;
     _draftPortableData = portableData;
+    _admitDraftWrite = admitWrite;
     _draftsBound = true;
     var installed = false;
     for (final entry in restored.entries) {
@@ -110,14 +114,20 @@ final class ConversationPresentationSignals {
   }
 
   /// Completes once every scheduled draft write has settled.
-  Future<void> flushComposerDrafts() => _draftWriteTail;
+  Future<void> flushComposerDrafts() => _draftWriteTail ?? Future<void>.value();
+
+  void stopComposerDraftWrites() => _draftWritesClosed = true;
 
   void _scheduleComposerDraftSave() {
-    if (_disposed || !_draftsBound) return;
+    if (_disposed || _draftWritesClosed || !_draftsBound) return;
     _queuedDraftSnapshot = Map<String, String>.unmodifiable(_composerDrafts);
     if (_draftWriteActive) return;
     _draftWriteActive = true;
-    _draftWriteTail = _drainComposerDraftSaves();
+    // The latest snapshot may be coalesced behind an in-flight save when
+    // relocation closes admission. Reserve the entire drain as one writer.
+    _draftWriteTail =
+        _admitDraftWrite?.call(_drainComposerDraftSaves) ??
+        _drainComposerDraftSaves();
   }
 
   /// Writes the newest snapshot, coalescing edits that arrive during a write so
@@ -138,6 +148,7 @@ final class ConversationPresentationSignals {
       }
     } finally {
       _draftWriteActive = false;
+      _draftWriteTail = null;
     }
   }
 

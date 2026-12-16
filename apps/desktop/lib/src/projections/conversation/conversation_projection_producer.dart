@@ -876,7 +876,7 @@ PersistentTurnProjection _readPersistentTurns(
 ) {
   final owner = controller.clientConversationController;
   final canonicalId = owner.selectedConversationId.trim();
-  if (canonicalId.isNotEmpty) {
+  if (canonicalId.isNotEmpty && !controller.viewingGroupMemberNativeSession) {
     final failureAttribution = owner.failureConversationId.trim();
     final scopedFailure =
         owner.failureCode.isNotEmpty &&
@@ -997,7 +997,7 @@ List<ConversationPartProjection> _messageParts(
 ComposerProjection _readComposer(ClientController controller) {
   final canonical = controller.clientConversationController;
   final groupId = canonical.selectedConversationId.trim();
-  if (groupId.isNotEmpty) {
+  if (groupId.isNotEmpty && !controller.viewingGroupMemberNativeSession) {
     final scopeKey = 'group:$groupId';
     return ComposerProjection(
       conversationId: scopeKey,
@@ -1042,7 +1042,9 @@ ConversationAttachmentsProjection _readAttachments(
       .clientConversationController
       .selectedConversationId
       .trim();
-  final scopeKey = canonicalId.isNotEmpty
+  final useCanonical =
+      canonicalId.isNotEmpty && !controller.viewingGroupMemberNativeSession;
+  final scopeKey = useCanonical
       ? 'group:$canonicalId'
       : controller.conversationComposerScopeKey;
   final attachments = controller.conversationPresentationSignals
@@ -1060,7 +1062,7 @@ ConversationAttachmentsProjection _readAttachments(
           dataBase64: attachmentDataById[attachment.id] ?? '',
         ),
     ],
-    acceptsImages: canonicalId.isNotEmpty
+    acceptsImages: useCanonical
         ? _groupAssistantAcceptsImages(controller)
         : controller.selectedConversationSupportsImageAttachments,
     statusCode: controller.conversationPresentationSignals
