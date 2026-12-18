@@ -42,6 +42,7 @@ import 'package:licoup/src/contracts/presentation/mounted_destination_set.dart';
 import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
 import 'package:licoup/src/contracts/presentation/layout_profile.dart';
 import 'package:licoup/src/contracts/presentation/presentation_preferences.dart';
+import 'package:licoup/src/contracts/prism_tree.dart';
 import 'package:licoup/src/contracts/work_control_gateway.dart';
 import 'package:licoup/src/contracts/project_management.dart';
 import 'package:licoup/src/contracts/user_home_directory.dart';
@@ -65,6 +66,7 @@ import 'package:licoup/src/presentation/collaboration/collaboration_binding.dart
 import 'package:licoup/src/presentation/plugin_window/plugin_window_binding.dart';
 import 'package:licoup/src/presentation/conversation/conversation_binding.dart';
 import 'package:licoup/src/presentation/conversation/conversation_markdown_port.dart';
+import 'package:licoup/src/presentation/conversation/prism_tree_providers.dart';
 import 'package:licoup/src/presentation/devices/devices_binding.dart';
 import 'package:licoup/src/presentation/models/models_binding.dart';
 import 'package:licoup/src/presentation/monitoring/monitoring_binding.dart';
@@ -600,6 +602,20 @@ final class ClientAppComposition {
       _collaboration.release(conversationId);
   Future<void>? _disposal;
 
+  /// Stable reader instance so rebuilding the app's ProviderScope does not
+  /// re-notify every tree provider and refetch expanded workcards.
+  late final PrismTreeReader _prismTreeReader = _readPrismTree;
+
+  Future<PrismTreePage> _readPrismTree(
+    String conversationId,
+    String runId, {
+    String? cursor,
+  }) => _controller.clientConversationController.readPrismTree(
+    conversationId,
+    runId,
+    cursor: cursor,
+  );
+
   /// Aggregated Riverpod overrides that install every migrated feature's live
   /// presentation sources. The app root wraps its tree in a `ProviderScope`
   /// with these; feature tests install their own synthetic overrides instead.
@@ -622,6 +638,7 @@ final class ClientAppComposition {
       ),
     ),
     conversationMarkdownPortProvider.overrideWith(_bindConversationMarkdown),
+    prismTreeReaderProvider.overrideWithValue(_prismTreeReader),
     ..._settings.providerOverrides,
     ..._pluginManagement.providerOverrides,
     ..._skillHub.providerOverrides,

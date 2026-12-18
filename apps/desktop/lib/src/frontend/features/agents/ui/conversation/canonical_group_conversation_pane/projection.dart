@@ -160,6 +160,7 @@ Iterable<AgentConversationMessage> _dynamicRoomMessages(
   final model = metadata['model'] is String
       ? (metadata['model'] as String).trim()
       : '';
+  final prismRunId = history.prismRunIdFor(metadata);
   final status = pending
       ? RoomWorkStatus.running
       : metadata['escalation'] is Map
@@ -173,13 +174,16 @@ Iterable<AgentConversationMessage> _dynamicRoomMessages(
       if (_isFailureDiagnosticPart(part))
         _canonicalGroupPartPresentation(part).cardTitle,
   };
-  final identity = pending ? '${event.id}:workcard' : event.id;
+  final identity = prismRunId != null
+      ? 'dynamic-room-workcard:$prismRunId'
+      : (pending ? '${event.id}:workcard' : event.id);
   yield AgentConversationMessage(
     id: identity,
     stableIdentity: identity,
     role: 'event',
     cardType: 'dynamic-room.workcard',
     workcard: (model: model, status: status),
+    prismRunId: prismRunId,
     participantAgentId: agent,
     participantLabel: label,
     createdAt: createdAt,

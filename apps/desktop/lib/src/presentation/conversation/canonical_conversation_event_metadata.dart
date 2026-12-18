@@ -74,6 +74,15 @@ final class DynamicRoomHistory {
       _participants.add(agent);
       final id = metadata['summonId'] ?? event.correlationId;
       if (id is! String || id.isEmpty) continue;
+      if (metadata['kind'] == summon) {
+        final runId = metadata['runId'];
+        if (runId is String && runId.trim().isNotEmpty) {
+          _runIdsBySummon[id] = runId.trim();
+          if (event.correlationId.isNotEmpty) {
+            _runIdsBySummon[event.correlationId] = runId.trim();
+          }
+        }
+      }
       final member = metadata['membershipId'];
       if (member is String &&
           (metadata['posture'] == 'backstage' ||
@@ -107,6 +116,7 @@ final class DynamicRoomHistory {
   static const promoted = 'dynamic-room.sandbox.promoted';
 
   final _metadata = <String, Map<String, dynamic>>{};
+  final _runIdsBySummon = <String, String>{};
   final _authors = <String>{};
   final _participants = <String>{};
   final _active = <String>{};
@@ -115,6 +125,22 @@ final class DynamicRoomHistory {
   final _nonBubbleTurns = <(String, String)>{};
 
   Map<String, dynamic>? metadataFor(String eventId) => _metadata[eventId];
+
+  /// Resolves the stable Prism run identity for workcard metadata.
+  ///
+  /// The run id projected on the pending summon wins; a settled event that
+  /// only carries its summon id reuses the identity learned from the summon.
+  String? prismRunIdFor(Map<String, dynamic> metadata) {
+    final runId = metadata['runId'];
+    if (runId is String && runId.trim().isNotEmpty) return runId.trim();
+    final summonId = metadata['summonId'];
+    if (summonId is String && summonId.trim().isNotEmpty) {
+      final normalized = summonId.trim();
+      return _runIdsBySummon[normalized] ?? normalized;
+    }
+    return null;
+  }
+
   bool isOpen(String eventId) => _openEventIds.contains(eventId);
   bool isActive(String agent) => _active.contains(agent);
 

@@ -77,13 +77,22 @@ String _formatDiagnosticLabel(String raw, LicoStrings strings) {
 /// subtle surface with a hairline border, so membership and lifecycle notices
 /// read as ambient rows rather than bare text.
 class ConversationNotice extends StatelessWidget {
-  const ConversationNotice({super.key, required this.message});
+  const ConversationNotice({
+    super.key,
+    required this.message,
+    this.conversationId = '',
+  });
   final AgentConversationMessage message;
+  final String conversationId;
   @override
   Widget build(BuildContext context) {
     if (message.cardType == 'dynamic-room.workcard' &&
         message.workcard != null) {
-      return DynamicRoomWorkcard(key: ValueKey(message.id), message: message);
+      return DynamicRoomWorkcard(
+        key: ValueKey(message.id),
+        message: message,
+        conversationId: conversationId,
+      );
     }
     final colors = context.licoColors;
     return Center(

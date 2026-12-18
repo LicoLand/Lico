@@ -11,6 +11,7 @@ import 'package:licoup/src/contracts/client_memory_diagnostics.dart';
 import 'package:licoup/src/contracts/agent_conversation_attachment.dart';
 import 'package:licoup/src/contracts/client_conversation_models.dart';
 import 'package:licoup/src/contracts/generated/conversation.g.dart';
+import 'package:licoup/src/contracts/prism_tree.dart';
 import 'package:licoup/src/contracts/problem_codes/problem_codes.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
 import 'package:licoup/src/platform/native_client/native_rpc_priority.dart';
@@ -774,6 +775,33 @@ final class ClientConversationController extends ApplicationStateOwner {
       if (clear) 'clear': true else 'content': content,
     });
     return RoomBlackboard.fromResponse(conversationId, result);
+  }
+
+  Future<PrismTreePage> readPrismTree(
+    String conversationId,
+    String runId, {
+    String? cursor,
+  }) async {
+    final room = conversationId.trim();
+    final run = runId.trim();
+    final selected = _selectedConversation;
+    if (_disposed ||
+        room.isEmpty ||
+        run.isEmpty ||
+        selected == null ||
+        !selected.group ||
+        selected.id != room) {
+      throw const ClientConversationServiceFailure('invalid_request');
+    }
+    final normalizedCursor = cursor?.trim() ?? '';
+    final result = await _service.execute({
+      'action': 'conversation.room.run.status',
+      'conversationId': room,
+      'runId': run,
+      'includeTree': true,
+      if (normalizedCursor.isNotEmpty) 'cursor': normalizedCursor,
+    });
+    return parsePrismTreeResponse(run, result);
   }
 
   /// A Prism-roster Agent discovered after group creation becomes a durable

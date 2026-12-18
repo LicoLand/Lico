@@ -54,6 +54,7 @@ class AgentConversationMessage {
     this.cardTitle = '',
     this.cardSubtitle = '',
     this.workcard,
+    this.prismRunId,
     this.collapsed = true,
     this.providerSummary = false,
     this.stableIdentity = '',
@@ -85,6 +86,11 @@ class AgentConversationMessage {
   final String cardTitle;
   final String cardSubtitle;
   final ({String model, RoomWorkStatus status})? workcard;
+
+  /// Stable Prism run identity carried by a dynamic-room workcard. It survives
+  /// the pending summon to settled specialist-turn handoff, so expansion state
+  /// and lazy native-activity loads stay attached to the same run.
+  final String? prismRunId;
   final bool collapsed;
   final bool providerSummary;
   final String stableIdentity;
@@ -191,6 +197,7 @@ class AgentConversationMessage {
       cardTitle: cardTitle,
       cardSubtitle: cardSubtitle,
       workcard: workcard,
+      prismRunId: prismRunId,
       collapsed: collapsed,
       providerSummary: providerSummary,
       stableIdentity: stableIdentity,
@@ -223,6 +230,8 @@ class AgentConversationMessage {
       cardType: cardType,
       cardTitle: cardTitle,
       cardSubtitle: cardSubtitle,
+      workcard: workcard,
+      prismRunId: prismRunId,
       collapsed: collapsed,
       providerSummary: providerSummary,
       stableIdentity: stableIdentity,

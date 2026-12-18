@@ -656,6 +656,49 @@ extension LicoStringsLabels on LicoStrings {
   String dynamicRoomSandboxPromoted(int count) => isChinese
       ? '主理人已合并沙箱变更（$count 个文件）'
       : 'Assistant promoted sandbox changes ($count ${count == 1 ? 'file' : 'files'})';
+  String get dynamicRoomNativeActivity =>
+      isChinese ? '原生活动' : 'Native activity';
+  String get dynamicRoomActivityLoading =>
+      isChinese ? '正在加载原生活动…' : 'Loading native activity…';
+  String get dynamicRoomActivityEmpty =>
+      isChinese ? '暂无原生活动' : 'No native activity yet';
+  String get dynamicRoomActivityUnavailable =>
+      isChinese ? '原生活动不可用' : 'Native activity unavailable';
+  String get dynamicRoomActivityUnavailableDetail => isChinese
+      ? '当前宿主无法提供该次运行的原生活动树。'
+      : 'This host cannot provide the native activity tree for this run.';
+  String get dynamicRoomActivityFailed => isChinese
+      ? '无法加载原生活动，请重试。'
+      : 'Could not load native activity. Try again.';
+  String get dynamicRoomActivityLoadMoreFailed =>
+      isChinese ? '无法加载更多活动，请重试。' : 'Could not load more activity. Try again.';
+  String get dynamicRoomActivityLoadMore => isChinese ? '加载更多' : 'Load more';
+  String get dynamicRoomUsageUnknown => isChinese ? '用量未知' : 'Usage unknown';
+  String dynamicRoomCoverageLabel(String coverage) =>
+      switch (coverage.trim().toLowerCase()) {
+        'observed' => isChinese ? '已观测' : 'Observed',
+        'partial' => isChinese ? '部分覆盖' : 'Partial coverage',
+        'unverified' => isChinese ? '未验证' : 'Unverified',
+        'unsupported' => isChinese ? '不支持覆盖' : 'Coverage unsupported',
+        'unavailable' => isChinese ? '不可用' : 'Unavailable',
+        _ => isChinese ? '未知' : 'Unknown',
+      };
+  String dynamicRoomNodeStateLabel(String state) =>
+      switch (state.trim().toLowerCase()) {
+        'running' => isChinese ? '运行中' : 'Running',
+        'completed' => isChinese ? '已完成' : 'Completed',
+        'failed' => isChinese ? '失败' : 'Failed',
+        'cancelled' => isChinese ? '已取消' : 'Cancelled',
+        'interrupted' => isChinese ? '已中断' : 'Interrupted',
+        _ => isChinese ? '未知' : 'Unknown',
+      };
+  String dynamicRoomUsageField(String field, int count) => switch (field) {
+    'input' => isChinese ? '输入 $count' : 'Input $count',
+    'output' => isChinese ? '输出 $count' : 'Output $count',
+    'cacheRead' => isChinese ? '缓存读取 $count' : 'Cache read $count',
+    'cacheWrite' => isChinese ? '缓存写入 $count' : 'Cache write $count',
+    _ => '$field $count',
+  };
   String get noAuthorizedStrategies =>
       isChinese ? '没有已授权的策略' : 'No authorized strategies';
   String get exitStrategyMode => isChinese ? '退出策略模式' : 'Exit strategy mode';
