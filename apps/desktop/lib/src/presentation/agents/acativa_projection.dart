@@ -318,6 +318,7 @@ final class AcativaAssistantProjection {
     required this.modelId,
     required this.reasoningEffort,
     required this.permissionMode,
+    this.sourceId = '',
     required this.profileRevision,
     required this.loading,
     required this.saving,
@@ -330,6 +331,7 @@ final class AcativaAssistantProjection {
       modelId = '',
       reasoningEffort = '',
       permissionMode = '',
+      sourceId = '',
       profileRevision = 0,
       loading = false,
       saving = false;
@@ -340,6 +342,10 @@ final class AcativaAssistantProjection {
   final String modelId;
   final String reasoningEffort;
   final String permissionMode;
+
+  /// The Agent runtime source this profile binds to; empty means the
+  /// highest-priority healthy source the scan reports.
+  final String sourceId;
   final int profileRevision;
   final bool loading;
   final bool saving;
@@ -353,6 +359,7 @@ final class AcativaAssistantProjection {
     String? modelId,
     String? reasoningEffort,
     String? permissionMode,
+    String? sourceId,
     int? profileRevision,
     bool? loading,
     bool? saving,
@@ -363,6 +370,7 @@ final class AcativaAssistantProjection {
     modelId: modelId ?? this.modelId,
     reasoningEffort: reasoningEffort ?? this.reasoningEffort,
     permissionMode: permissionMode ?? this.permissionMode,
+    sourceId: sourceId ?? this.sourceId,
     profileRevision: profileRevision ?? this.profileRevision,
     loading: loading ?? this.loading,
     saving: saving ?? this.saving,
@@ -378,6 +386,7 @@ final class AcativaAssistantProjection {
           other.modelId == modelId &&
           other.reasoningEffort == reasoningEffort &&
           other.permissionMode == permissionMode &&
+          other.sourceId == sourceId &&
           other.profileRevision == profileRevision &&
           other.loading == loading &&
           other.saving == saving;
@@ -390,6 +399,7 @@ final class AcativaAssistantProjection {
     modelId,
     reasoningEffort,
     permissionMode,
+    sourceId,
     profileRevision,
     loading,
     saving,

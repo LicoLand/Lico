@@ -119,6 +119,7 @@ final class _AssistantConfigurationDialogState
         preferredModel: assistant.modelId,
         preferredReasoningEffort: assistant.reasoningEffort,
         preferredPermissionMode: assistant.permissionMode,
+        preferredSourceId: assistant.sourceId,
       );
     }
   }
@@ -135,6 +136,7 @@ final class _AssistantConfigurationDialogState
     String preferredModel = '',
     String preferredReasoningEffort = '',
     String preferredPermissionMode = '',
+    String preferredSourceId = '',
   }) {
     final target = _targetById(agentId);
     if (target == null) {
@@ -143,6 +145,7 @@ final class _AssistantConfigurationDialogState
         modelName: preferredModel,
         reasoningEffort: preferredReasoningEffort,
         permissionMode: preferredPermissionMode,
+        sourceId: preferredSourceId,
       );
     }
     return DailyConversationAgentAssignment(
@@ -150,6 +153,7 @@ final class _AssistantConfigurationDialogState
       modelName: preferredModel.trim(),
       reasoningEffort: preferredReasoningEffort.trim(),
       permissionMode: _resolvePermissionMode(target, preferredPermissionMode),
+      sourceId: preferredSourceId,
     );
   }
 
@@ -196,6 +200,7 @@ final class _AssistantConfigurationDialogState
         permissionMode: _draft.permissionMode.trim().isEmpty
             ? null
             : _draft.permissionMode.trim(),
+        sourceId: _draft.sourceId.trim().isEmpty ? '' : _draft.sourceId.trim(),
       ),
     );
   }
@@ -287,7 +292,7 @@ final class _AssistantConfigurationDialogState
       child: LicoGlassDialog(
         key: const Key('assistant-configuration-dialog'),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760, maxHeight: 430),
+          constraints: const BoxConstraints(maxWidth: 760, maxHeight: 458),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -336,7 +341,7 @@ final class _AssistantConfigurationDialogState
                         borderRadius: BorderRadius.circular(
                           AppleControlMetrics.menuCornerRadius,
                         ),
-                        maxHeight: 190,
+                        maxHeight: 218,
                         agentCardWidth: 188,
                         modelCardWidth: 288,
                         settingsCardWidth: 184,
@@ -354,8 +359,17 @@ final class _AssistantConfigurationDialogState
                               draft.agentId,
                               preferredModel: draft.modelName,
                               preferredReasoningEffort: draft.reasoningEffort,
+                              preferredSourceId: draft.sourceId,
                             );
                           });
+                        },
+                        onSourceCatalogRequested: (agentId, sourceId) {
+                          widget.agents.intents.send(
+                            RefreshAcativaModelCatalogs(
+                              agentIds: [agentId],
+                              sourceId: sourceId,
+                            ),
+                          );
                         },
                         isRefreshingAgentCatalog: _isRefreshingModelCatalog,
                         onAgentCatalogRequested: _requestModelCatalog,

@@ -13,6 +13,55 @@ class TargetCandidateStatus {
   static const String synthesizedHistory = 'history-unverified';
 }
 
+/// One runtime install source of an Agent, in declared priority order —
+/// the declarative surface a per-binding source selection reads. `version`
+/// is the bounded `--version` probe of the source's executable; `executable`
+/// is the path a binding launches.
+class TargetRuntimeSource {
+  const TargetRuntimeSource({
+    required this.sourceId,
+    required this.kind,
+    required this.label,
+    this.version = '',
+    this.executable = '',
+  });
+
+  final String sourceId;
+  final String kind;
+  final String label;
+  final String version;
+  final String executable;
+
+  /// The short display form (`Desktop App · 1.36.1`); the version suffix is
+  /// omitted while the probe has not reported one. Host paths stay in the
+  /// executable field and are never part of the label.
+  String get displayLabel {
+    final id = label.trim().isEmpty ? sourceId.trim() : label.trim();
+    final probed = version.trim();
+    return probed.isEmpty ? id : '$id · $probed';
+  }
+
+  bool get launchable => executable.trim().isNotEmpty;
+
+  factory TargetRuntimeSource.fromJson(Map<String, dynamic> json) {
+    return TargetRuntimeSource(
+      sourceId: (json['sourceId'] ?? '').toString(),
+      kind: (json['kind'] ?? '').toString(),
+      label: (json['label'] ?? '').toString(),
+      version: (json['version'] ?? '').toString(),
+      executable: (json['executable'] ?? '').toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'sourceId': sourceId,
+    'kind': kind,
+    'label': label,
+    if (version.isNotEmpty) 'version': version,
+    if (executable.isNotEmpty) 'executable': executable,
+  };
+}
+
 class TargetCandidate {
   final String id;
   final String target;
@@ -33,6 +82,7 @@ class TargetCandidate {
   final String location;
   final Map<String, dynamic> runtimeConnection;
   final Map<String, dynamic> modelCatalog;
+  final List<TargetRuntimeSource> availableSources;
 
   TargetCandidate({
     String? id,
@@ -54,12 +104,14 @@ class TargetCandidate {
     this.location = 'local',
     Map<String, dynamic>? runtimeConnection,
     Map<String, dynamic>? modelCatalog,
+    List<TargetRuntimeSource>? availableSources,
   }) : id = id ?? target,
        historyRoots = historyRoots ?? const [],
        adapterCapabilities = adapterCapabilities ?? const {},
        supportedActions = supportedActions ?? const [],
        runtimeConnection = Map.unmodifiable(runtimeConnection ?? const {}),
-       modelCatalog = modelCatalog ?? const {};
+       modelCatalog = modelCatalog ?? const {},
+       availableSources = List.unmodifiable(availableSources ?? const []);
 
   /// Placeholder for an Agent whose local session catalog is already loaded
   /// while target discovery has not yet projected a runtime candidate. The
@@ -437,6 +489,16 @@ class TargetCandidate {
       modelCatalog: json['modelCatalog'] is Map<String, dynamic>
           ? Map<String, dynamic>.from(json['modelCatalog'] as Map)
           : null,
+      availableSources: json['availableSources'] is List
+          ? (json['availableSources'] as List)
+                .whereType<Map<dynamic, dynamic>>()
+                .map(
+                  (source) => TargetRuntimeSource.fromJson(
+                    Map<String, dynamic>.from(source),
+                  ),
+                )
+                .toList()
+          : null,
     );
   }
 
@@ -461,6 +523,7 @@ class TargetCandidate {
       location: location,
       runtimeConnection: runtimeConnection,
       modelCatalog: catalog,
+      availableSources: availableSources,
     );
   }
 
@@ -485,6 +548,10 @@ class TargetCandidate {
       'location': location,
       if (runtimeConnection.isNotEmpty) 'runtimeConnection': runtimeConnection,
       if (modelCatalog.isNotEmpty) 'modelCatalog': modelCatalog,
+      if (availableSources.isNotEmpty)
+        'availableSources': [
+          for (final source in availableSources) source.toJson(),
+        ],
     };
   }
 }

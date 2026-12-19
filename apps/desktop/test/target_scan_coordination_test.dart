@@ -357,6 +357,7 @@ final class _ControlledGateway implements TargetManagementGateway {
   Future<TargetScanBatch> scanTargetsBatch(
     List<String> targetIds, {
     bool enableAgentCliModelLookup = false,
+    String modelCatalogSourceId = '',
   }) {
     final call = _ScanCall(
       targetIds: List.unmodifiable(targetIds),

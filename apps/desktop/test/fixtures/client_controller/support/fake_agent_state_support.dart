@@ -94,6 +94,7 @@ mixin FakeAgentStateSupport on AgentService {
   Future<TargetScanBatch> scanTargetsBatch(
     List<String> targetIds, {
     bool enableAgentCliModelLookup = false,
+    String modelCatalogSourceId = '',
   }) async {
     scanTargetsCalls += targetIds.length;
     scanBatchSlotCalls += targetIds.length;

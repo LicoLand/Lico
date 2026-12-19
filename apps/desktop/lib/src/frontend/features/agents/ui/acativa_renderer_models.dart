@@ -10,6 +10,7 @@ final class DailyConversationAgentAssignment {
     this.permissionMode = '',
     this.fast = false,
     this.label = '',
+    this.sourceId = '',
   });
 
   final String id;
@@ -24,6 +25,10 @@ final class DailyConversationAgentAssignment {
   /// has no label key, so the value lives in the assignment state only.
   final String label;
 
+  /// The Agent's runtime install source this assignment binds to
+  /// (`desktop-app`, `cli`, …). Empty: the highest-priority healthy source.
+  final String sourceId;
+
   bool get configured => agentId.trim().isNotEmpty;
 
   DailyConversationAgentAssignment copyWith({
@@ -34,6 +39,7 @@ final class DailyConversationAgentAssignment {
     String? permissionMode,
     bool? fast,
     String? label,
+    String? sourceId,
   }) => DailyConversationAgentAssignment(
     id: id ?? this.id,
     agentId: agentId ?? this.agentId,
@@ -42,6 +48,7 @@ final class DailyConversationAgentAssignment {
     permissionMode: permissionMode ?? this.permissionMode,
     fast: fast ?? this.fast,
     label: label ?? this.label,
+    sourceId: sourceId ?? this.sourceId,
   );
 }
 
@@ -197,6 +204,8 @@ final class AgentOrchestrationModelCatalog {
 
 /// Scoped to an open assignment picker. Catalog replacement invalidates the
 /// projection; pointer movement, scrolling and unrelated target metadata do not.
+/// Entries are keyed by (target, source): one Agent's sources carry their own
+/// catalogs, so switching sources never shows a stale cross-source list.
 final class AgentOrchestrationModelCatalogCache {
   final _entries =
       <
@@ -208,15 +217,22 @@ final class AgentOrchestrationModelCatalogCache {
         })
       >{};
 
-  AgentOrchestrationModelCatalog forTarget(TargetCandidate target) {
-    final cached = _entries[target.target];
+  static String _key(String target, String sourceId) =>
+      '$target\u{0}${sourceId.trim()}';
+
+  AgentOrchestrationModelCatalog forTarget(
+    TargetCandidate target, {
+    String sourceId = '',
+  }) {
+    final key = _key(target.target, sourceId);
+    final cached = _entries[key];
     if (cached != null &&
         identical(cached.catalog, target.modelCatalog) &&
         identical(cached.capabilities, target.adapterCapabilities)) {
       return cached.projection;
     }
     final projection = AgentOrchestrationModelCatalog(target);
-    _entries[target.target] = (
+    _entries[key] = (
       catalog: target.modelCatalog,
       capabilities: target.adapterCapabilities,
       projection: projection,

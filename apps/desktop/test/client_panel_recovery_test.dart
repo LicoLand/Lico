@@ -29,6 +29,7 @@ final class _Discovery extends FakeAgentService {
   Future<TargetScanBatch> scanTargetsBatch(
     List<String> targetIds, {
     bool enableAgentCliModelLookup = false,
+    String modelCatalogSourceId = '',
   }) {
     batches++;
     return super.scanTargetsBatch(

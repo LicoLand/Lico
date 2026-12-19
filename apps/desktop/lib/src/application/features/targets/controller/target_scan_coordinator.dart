@@ -9,6 +9,7 @@ final class TargetScanRequest {
   factory TargetScanRequest({
     required Iterable<String> targetIds,
     bool enableAgentCliModelLookup = false,
+    String modelCatalogSourceId = '',
   }) {
     final normalized = <String>[];
     final seen = <String>{};
@@ -21,6 +22,7 @@ final class TargetScanRequest {
       targetIds: List.unmodifiable(normalized),
       identityTargetIds: List.unmodifiable(identity),
       enableAgentCliModelLookup: enableAgentCliModelLookup,
+      modelCatalogSourceId: modelCatalogSourceId.trim(),
     );
   }
 
@@ -28,11 +30,16 @@ final class TargetScanRequest {
     required this.targetIds,
     required List<String> identityTargetIds,
     required this.enableAgentCliModelLookup,
+    required this.modelCatalogSourceId,
   }) : _identityTargetIds = identityTargetIds;
 
   final List<String> targetIds;
   final List<String> _identityTargetIds;
   final bool enableAgentCliModelLookup;
+
+  /// The runtime source whose model catalog this scan must return; empty
+  /// keeps the default (highest-priority healthy) source.
+  final String modelCatalogSourceId;
 
   bool get isEmpty => targetIds.isEmpty;
 
@@ -40,12 +47,14 @@ final class TargetScanRequest {
   bool operator ==(Object other) {
     return other is TargetScanRequest &&
         enableAgentCliModelLookup == other.enableAgentCliModelLookup &&
+        modelCatalogSourceId == other.modelCatalogSourceId &&
         _sameIds(_identityTargetIds, other._identityTargetIds);
   }
 
   @override
   int get hashCode => Object.hash(
     enableAgentCliModelLookup,
+    modelCatalogSourceId,
     Object.hashAll(_identityTargetIds),
   );
 }
@@ -77,6 +86,7 @@ final class TargetScanCoordinator {
           () => _gateway.scanTargetsBatch(
             request.targetIds,
             enableAgentCliModelLookup: request.enableAgentCliModelLookup,
+            modelCatalogSourceId: request.modelCatalogSourceId,
           ),
         ).whenComplete(() {
           if (identical(_inFlight[request], flight)) {
@@ -114,6 +124,7 @@ final class TargetScanCoordinator {
             TargetScanRequest(
               targetIds: [targetId],
               enableAgentCliModelLookup: request.enableAgentCliModelLookup,
+              modelCatalogSourceId: request.modelCatalogSourceId,
             ),
           );
           slot = batch.slots.firstWhere(

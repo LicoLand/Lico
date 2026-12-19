@@ -503,6 +503,7 @@ class _SlowPerAgentService extends AgentService {
   Future<TargetScanBatch> scanTargetsBatch(
     List<String> targetIds, {
     bool enableAgentCliModelLookup = false,
+    String modelCatalogSourceId = '',
   }) async => TargetScanBatch(
     await Future.wait([
       for (final targetId in targetIds)

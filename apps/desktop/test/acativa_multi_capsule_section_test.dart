@@ -14,6 +14,7 @@ TargetCandidate _target({
   required String label,
   required List<Map<String, dynamic>> models,
   Map<String, dynamic>? fusionCatalog,
+  List<TargetRuntimeSource>? sources,
 }) {
   return TargetCandidate(
     target: id,
@@ -26,6 +27,7 @@ TargetCandidate _target({
     adapterStatus: 'implemented',
     adapterCapabilities: const {'conversationDriver': 'implemented'},
     modelCatalog: {'models': models, ...?fusionCatalog},
+    availableSources: sources,
   );
 }
 
@@ -833,5 +835,198 @@ void main() {
     );
     expect(parsed?.lead, 'gemini-4-neon-xhigh');
     expect(parsed?.sidekick, 'swe-2-1-medium');
+  });
+
+  Future<void> pumpCascade(
+    WidgetTester tester, {
+    required TargetCandidate target,
+    required DailyConversationAgentAssignment draft,
+    required ValueChanged<DailyConversationAgentAssignment> onDraftChanged,
+    void Function(String agentId, String sourceId)? onSourceCatalogRequested,
+  }) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: LicoStrings.supportedLocales,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
+        theme: buildLicoTheme(platformBrightness: Brightness.dark),
+        home: Scaffold(
+          body: Center(
+            child: AgentRuntimeAssignmentCascadeCards(
+              keyPrefix: 'assistant',
+              showFast: false,
+              borderRadius: BorderRadius.circular(12),
+              maxHeight: 218,
+              targets: [target],
+              draft: draft,
+              selectedAgentIds: {target.target},
+              onDraftChanged: onDraftChanged,
+              onSourceCatalogRequested: onSourceCatalogRequested,
+              revealSelectionOnOpen: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a single install source renders no source switcher', (
+    tester,
+  ) async {
+    await pumpCascade(
+      tester,
+      target: _target(
+        id: 'codex',
+        label: 'Codex',
+        models: const [
+          {'name': 'native'},
+        ],
+        sources: const [
+          TargetRuntimeSource(
+            sourceId: 'desktop-app',
+            kind: 'desktop-app',
+            label: 'Desktop App',
+          ),
+        ],
+      ),
+      draft: const DailyConversationAgentAssignment(agentId: 'codex'),
+      onDraftChanged: (_) {},
+    );
+    expect(find.byKey(const Key('assistant-source-switcher')), findsNothing);
+  });
+
+  testWidgets(
+    'two sources render a segmented pill and bind the tapped source',
+    (tester) async {
+      final drafts = <DailyConversationAgentAssignment>[];
+      final requests = <String>[];
+      await pumpCascade(
+        tester,
+        target: _target(
+          id: 'factory',
+          label: 'Factory',
+          models: const [
+            {'name': 'app-model'},
+          ],
+          sources: const [
+            TargetRuntimeSource(
+              sourceId: 'desktop-app',
+              kind: 'desktop-app',
+              label: 'Desktop App',
+              version: '1.36.1',
+            ),
+            TargetRuntimeSource(
+              sourceId: 'cli',
+              kind: 'cli',
+              label: 'Droid CLI',
+              version: '1.37.0',
+            ),
+          ],
+        ),
+        draft: const DailyConversationAgentAssignment(agentId: 'factory'),
+        onDraftChanged: drafts.add,
+        onSourceCatalogRequested: (agentId, sourceId) =>
+            requests.add('$agentId/$sourceId'),
+      );
+      expect(
+        find.byKey(const Key('assistant-source-switcher')),
+        findsOneWidget,
+      );
+      expect(find.text('Desktop App · 1.36.1'), findsOneWidget);
+      expect(find.text('Droid CLI · 1.37.0'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('assistant-source-cli')));
+      await tester.pump();
+      expect(drafts.single.sourceId, 'cli');
+      expect(requests.single, 'factory/cli');
+    },
+  );
+
+  testWidgets('a model the refreshed source catalog drops is cleared cleanly', (
+    tester,
+  ) async {
+    DailyConversationAgentAssignment draft =
+        const DailyConversationAgentAssignment(
+          agentId: 'factory',
+          modelName: 'app-only-model',
+          sourceId: 'desktop-app',
+        );
+    final models = <Map<String, dynamic>>[
+      {'name': 'app-only-model'},
+    ];
+    final sources = [
+      const TargetRuntimeSource(
+        sourceId: 'desktop-app',
+        kind: 'desktop-app',
+        label: 'Desktop App',
+      ),
+      const TargetRuntimeSource(
+        sourceId: 'cli',
+        kind: 'cli',
+        label: 'Droid CLI',
+      ),
+    ];
+    var target = _target(
+      id: 'factory',
+      label: 'Factory',
+      models: models,
+      sources: sources,
+    );
+    await pumpCascade(
+      tester,
+      target: target,
+      draft: draft,
+      onDraftChanged: (next) => draft = next,
+    );
+    expect(find.byKey(const Key('assistant-source-switcher')), findsOneWidget);
+    // The refreshed candidate carries the cli source's own catalog without
+    // the previously selected model.
+    target = _target(
+      id: 'factory',
+      label: 'Factory',
+      models: const [
+        {'name': 'cli-only-model'},
+      ],
+      sources: sources,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: LicoStrings.supportedLocales,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
+        theme: buildLicoTheme(platformBrightness: Brightness.dark),
+        home: Scaffold(
+          body: Center(
+            child: AgentRuntimeAssignmentCascadeCards(
+              keyPrefix: 'assistant',
+              showFast: false,
+              borderRadius: BorderRadius.circular(12),
+              maxHeight: 218,
+              targets: [target],
+              draft: draft,
+              selectedAgentIds: const {'factory'},
+              onDraftChanged: (next) => draft = next,
+              revealSelectionOnOpen: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(draft.modelName, isEmpty);
+    expect(draft.reasoningEffort, isEmpty);
+    expect(draft.sourceId, 'desktop-app');
   });
 }

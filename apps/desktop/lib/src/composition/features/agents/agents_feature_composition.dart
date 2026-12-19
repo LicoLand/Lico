@@ -185,7 +185,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
           trace,
           reasonCode: 'acativa_bindings_save_failed',
         );
-      case RefreshAcativaModelCatalogs(:final agentIds):
+      case RefreshAcativaModelCatalogs(:final agentIds, :final sourceId):
         final directAgent = _controller.selectedConversationAgentId;
         final directPicker =
             agentIds.length == 1 &&
@@ -195,6 +195,15 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
                     .selectedConversationId
                     .isEmpty ||
                 _controller.viewingGroupMemberNativeSession);
+        if (sourceId.trim().isNotEmpty && agentIds.length == 1) {
+          _run(
+            () => _controller.targetController
+                .refreshAgentModelCatalogForSource(agentIds.single, sourceId),
+            trace,
+            reasonCode: 'acativa_model_refresh_failed',
+          );
+          return;
+        }
         _run(
           () => directPicker
               ? _controller.targetController.refreshAgentModelCatalogs([
@@ -217,6 +226,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
         :final modelId,
         :final reasoningEffort,
         :final permissionMode,
+        :final sourceId,
       ):
         _run(
           () async {
@@ -225,6 +235,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
               modelId: modelId,
               reasoningEffort: reasoningEffort,
               permissionMode: permissionMode,
+              sourceId: sourceId,
               trace: trace,
             );
           },
@@ -508,6 +519,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
       agentId,
       (profile?['preferredPermissionMode'] ?? '').toString(),
     );
+    final sourceId = (profile?['preferredSourceId'] ?? '').toString().trim();
     _projection.setAssistantProfile(
       AcativaAssistantProjection(
         conversationId: conversation.id,
@@ -516,6 +528,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
         modelId: modelId,
         reasoningEffort: effort,
         permissionMode: permissionMode,
+        sourceId: sourceId,
         profileRevision: (profile?['revision'] as num?)?.toInt() ?? 0,
         loading: false,
         saving: false,
@@ -544,6 +557,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
     required String modelId,
     required String reasoningEffort,
     String? permissionMode,
+    String? sourceId,
     TraceContext? trace,
     bool emitCompletion = true,
   }) async {
@@ -614,6 +628,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
           requested: permissionMode,
           profile: profile,
         ),
+        'preferredSourceId': sourceId ?? profile['preferredSourceId'],
       },
     );
     await _loadAssistantProfile(trace: trace);

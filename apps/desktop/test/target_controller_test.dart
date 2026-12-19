@@ -760,6 +760,7 @@ class _Gateway implements TargetManagementGateway {
   Future<TargetScanBatch> scanTargetsBatch(
     List<String> targetIds, {
     bool enableAgentCliModelLookup = false,
+    String modelCatalogSourceId = '',
   }) async {
     catalogLookups.add(enableAgentCliModelLookup);
     final slots = await Future.wait([

@@ -567,6 +567,39 @@ class TargetController extends ApplicationStateOwner {
     }
   }
 
+  /// Probe one declared runtime source's live model catalog and publish the
+  /// merged candidate. The scan's `modelCatalogSourceId` makes the native
+  /// side run that source's executable; a failed probe keeps the current
+  /// candidate untouched so the switcher can retry.
+  Future<TargetCandidate?> refreshAgentModelCatalogForSource(
+    String targetId,
+    String sourceId,
+  ) async {
+    if (_disposed || _isMobileRuntime()) return null;
+    final id = targetId.trim();
+    final source = sourceId.trim();
+    if (id.isEmpty || source.isEmpty) return null;
+    try {
+      final candidate = await _probeTarget(
+        id,
+        enableAgentCliModelLookup: true,
+        modelCatalogSourceId: source,
+      );
+      if (_disposed || candidate == null) return null;
+      _markCachedTargetVerified(id);
+      final next = TargetPolicy.mergeProbe(_targets, id, candidate);
+      if (!_sameTargets(_targets, next)) {
+        _targets = next;
+        _onTargetsSettled();
+        await _persistCache();
+      }
+      publishChange();
+      return next.where((target) => target.target == id).firstOrNull;
+    } on Object {
+      return null;
+    }
+  }
+
   Future<bool> _revalidateConversationRuntimeBinding(String targetId) async {
     try {
       final candidate = await _probeTarget(targetId);
@@ -605,10 +638,12 @@ class TargetController extends ApplicationStateOwner {
   Future<TargetCandidate?> _probeTarget(
     String targetId, {
     bool enableAgentCliModelLookup = false,
+    String modelCatalogSourceId = '',
   }) {
     final request = TargetScanRequest(
       targetIds: [targetId],
       enableAgentCliModelLookup: enableAgentCliModelLookup,
+      modelCatalogSourceId: modelCatalogSourceId,
     );
     return _scanCoordinator.scan(request).then((batch) {
       for (final slot in batch.slots) {
