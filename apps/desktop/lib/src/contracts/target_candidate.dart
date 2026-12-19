@@ -107,8 +107,8 @@ class TargetCandidate {
       'opencode-cli:models',
       'pi-cli:list-models',
       'devin-cli:models',
-      'factory-settings',
-      'factory-model-cache',
+      'factory-cli:list-models',
+      'factory-cli:help',
     };
     if (sources.any((source) => selected.contains(source.toString()))) {
       return true;
@@ -116,8 +116,17 @@ class TargetCandidate {
     // Any non-passive catalog the native lookup already marked available with
     // concrete models counts as discovered — passive config/history scans stay
     // fallbacks so opening an Agent still triggers its live catalog lookup and
-    // background rescans never clobber a discovered live catalog.
-    const passiveSources = {'config', 'history', 'kilo-vscode-state'};
+    // background rescans never clobber a discovered live catalog. Factory's
+    // settings.json and connected-provider cache are likewise passive local
+    // state: only the live `droid.list_models` probe (or its offline `--help`
+    // fallback) proves the installed CLI has been asked for its catalog.
+    const passiveSources = {
+      'config',
+      'history',
+      'kilo-vscode-state',
+      'factory-settings',
+      'factory-model-cache',
+    };
     final hasLiveOrStoreSource = sources
         .map((source) => source.toString().trim())
         .any((source) => source.isNotEmpty && !passiveSources.contains(source));
