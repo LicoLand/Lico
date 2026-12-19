@@ -292,7 +292,7 @@ final class _AssistantConfigurationDialogState
       child: LicoGlassDialog(
         key: const Key('assistant-configuration-dialog'),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760, maxHeight: 458),
+          constraints: const BoxConstraints(maxWidth: 760, maxHeight: 464),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -341,7 +341,7 @@ final class _AssistantConfigurationDialogState
                         borderRadius: BorderRadius.circular(
                           AppleControlMetrics.menuCornerRadius,
                         ),
-                        maxHeight: 218,
+                        maxHeight: 224,
                         agentCardWidth: 188,
                         modelCardWidth: 288,
                         settingsCardWidth: 184,

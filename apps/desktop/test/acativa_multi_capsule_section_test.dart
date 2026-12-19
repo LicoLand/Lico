@@ -36,6 +36,7 @@ Future<void> _pumpSection(
   required List<TargetCandidate> targets,
   bool Function(String agentId)? isRefreshingAgentCatalog,
   ValueChanged<String>? onAgentCatalogRequested,
+  void Function(String agentId, String sourceId)? onSourceCatalogRequested,
   ValueChanged<List<DailyConversationAgentAssignment>>? onChanged,
 }) async {
   tester.view.physicalSize = const Size(1400, 900);
@@ -63,6 +64,7 @@ Future<void> _pumpSection(
             onChanged: onChanged ?? (_) {},
             isRefreshingAgentCatalog: isRefreshingAgentCatalog,
             onAgentCatalogRequested: onAgentCatalogRequested,
+            onSourceCatalogRequested: onSourceCatalogRequested,
           ),
         ),
       ),
@@ -1029,4 +1031,95 @@ void main() {
     expect(draft.reasoningEffort, isEmpty);
     expect(draft.sourceId, 'desktop-app');
   });
+  testWidgets(
+    'a role capsule confirms the runtime source switched in its picker',
+    (tester) async {
+      final saved = <DailyConversationAgentAssignment>[];
+      final requests = <String>[];
+      await _pumpSection(
+        tester,
+        targets: [
+          _target(
+            id: 'factory',
+            label: 'Factory',
+            models: const [
+              {'name': 'native'},
+            ],
+            sources: const [
+              TargetRuntimeSource(
+                sourceId: 'desktop-app',
+                kind: 'desktop-app',
+                label: 'Desktop App',
+              ),
+              TargetRuntimeSource(sourceId: 'cli', kind: 'cli', label: 'CLI'),
+            ],
+          ),
+        ],
+        onChanged: saved.addAll,
+        onSourceCatalogRequested: (agentId, sourceId) =>
+            requests.add('$agentId/$sourceId'),
+      );
+      Future<void> tap(String key) async {
+        await tester.tap(find.byKey(Key('flywheel-actors-$key')));
+        await tester.pumpAndSettle();
+      }
+
+      await tap('add');
+      await tap('option-factory');
+      await tap('source-cli');
+      expect(requests, ['factory/cli']);
+      await tap('model-factory-native');
+      await tap('confirm');
+      expect(saved.single.agentId, 'factory');
+      expect(saved.single.modelName, 'native');
+      expect(saved.single.sourceId, 'cli');
+    },
+  );
+
+  for (final sourceCount in [0, 2, 3]) {
+    testWidgets(
+      'model column ends level with the cascade bound: $sourceCount sources',
+      (tester) async {
+        await pumpCascade(
+          tester,
+          target: _target(
+            id: 'factory',
+            label: 'Factory',
+            models: [
+              for (var index = 0; index < 24; index += 1)
+                {
+                  'name': 'model-$index',
+                  'reasoningEfforts': const ['low', 'medium', 'high'],
+                },
+            ],
+            sources: [
+              for (var index = 0; index < sourceCount; index += 1)
+                TargetRuntimeSource(
+                  sourceId: 'source-$index',
+                  kind: 'cli',
+                  label: 'Source $index',
+                ),
+            ],
+          ),
+          draft: const DailyConversationAgentAssignment(agentId: 'factory'),
+          onDraftChanged: (_) {},
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const Key('assistant-source-switcher')),
+          sourceCount > 1 ? findsOneWidget : findsNothing,
+        );
+        final model = tester.getRect(
+          find.byKey(const Key('assistant-model-card')),
+        );
+        final agent = tester.getRect(
+          find.byKey(const Key('assistant-agent-card')),
+        );
+        // A long catalog fills the column exactly to the shared bound; the
+        // switcher's height comes out of the list, never below the bound.
+        expect(model.height, 218);
+        expect(model.top, agent.top);
+      },
+    );
+  }
 }

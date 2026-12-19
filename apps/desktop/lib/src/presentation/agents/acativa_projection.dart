@@ -65,6 +65,7 @@ final class AcativaAssignmentProjection {
     required this.agentId,
     required this.modelId,
     required this.reasoningEffort,
+    this.sourceId = '',
     required this.revision,
   });
 
@@ -73,6 +74,9 @@ final class AcativaAssignmentProjection {
   final String agentId;
   final String modelId;
   final String reasoningEffort;
+
+  /// The bound runtime source; empty uses the Agent's default source.
+  final String sourceId;
   final int revision;
 
   @override
@@ -84,11 +88,19 @@ final class AcativaAssignmentProjection {
           other.agentId == agentId &&
           other.modelId == modelId &&
           other.reasoningEffort == reasoningEffort &&
+          other.sourceId == sourceId &&
           other.revision == revision;
 
   @override
-  int get hashCode =>
-      Object.hash(slotId, ordinal, agentId, modelId, reasoningEffort, revision);
+  int get hashCode => Object.hash(
+    slotId,
+    ordinal,
+    agentId,
+    modelId,
+    reasoningEffort,
+    sourceId,
+    revision,
+  );
 }
 
 final class AcativaGraphStateProjection {

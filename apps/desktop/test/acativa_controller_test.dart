@@ -231,6 +231,78 @@ void main() {
     expect(runner.actions, isNot(contains('strategy.run.start')));
   });
 
+  test('saves and reads back one runtime source per binding', () async {
+    final runner = _StrategyRunner();
+    final controller = AcativaController(gateway: runner);
+    await controller.initialize();
+
+    await controller.saveActorBindings({
+      'entry': const [
+        AcativaBinding(slotId: 'entry', valueId: 'codex', sourceId: 'cli'),
+        AcativaBinding(slotId: 'entry', ordinal: 1, valueId: 'claude-code'),
+      ],
+      'worker-a': const [AcativaBinding(slotId: 'worker-a', valueId: 'codex')],
+    });
+    final saved = runner.strategyRequests.lastWhere(
+      (request) =>
+          request['action'] == 'strategy.binding.replace' &&
+          request['slotId'] == 'entry',
+    );
+    final candidates = (saved['candidates'] as List)
+        .cast<Map<String, dynamic>>();
+    expect(candidates.first['sourceId'], 'cli');
+    expect(candidates.last.containsKey('sourceId'), isFalse);
+    final chain = controller.inspection!.bindings['entry']!;
+    expect(chain.map((binding) => binding.sourceId), ['cli', '']);
+    expect(controller.inspection!.bindings['worker-a']!.single.sourceId, '');
+
+    // A source-only change is a real edit and is saved, not skipped.
+    final before = runner.actions
+        .where((action) => action == 'strategy.binding.replace')
+        .length;
+    await controller.saveActorBindings({
+      'entry': const [
+        AcativaBinding(
+          slotId: 'entry',
+          valueId: 'codex',
+          sourceId: 'desktop-app',
+        ),
+        AcativaBinding(slotId: 'entry', ordinal: 1, valueId: 'claude-code'),
+      ],
+      'worker-a': const [AcativaBinding(slotId: 'worker-a', valueId: 'codex')],
+    });
+    expect(
+      runner.actions.where((action) => action == 'strategy.binding.replace'),
+      hasLength(before + 1),
+    );
+    expect(
+      controller.inspection!.bindings['entry']!.first.sourceId,
+      'desktop-app',
+    );
+  });
+
+  test('inspection maps bindingSources onto bindings by ordinal', () {
+    final inspection = AcativaInspection.fromJson({
+      'projection': {
+        'bindings': [
+          {'slotId': 'entry', 'ordinal': 1, 'valueId': 'claude-code'},
+          {'slotId': 'entry', 'ordinal': 0, 'valueId': 'codex'},
+          {'slotId': 'entry', 'ordinal': 2, 'valueId': 'factory'},
+          {'slotId': 'worker', 'ordinal': 0, 'valueId': 'codex'},
+        ],
+      },
+      'bindingSources': {
+        'entry': ['', 'cli'],
+      },
+    });
+    expect(inspection.bindings['entry']!.map((binding) => binding.sourceId), [
+      '',
+      'cli',
+      '',
+    ]);
+    expect(inspection.bindings['worker']!.single.sourceId, isEmpty);
+  });
+
   test(
     'leaves authorization pending when no compatible runtime is detected',
     () async {
@@ -527,6 +599,102 @@ void main() {
         ),
         isEmpty,
       );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'a saved runtime source survives reopening and saving the dialog',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final runner = _StrategyRunner();
+      runner.bindings.addAll({
+        'entry:0': {
+          'slotId': 'entry',
+          'ordinal': 0,
+          'valueId': 'claude-code',
+          'model': 'gpt-5',
+          'revision': 1,
+        },
+        'worker-a:0': {
+          'slotId': 'worker-a',
+          'ordinal': 0,
+          'valueId': 'codex',
+          'model': 'gpt-5',
+          'revision': 1,
+        },
+      });
+      runner.bindingSources['entry:0'] = 'cli';
+      final agentService = AgentService(
+        processIo: runner,
+        conversationNativePort: FakeConversationTransport().native,
+        persistentStdioRpcEnabled: false,
+      );
+      final clientController = ClientController(
+        memoryDiagnosticSink: const NoopClientMemoryDiagnosticSink(),
+        agentService: agentService,
+        conversationNativePort: runner,
+      );
+      clientController.scannedTargets = [
+        _target('claude-code', callable: true),
+        _target('codex', callable: true),
+      ];
+      final bindings = AcativaBindingFixture(clientController);
+      addTearDown(() async {
+        await bindings.close();
+        clientController.dispose();
+        await agentService.dispose();
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: const [Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
+          theme: buildLicoTheme(platformBrightness: Brightness.dark),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showAcativaDialog(
+                  context,
+                  agents: bindings.agents,
+                  conversation: bindings.conversation,
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      // Add a second route candidate so Save persists the entry slot again.
+      await tester.tap(find.byKey(const Key('acativa-entry-add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('acativa-entry-option-codex')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('acativa-entry-confirm')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('main-agent-save')));
+      await tester.pumpAndSettle();
+      final saved = runner.strategyRequests.lastWhere(
+        (request) =>
+            request['action'] == 'strategy.binding.replace' &&
+            request['slotId'] == 'entry',
+      );
+      final candidates = (saved['candidates'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(candidates, hasLength(2));
+      expect(candidates.first['valueId'], 'claude-code');
+      expect(candidates.first['sourceId'], 'cli');
+      expect(candidates.last.containsKey('sourceId'), isFalse);
+      expect(runner.bindingSources, {'entry:0': 'cli'});
       expect(tester.takeException(), isNull);
     },
   );
@@ -885,6 +1053,10 @@ final class _StrategyRunner
   final List<Map<String, dynamic>> conversationRequests = [];
   String? savedEffort = 'medium';
   final Map<String, Map<String, dynamic>> bindings = {};
+
+  /// Runtime sources keyed like [bindings] (`slot:ordinal`); the native
+  /// store keeps them beside the shared binding rows.
+  final Map<String, String> bindingSources = {};
   bool authorized = false;
 
   @override
@@ -971,6 +1143,7 @@ final class _StrategyRunner
         .whereType<Map<dynamic, dynamic>>()
         .toList(growable: false);
     bindings.removeWhere((key, _) => key.startsWith('$slotId:'));
+    bindingSources.removeWhere((key, _) => key.startsWith('$slotId:'));
     final stored = <Map<String, dynamic>>[];
     for (var ordinal = 0; ordinal < candidates.length; ordinal += 1) {
       final candidate = candidates[ordinal];
@@ -983,6 +1156,10 @@ final class _StrategyRunner
         'revision': 1,
       };
       bindings['$slotId:$ordinal'] = binding;
+      final sourceId = candidate['sourceId'];
+      if (sourceId is String && sourceId.isNotEmpty) {
+        bindingSources['$slotId:$ordinal'] = sourceId;
+      }
       stored.add(binding);
     }
     return stored;
@@ -1025,8 +1202,24 @@ final class _StrategyRunner
     return {'active': true};
   }
 
+  Map<String, List<String>> get _bindingSourcesBySlot {
+    final bySlot = <String, List<String>>{};
+    for (final entry in bindingSources.entries) {
+      final separator = entry.key.lastIndexOf(':');
+      final slot = entry.key.substring(0, separator);
+      final ordinal = int.parse(entry.key.substring(separator + 1));
+      final sources = bySlot.putIfAbsent(slot, () => <String>[]);
+      while (sources.length <= ordinal) {
+        sources.add('');
+      }
+      sources[ordinal] = entry.value;
+    }
+    return bySlot;
+  }
+
   Map<String, dynamic> _inspection() => {
     'modelDisplayNames': modelDisplayNames,
+    'bindingSources': _bindingSourcesBySlot,
     'projection': {
       'schema': 'licoup.adaptive-flywheel.state.v1',
       'definition': _StrategyRunner.summary,

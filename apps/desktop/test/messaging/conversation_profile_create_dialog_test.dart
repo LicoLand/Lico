@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:presentation_contract/presentation_contract.dart';
 
+import 'package:licoup/src/contracts/conversation_profile.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
 import 'package:licoup/src/frontend/features/agents/ui/conversation/conversation_profile_create_dialog.dart';
 import 'package:licoup/src/frontend/layout/layout_palette.dart';
@@ -306,5 +307,98 @@ void main() {
     expect(intent['preferredContextWindow'], 64000);
     expect(intent['preferredInstructions'], 'Answer briefly.');
     expect(intent['preferredEnvironment'], '/work');
+  });
+
+  testWidgets('a switched runtime source persists with the created profile', (
+    tester,
+  ) async {
+    final intents = _Intents();
+    final agentIntents = _AgentIntents();
+    final effects = _Effects();
+    addTearDown(effects.controller.close);
+    final base = _callableTarget('factory', 'Factory');
+    await _openDialog(
+      tester,
+      intents: intents,
+      effects: effects,
+      agentsIntents: agentIntents,
+      targets: [
+        TargetCandidate(
+          target: base.target,
+          label: base.label,
+          kind: base.kind,
+          status: base.status,
+          configured: base.configured,
+          confidence: base.confidence,
+          binaryPath: base.binaryPath,
+          adapterStatus: base.adapterStatus,
+          modelCatalog: base.modelCatalog,
+          adapterCapabilities: base.adapterCapabilities,
+          availableSources: const [
+            TargetRuntimeSource(
+              sourceId: 'desktop-app',
+              kind: 'desktop-app',
+              label: 'Desktop App',
+            ),
+            TargetRuntimeSource(sourceId: 'cli', kind: 'cli', label: 'CLI'),
+          ],
+        ),
+      ],
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('agent-profile-name-field')),
+      'Nova',
+    );
+    Future<void> tap(String key) async {
+      final finder = find.byKey(Key(key));
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('agent-profile-option-factory');
+    await tap('agent-profile-source-cli');
+    expect(
+      agentIntents.sent.whereType<RefreshAcativaModelCatalogs>().where(
+        (intent) =>
+            intent.sourceId == 'cli' && intent.agentIds.single == 'factory',
+      ),
+      hasLength(1),
+    );
+    await tap('agent-profile-model-factory-model-one');
+    await tap('agent-profile-effort-factory-high');
+    final confirm = find.byKey(const Key('agent-profile-create-confirm'));
+    await tester.ensureVisible(confirm);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pump();
+
+    final profile = intents.sent
+        .whereType<CreateConversationProfile>()
+        .single
+        .profile;
+    expect(profile.agentId, 'factory');
+    expect(profile.modelId, 'model-one');
+    expect(profile.sourceId, 'cli');
+    expect(profile.intent['preferredSourceId'], 'cli');
+    final restored = ConversationProfile.fromJson(profile.toJson());
+    expect(restored, profile);
+    expect(restored.sourceId, 'cli');
+    expect(tester.takeException(), isNull);
+  });
+
+  test('a profile without a bound source keeps the default resolution', () {
+    const profile = ConversationProfile(
+      id: 'p1',
+      name: 'Nova',
+      mascotAvatarId: 'm1',
+      agentId: 'codex',
+      createdAtUnixMs: 1,
+    );
+    expect(profile.toJson().containsKey('sourceId'), isFalse);
+    expect(profile.intent['preferredSourceId'], isNull);
+    expect(ConversationProfile.fromJson(profile.toJson()).sourceId, isEmpty);
   });
 }

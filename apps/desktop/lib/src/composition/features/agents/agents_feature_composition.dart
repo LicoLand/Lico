@@ -448,6 +448,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
               valueId: agentId,
               model: assignment.modelId.trim(),
               reasoningEffort: assignment.reasoningEffort.trim(),
+              sourceId: assignment.sourceId.trim(),
             ),
           );
     }

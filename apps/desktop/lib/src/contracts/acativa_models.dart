@@ -126,15 +126,20 @@ final class AcativaBinding {
     this.ordinal = 0,
     this.model = '',
     this.reasoningEffort = '',
+    this.sourceId = '',
     this.revision = 0,
   });
 
-  factory AcativaBinding.fromJson(Map<String, dynamic> json) => AcativaBinding(
+  factory AcativaBinding.fromJson(
+    Map<String, dynamic> json, {
+    String sourceId = '',
+  }) => AcativaBinding(
     slotId: (json['slotId'] ?? '').toString(),
     ordinal: (json['ordinal'] as num?)?.toInt() ?? 0,
     valueId: (json['valueId'] ?? '').toString(),
     model: (json['model'] ?? '').toString(),
     reasoningEffort: (json['reasoningEffort'] ?? '').toString(),
+    sourceId: sourceId,
     revision: (json['revision'] as num?)?.toInt() ?? 0,
   );
 
@@ -143,6 +148,10 @@ final class AcativaBinding {
   final String valueId;
   final String model;
   final String reasoningEffort;
+
+  /// The Agent runtime source this binding launches (`desktop-app`, `cli`,
+  /// …); empty uses the Agent's highest-priority healthy source.
+  final String sourceId;
   final int revision;
 }
 
@@ -234,7 +243,10 @@ final class AcativaInspection {
       currentStates: _strings(projection['currentStates']),
       neighborStates: _strings(projection['neighborStates']),
       allowedOperations: _strings(projection['allowedOperations']),
-      bindings: _bindingsBySlot(_maps(projection['bindings'])),
+      bindings: _bindingsBySlot(
+        _maps(projection['bindings']),
+        _stringMap(json['bindingSources']),
+      ),
       slots: _maps(
         workflow['actorSlots'],
       ).map(AcativaSlot.fromJson).toList(growable: false),
@@ -276,12 +288,23 @@ final class AcativaInspection {
   }
 }
 
+/// Groups binding rows by slot. `sources` is the native `bindingSources`
+/// object: each slot maps to its chain's runtime sources indexed by ordinal.
 Map<String, List<AcativaBinding>> _bindingsBySlot(
   List<Map<String, dynamic>> rows,
+  Map<String, dynamic> sources,
 ) {
   final grouped = <String, List<AcativaBinding>>{};
   for (final row in rows) {
-    final binding = AcativaBinding.fromJson(row);
+    final slotId = (row['slotId'] ?? '').toString();
+    final ordinal = (row['ordinal'] as num?)?.toInt() ?? 0;
+    final slotSources = _strings(sources[slotId]);
+    final binding = AcativaBinding.fromJson(
+      row,
+      sourceId: ordinal >= 0 && ordinal < slotSources.length
+          ? slotSources[ordinal].trim()
+          : '',
+    );
     if (binding.slotId.isEmpty) continue;
     grouped.putIfAbsent(binding.slotId, () => <AcativaBinding>[]).add(binding);
   }

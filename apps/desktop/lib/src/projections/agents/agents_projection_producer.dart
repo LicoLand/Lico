@@ -255,6 +255,7 @@ final class AgentsProjectionProducer
               agentId: binding.valueId,
               modelId: binding.model,
               reasoningEffort: binding.reasoningEffort,
+              sourceId: binding.sourceId,
               revision: binding.revision,
             ),
       ],

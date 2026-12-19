@@ -185,6 +185,7 @@ class _ConversationProfileCreateDialogState
           modelId: _draft.modelName.trim(),
           reasoningEffort: _draft.reasoningEffort.trim(),
           permissionMode: _draft.permissionMode.trim(),
+          sourceId: _draft.sourceId.trim(),
           environment: _environment.text.trim(),
           contextWindowTokens: _contextWindowTokens,
           instructions: _instructions.text.trim(),
@@ -372,6 +373,14 @@ class _ConversationProfileCreateDialogState
                   },
                   isRefreshingAgentCatalog: widget.isRefreshingAgentCatalog,
                   onAgentCatalogRequested: _requestModelCatalog,
+                  onSourceCatalogRequested: (agentId, sourceId) {
+                    widget.agentsIntents.send(
+                      RefreshAcativaModelCatalogs(
+                        agentIds: [agentId],
+                        sourceId: sourceId,
+                      ),
+                    );
+                  },
                 ),
               Theme(
                 data: Theme.of(

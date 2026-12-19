@@ -66,6 +66,7 @@ final class AcativaAssignmentIntent {
     required this.agentId,
     required this.modelId,
     required this.reasoningEffort,
+    this.sourceId = '',
   });
 
   final String slotId;
@@ -73,6 +74,9 @@ final class AcativaAssignmentIntent {
   final String agentId;
   final String modelId;
   final String reasoningEffort;
+
+  /// The runtime source this binding launches; empty uses the default one.
+  final String sourceId;
 }
 
 final class RefreshAcativaModelCatalogs extends AgentsIntent {

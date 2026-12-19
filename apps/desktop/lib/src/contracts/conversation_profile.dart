@@ -20,6 +20,7 @@ final class ConversationProfile {
     this.environment = '',
     this.contextWindowTokens,
     this.instructions = '',
+    this.sourceId = '',
     required this.createdAtUnixMs,
     this.conversationId = '',
   });
@@ -36,6 +37,7 @@ final class ConversationProfile {
         environment: (json['environment'] ?? '').toString(),
         contextWindowTokens: (json['contextWindowTokens'] as num?)?.toInt(),
         instructions: (json['instructions'] ?? '').toString(),
+        sourceId: (json['sourceId'] ?? '').toString(),
         createdAtUnixMs: (json['createdAtUnixMs'] as num?)?.toInt() ?? 0,
         conversationId: (json['conversationId'] ?? '').toString(),
       );
@@ -56,6 +58,11 @@ final class ConversationProfile {
 
   /// Working-directory preference, mapped onto `preferredEnvironment`.
   final String environment;
+
+  /// The Agent's runtime install source this profile binds to
+  /// (`desktop-app`, `cli`, …); empty resolves to the highest-priority
+  /// healthy source the scan reports.
+  final String sourceId;
 
   /// Requested context window in tokens; admitted into dispatch params.
   final int? contextWindowTokens;
@@ -91,6 +98,7 @@ final class ConversationProfile {
         ? null
         : instructions.trim(),
     'preferredContextWindow': contextWindowTokens,
+    'preferredSourceId': sourceId.trim().isEmpty ? null : sourceId.trim(),
   };
 
   Map<String, dynamic> toJson() => {
@@ -102,6 +110,7 @@ final class ConversationProfile {
     'reasoningEffort': reasoningEffort,
     'permissionMode': permissionMode,
     'environment': environment,
+    if (sourceId.isNotEmpty) 'sourceId': sourceId,
     if (contextWindowTokens != null) 'contextWindowTokens': contextWindowTokens,
     'instructions': instructions,
     'createdAtUnixMs': createdAtUnixMs,
@@ -119,6 +128,7 @@ final class ConversationProfile {
     environment: environment,
     contextWindowTokens: contextWindowTokens,
     instructions: instructions,
+    sourceId: sourceId,
     createdAtUnixMs: createdAtUnixMs,
     conversationId: conversationId ?? this.conversationId,
   );
@@ -136,6 +146,7 @@ final class ConversationProfile {
       other.environment == environment &&
       other.contextWindowTokens == contextWindowTokens &&
       other.instructions == instructions &&
+      other.sourceId == sourceId &&
       other.createdAtUnixMs == createdAtUnixMs &&
       other.conversationId == conversationId;
 
@@ -149,6 +160,7 @@ final class ConversationProfile {
     reasoningEffort,
     permissionMode,
     environment,
+    sourceId,
     contextWindowTokens,
     instructions,
     createdAtUnixMs,

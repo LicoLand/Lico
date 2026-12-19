@@ -47,6 +47,7 @@ final class AcativaMultiCapsuleSection extends StatefulWidget {
     this.modelDisplayNames = const {},
     this.isRefreshingAgentCatalog,
     this.onAgentCatalogRequested,
+    this.onSourceCatalogRequested,
     this.onRenameRole,
     this.onDeleteRole,
   });
@@ -65,6 +66,11 @@ final class AcativaMultiCapsuleSection extends StatefulWidget {
   final ValueChanged<List<DailyConversationAgentAssignment>> onChanged;
   final bool Function(String agentId)? isRefreshingAgentCatalog;
   final ValueChanged<String>? onAgentCatalogRequested;
+
+  /// One declared runtime source's catalog was requested; forwarded to the
+  /// cascade so a source switch refreshes that source's live model list.
+  final void Function(String agentId, String sourceId)?
+  onSourceCatalogRequested;
 
   /// Role-level lifecycle actions. When either is present a compact overflow
   /// menu renders right beside the section title: renaming edits the role's
@@ -355,6 +361,7 @@ final class _AcativaMultiCapsuleSectionState
                 onDraftChanged: _setDraft,
                 isRefreshingAgentCatalog: widget.isRefreshingAgentCatalog,
                 onAgentCatalogRequested: widget.onAgentCatalogRequested,
+                onSourceCatalogRequested: widget.onSourceCatalogRequested,
               ),
             ),
           ),
@@ -996,90 +1003,98 @@ final class _AgentRuntimeAssignmentCascadeCardsState
                 readabilityVeil: true,
                 child: SizedBox(
                   width: widget.modelCardWidth,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Progressive disclosure: one install source renders no
-                      // control at all, two render a compact segmented pill,
-                      // three or more degrade to a popup select.
-                      if (active.availableSources.length > 1)
-                        _sourceSwitcher(
-                          colors,
-                          active,
-                          draftForActive,
-                          activeSourceId,
-                        ),
-                      _modelSearchField(
-                        colors,
-                        strings,
-                        refreshing: refreshing,
-                      ),
-                      if (active.supportsFusion)
-                        _buildFusionSection(colors, active, draftForActive),
-                      // A refresh in flight never reads as a finished empty
-                      // discovery: the column spins until the native catalog
-                      // settles. Cached models stay visible and usable, with
-                      // only the compact spinner beside the search field.
-                      if (refreshing && modelCatalog!.models.isEmpty)
-                        Padding(
-                          key: Key('${widget.keyPrefix}-model-loading'),
-                          padding: const EdgeInsets.fromLTRB(12, 18, 12, 20),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Center(
-                                child: LicoLoadingIndicator(
-                                  size: 18,
-                                  strokeWidth: 2,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                strings.loadingModels,
-                                style: TextStyle(
-                                  color: colors.textMuted,
-                                  fontSize: 12.5,
-                                ),
-                              ),
-                            ],
+                  // The source switcher (pill or popup) takes its height from
+                  // the model list, so all three columns end at maxHeight.
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: widget.maxHeight),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Progressive disclosure: one install source renders no
+                        // control at all, two render a compact segmented pill,
+                        // three or more degrade to a popup select.
+                        if (active.availableSources.length > 1)
+                          _sourceSwitcher(
+                            colors,
+                            active,
+                            draftForActive,
+                            activeSourceId,
                           ),
-                        )
-                      else if (!(active.supportsFusion && _fusionMode))
-                        AgentRuntimeModelList(
-                          key: ValueKey(active.target),
-                          keyPrefix: widget.keyPrefix,
-                          agentId: active.target,
-                          catalog: modelCatalog!,
-                          query: _modelQuery,
-                          selectedModel: draftForActive.modelName,
-                          maxHeight: widget.maxHeight - 42,
-                          revealSelectionOnOpen: widget.revealSelectionOnOpen,
-                          emptyLabel: strings.noModelsFound,
-                          onModelEnter: (model) {
-                            _dismissTimer?.cancel();
-                            if (modelCatalog.contains(
-                                  draftForActive.modelName,
-                                ) ||
-                                _hoveredModel == model) {
-                              return;
-                            }
-                            setState(() => _hoveredModel = model);
-                          },
-                          onModelSelected: (model) {
-                            widget.onDraftChanged(
-                              draftForActive.copyWith(
-                                agentId: active.target,
-                                modelName: model,
-                                reasoningEffort:
-                                    model == draftForActive.modelName
-                                    ? draftForActive.reasoningEffort
-                                    : '',
-                              ),
-                            );
-                          },
+                        _modelSearchField(
+                          colors,
+                          strings,
+                          refreshing: refreshing,
                         ),
-                    ],
+                        if (active.supportsFusion)
+                          _buildFusionSection(colors, active, draftForActive),
+                        // A refresh in flight never reads as a finished empty
+                        // discovery: the column spins until the native catalog
+                        // settles. Cached models stay visible and usable, with
+                        // only the compact spinner beside the search field.
+                        if (refreshing && modelCatalog!.models.isEmpty)
+                          Padding(
+                            key: Key('${widget.keyPrefix}-model-loading'),
+                            padding: const EdgeInsets.fromLTRB(12, 18, 12, 20),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Center(
+                                  child: LicoLoadingIndicator(
+                                    size: 18,
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  strings.loadingModels,
+                                  style: TextStyle(
+                                    color: colors.textMuted,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (!(active.supportsFusion && _fusionMode))
+                          Flexible(
+                            child: AgentRuntimeModelList(
+                              key: ValueKey(active.target),
+                              keyPrefix: widget.keyPrefix,
+                              agentId: active.target,
+                              catalog: modelCatalog!,
+                              query: _modelQuery,
+                              selectedModel: draftForActive.modelName,
+                              maxHeight: widget.maxHeight - 42,
+                              revealSelectionOnOpen:
+                                  widget.revealSelectionOnOpen,
+                              emptyLabel: strings.noModelsFound,
+                              onModelEnter: (model) {
+                                _dismissTimer?.cancel();
+                                if (modelCatalog.contains(
+                                      draftForActive.modelName,
+                                    ) ||
+                                    _hoveredModel == model) {
+                                  return;
+                                }
+                                setState(() => _hoveredModel = model);
+                              },
+                              onModelSelected: (model) {
+                                widget.onDraftChanged(
+                                  draftForActive.copyWith(
+                                    agentId: active.target,
+                                    modelName: model,
+                                    reasoningEffort:
+                                        model == draftForActive.modelName
+                                        ? draftForActive.reasoningEffort
+                                        : '',
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
