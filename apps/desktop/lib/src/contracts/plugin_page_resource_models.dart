@@ -12,14 +12,20 @@ const int _maxColumns = 16;
 const int _maxRows = 256;
 const int _maxActions = 16;
 const int _maxOptions = 64;
-const int _maxIdLength = 128;
-const int _maxTitleLength = 160;
+const int _maxIdLength = 160;
+const int _maxTitleLength = 200;
 const int _maxTextLength = 1024;
 
-final RegExp _pluginIdPattern = RegExp(r'^[a-z0-9]+(?:[._-][a-z0-9]+)*$');
-final RegExp _identifierPattern = RegExp(
-  r'^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$',
+final RegExp _pluginIdPattern = RegExp(
+  r'^[a-z0-9]+(?:[._-][a-z0-9]+)*(?:[./-][A-Za-z0-9_-]+)*$',
 );
+
+bool _hasControlChars(String value) {
+  for (final codeUnit in value.codeUnits) {
+    if (codeUnit < 0x20 || codeUnit == 0x7f) return true;
+  }
+  return false;
+}
 
 const Set<String> _forbiddenScriptKeys = {
   'script',
@@ -91,9 +97,9 @@ List<Map<String, dynamic>> _optMaps(
 String _reqId(Map<String, dynamic> json, String key) {
   final value = json[key];
   if (value is String &&
-      value.isNotEmpty &&
+      value.trim().isNotEmpty &&
       value.length <= _maxIdLength &&
-      _identifierPattern.hasMatch(value)) {
+      !_hasControlChars(value)) {
     return value;
   }
   return _invalid(key);
@@ -159,7 +165,7 @@ enum PluginPageTone {
   info('info'),
   success('success'),
   warning('warning'),
-  error('error');
+  danger('danger');
 
   const PluginPageTone(this.wireName);
 
@@ -174,11 +180,32 @@ enum PluginPageTone {
   }
 }
 
+enum PluginPageActionStyle {
+  primary('primary'),
+  secondary('secondary'),
+  danger('danger');
+
+  const PluginPageActionStyle(this.wireName);
+
+  final String wireName;
+
+  static PluginPageActionStyle fromWire(Object? value) {
+    if (value == null) return PluginPageActionStyle.secondary;
+    for (final style in values) {
+      if (style.wireName == value) return style;
+    }
+    return _invalid('style');
+  }
+}
+
 enum PluginPageProgressStatus {
   pending('pending'),
   running('running'),
   succeeded('succeeded'),
-  failed('failed');
+  failed('failed'),
+  skipped('skipped'),
+  blocked('blocked'),
+  cancelled('cancelled');
 
   const PluginPageProgressStatus(this.wireName);
 
@@ -206,7 +233,7 @@ enum PluginPageSettingKind {
     for (final kind in values) {
       if (kind.wireName == value) return kind;
     }
-    return _invalid('kind');
+    return _invalid('type');
   }
 }
 
@@ -214,25 +241,28 @@ final class PluginPageAction {
   const PluginPageAction({
     required this.id,
     required this.label,
-    this.emphasized = false,
-    this.tone = PluginPageTone.neutral,
+    this.style = PluginPageActionStyle.secondary,
     this.disabled = false,
+    this.targetId,
   });
 
   factory PluginPageAction.fromJson(Map<String, dynamic> json) =>
       PluginPageAction(
         id: _reqId(json, 'id'),
         label: _reqText(json, 'label', maxLength: _maxTitleLength),
-        emphasized: _optBool(json, 'emphasized'),
-        tone: PluginPageTone.fromWire(json['tone']),
+        style: PluginPageActionStyle.fromWire(json['style']),
         disabled: _optBool(json, 'disabled'),
+        targetId: json['targetId'] == null ? null : _reqId(json, 'targetId'),
       );
 
   final String id;
   final String label;
-  final bool emphasized;
-  final PluginPageTone tone;
+  final PluginPageActionStyle style;
   final bool disabled;
+  final String? targetId;
+
+  bool get emphasized => style == PluginPageActionStyle.primary;
+  bool get isDanger => style == PluginPageActionStyle.danger;
 }
 
 final class PluginPageBanner {
@@ -288,13 +318,18 @@ final class PluginPageSummaryItem {
     this.monospace = false,
   });
 
-  factory PluginPageSummaryItem.fromJson(Map<String, dynamic> json) =>
-      PluginPageSummaryItem(
-        label: _reqText(json, 'label', maxLength: _maxTitleLength),
-        value: _reqText(json, 'value'),
-        tone: PluginPageTone.fromWire(json['tone']),
-        monospace: _optBool(json, 'monospace'),
-      );
+  factory PluginPageSummaryItem.fromJson(Map<String, dynamic> json) {
+    final value = json['value'];
+    if (value is! String || value.length > _maxTextLength) {
+      _invalid('value');
+    }
+    return PluginPageSummaryItem(
+      label: _reqText(json, 'label', maxLength: _maxTitleLength),
+      value: value,
+      tone: PluginPageTone.fromWire(json['tone']),
+      monospace: _optBool(json, 'monospace'),
+    );
+  }
 
   final String label;
   final String value;
@@ -307,32 +342,56 @@ final class PluginPageSummarySection extends PluginPageSection {
     required super.id,
     super.title,
     required Iterable<PluginPageSummaryItem> items,
-  }) : items = List<PluginPageSummaryItem>.unmodifiable(items);
+    Iterable<PluginPageAction> actions = const [],
+  }) : items = List<PluginPageSummaryItem>.unmodifiable(items),
+       actions = List<PluginPageAction>.unmodifiable(actions);
 
   factory PluginPageSummarySection.fromJson(Map<String, dynamic> json) =>
       PluginPageSummarySection(
         id: _reqId(json, 'id'),
         title: _optText(json, 'title', maxLength: _maxTitleLength),
-        items: _reqMaps(
+        items: _optMaps(
           json,
           'items',
           maxLength: _maxItems,
         ).map(PluginPageSummaryItem.fromJson),
+        actions: _optMaps(
+          json,
+          'actions',
+          maxLength: _maxActions,
+        ).map(PluginPageAction.fromJson),
       );
 
   final List<PluginPageSummaryItem> items;
+  final List<PluginPageAction> actions;
+}
+
+final class PluginPageBadge {
+  const PluginPageBadge({
+    required this.label,
+    this.tone = PluginPageTone.neutral,
+  });
+
+  factory PluginPageBadge.fromJson(Map<String, dynamic> json) =>
+      PluginPageBadge(
+        label: _reqText(json, 'label', maxLength: _maxTitleLength),
+        tone: PluginPageTone.fromWire(json['tone']),
+      );
+
+  final String label;
+  final PluginPageTone tone;
 }
 
 final class PluginPageTableColumn {
-  const PluginPageTableColumn({required this.id, required this.label});
+  const PluginPageTableColumn({required this.key, required this.label});
 
   factory PluginPageTableColumn.fromJson(Map<String, dynamic> json) =>
       PluginPageTableColumn(
-        id: _reqId(json, 'id'),
+        key: _reqId(json, 'key'),
         label: _reqText(json, 'label', maxLength: _maxTitleLength),
       );
 
-  final String id;
+  final String key;
   final String label;
 }
 
@@ -341,7 +400,7 @@ final class PluginPageTableRow {
     required this.id,
     required Map<String, String> cells,
     this.badge,
-    this.badgeTone = PluginPageTone.neutral,
+    this.detail,
     Iterable<PluginPageAction> actions = const [],
   }) : cells = UnmodifiableMapView(Map<String, String>.of(cells)),
        actions = List<PluginPageAction>.unmodifiable(actions);
@@ -357,11 +416,12 @@ final class PluginPageTableRow {
       }
       cells[entry.key] = value;
     }
+    final badgeMap = _optMap(json['badge']);
     return PluginPageTableRow(
       id: _reqId(json, 'id'),
       cells: cells,
-      badge: _optText(json, 'badge', maxLength: _maxTitleLength),
-      badgeTone: PluginPageTone.fromWire(json['badgeTone']),
+      badge: badgeMap == null ? null : PluginPageBadge.fromJson(badgeMap),
+      detail: _optText(json, 'detail'),
       actions: _optMaps(
         json,
         'actions',
@@ -372,8 +432,8 @@ final class PluginPageTableRow {
 
   final String id;
   final Map<String, String> cells;
-  final String? badge;
-  final PluginPageTone badgeTone;
+  final PluginPageBadge? badge;
+  final String? detail;
   final List<PluginPageAction> actions;
 }
 
@@ -383,9 +443,11 @@ final class PluginPageTableSection extends PluginPageSection {
     super.title,
     required Iterable<PluginPageTableColumn> columns,
     required Iterable<PluginPageTableRow> rows,
-    this.emptyMessage,
+    this.emptyLabel,
+    Iterable<PluginPageAction> actions = const [],
   }) : columns = List<PluginPageTableColumn>.unmodifiable(columns),
-       rows = List<PluginPageTableRow>.unmodifiable(rows);
+       rows = List<PluginPageTableRow>.unmodifiable(rows),
+       actions = List<PluginPageAction>.unmodifiable(actions);
 
   factory PluginPageTableSection.fromJson(Map<String, dynamic> json) =>
       PluginPageTableSection(
@@ -396,17 +458,23 @@ final class PluginPageTableSection extends PluginPageSection {
           'columns',
           maxLength: _maxColumns,
         ).map(PluginPageTableColumn.fromJson),
-        rows: _reqMaps(
+        rows: _optMaps(
           json,
           'rows',
           maxLength: _maxRows,
         ).map(PluginPageTableRow.fromJson),
-        emptyMessage: _optText(json, 'emptyMessage'),
+        emptyLabel: _optText(json, 'emptyLabel'),
+        actions: _optMaps(
+          json,
+          'actions',
+          maxLength: _maxActions,
+        ).map(PluginPageAction.fromJson),
       );
 
   final List<PluginPageTableColumn> columns;
   final List<PluginPageTableRow> rows;
-  final String? emptyMessage;
+  final String? emptyLabel;
+  final List<PluginPageAction> actions;
 }
 
 final class PluginPageProgressStep {
@@ -437,7 +505,9 @@ final class PluginPageProgressSection extends PluginPageSection {
     super.title,
     this.progress,
     required Iterable<PluginPageProgressStep> steps,
-  }) : steps = List<PluginPageProgressStep>.unmodifiable(steps);
+    Iterable<PluginPageAction> actions = const [],
+  }) : steps = List<PluginPageProgressStep>.unmodifiable(steps),
+       actions = List<PluginPageAction>.unmodifiable(actions);
 
   factory PluginPageProgressSection.fromJson(Map<String, dynamic> json) {
     final rawProgress = json['progress'];
@@ -460,11 +530,17 @@ final class PluginPageProgressSection extends PluginPageSection {
         'steps',
         maxLength: _maxItems,
       ).map(PluginPageProgressStep.fromJson),
+      actions: _optMaps(
+        json,
+        'actions',
+        maxLength: _maxActions,
+      ).map(PluginPageAction.fromJson),
     );
   }
 
   final double? progress;
   final List<PluginPageProgressStep> steps;
+  final List<PluginPageAction> actions;
 }
 
 final class PluginPageSelectOption {
@@ -472,7 +548,7 @@ final class PluginPageSelectOption {
 
   factory PluginPageSelectOption.fromJson(Map<String, dynamic> json) =>
       PluginPageSelectOption(
-        value: _reqText(json, 'value', maxLength: _maxIdLength),
+        value: _reqId(json, 'value'),
         label: _reqText(json, 'label', maxLength: _maxTitleLength),
       );
 
@@ -485,28 +561,33 @@ final class PluginPageSettingField {
     required this.id,
     required this.label,
     required this.kind,
-    required this.value,
+    this.value,
     this.description,
+    this.disabled = false,
     this.actionId,
     Iterable<PluginPageSelectOption> options = const [],
   }) : options = List<PluginPageSelectOption>.unmodifiable(options);
 
   factory PluginPageSettingField.fromJson(Map<String, dynamic> json) {
-    final kind = PluginPageSettingKind.fromWire(json['kind']);
+    final kind = PluginPageSettingKind.fromWire(json['type']);
     final value = json['value'];
-    switch (kind) {
-      case PluginPageSettingKind.boolean:
-        if (value is! bool) _invalid('value');
-      case PluginPageSettingKind.text:
-        if (value is! String || value.length > _maxTextLength) {
-          _invalid('value');
-        }
-      case PluginPageSettingKind.number:
-        if (value is! num || value.isNaN) _invalid('value');
-      case PluginPageSettingKind.select:
-        if (value is! String || value.isEmpty || value.length > _maxIdLength) {
-          _invalid('value');
-        }
+    if (value != null) {
+      switch (kind) {
+        case PluginPageSettingKind.boolean:
+          if (value is! bool) _invalid('value');
+        case PluginPageSettingKind.text:
+          if (value is! String || value.length > _maxTextLength) {
+            _invalid('value');
+          }
+        case PluginPageSettingKind.number:
+          if (value is! num || value.isNaN) _invalid('value');
+        case PluginPageSettingKind.select:
+          if (value is! String ||
+              value.isEmpty ||
+              value.length > _maxIdLength) {
+            _invalid('value');
+          }
+      }
     }
     final options = _optMaps(
       json,
@@ -516,13 +597,13 @@ final class PluginPageSettingField {
     if (kind == PluginPageSettingKind.select && options.isEmpty) {
       _invalid('options');
     }
-    if (value == null) _invalid('value');
     return PluginPageSettingField(
       id: _reqId(json, 'id'),
       label: _reqText(json, 'label', maxLength: _maxTitleLength),
       kind: kind,
-      value: value as Object,
+      value: value,
       description: _optText(json, 'description'),
+      disabled: _optBool(json, 'disabled'),
       actionId: json['actionId'] == null ? null : _reqId(json, 'actionId'),
       options: options,
     );
@@ -531,8 +612,9 @@ final class PluginPageSettingField {
   final String id;
   final String label;
   final PluginPageSettingKind kind;
-  final Object value;
+  final Object? value;
   final String? description;
+  final bool disabled;
   final String? actionId;
   final List<PluginPageSelectOption> options;
 }
@@ -541,15 +623,19 @@ final class PluginPageSettingsSection extends PluginPageSection {
   PluginPageSettingsSection({
     required super.id,
     super.title,
+    this.description,
     required Iterable<PluginPageSettingField> fields,
     this.submitActionId,
     this.submitLabel,
-  }) : fields = List<PluginPageSettingField>.unmodifiable(fields);
+    Iterable<PluginPageAction> actions = const [],
+  }) : fields = List<PluginPageSettingField>.unmodifiable(fields),
+       actions = List<PluginPageAction>.unmodifiable(actions);
 
   factory PluginPageSettingsSection.fromJson(Map<String, dynamic> json) =>
       PluginPageSettingsSection(
         id: _reqId(json, 'id'),
         title: _optText(json, 'title', maxLength: _maxTitleLength),
+        description: _optText(json, 'description'),
         fields: _reqMaps(
           json,
           'fields',
@@ -559,11 +645,18 @@ final class PluginPageSettingsSection extends PluginPageSection {
             ? null
             : _reqId(json, 'submitActionId'),
         submitLabel: _optText(json, 'submitLabel', maxLength: _maxTitleLength),
+        actions: _optMaps(
+          json,
+          'actions',
+          maxLength: _maxActions,
+        ).map(PluginPageAction.fromJson),
       );
 
+  final String? description;
   final List<PluginPageSettingField> fields;
   final String? submitActionId;
   final String? submitLabel;
+  final List<PluginPageAction> actions;
 }
 
 final class PluginPageActionsSection extends PluginPageSection {
@@ -596,7 +689,9 @@ final class PluginPageResource {
     this.badgeCount = 0,
     this.banner,
     Iterable<PluginPageSection> sections = const [],
-  }) : sections = List<PluginPageSection>.unmodifiable(sections) {
+    Iterable<PluginPageAction> actions = const [],
+  }) : sections = List<PluginPageSection>.unmodifiable(sections),
+       actions = List<PluginPageAction>.unmodifiable(actions) {
     if (pluginId.length > _maxIdLength ||
         !_pluginIdPattern.hasMatch(pluginId)) {
       _invalid('pluginId');
@@ -604,6 +699,7 @@ final class PluginPageResource {
     if (generation < 0) _invalid('generation');
     if (badgeCount < 0) _invalid('badgeCount');
     if (this.sections.length > _maxSections) _invalid('sections');
+    if (this.actions.length > _maxActions) _invalid('actions');
   }
 
   factory PluginPageResource.fromJson(Map<String, dynamic> json) {
@@ -622,6 +718,11 @@ final class PluginPageResource {
         'sections',
         maxLength: _maxSections,
       ).map(PluginPageSection.fromJson),
+      actions: _optMaps(
+        json,
+        'actions',
+        maxLength: _maxActions,
+      ).map(PluginPageAction.fromJson),
     );
   }
 
@@ -639,4 +740,5 @@ final class PluginPageResource {
   final int badgeCount;
   final PluginPageBanner? banner;
   final List<PluginPageSection> sections;
+  final List<PluginPageAction> actions;
 }

@@ -46,10 +46,13 @@ void main() {
     test(
       'round-trips ui-catalog, ui-open, permission-decide and ui-action',
       () async {
+        var permissionDecided = false;
         final executor = _FakeCommandExecutor()
           ..handler = (args) async {
             if (args[0] == 'extension-host' && args[1] == 'ui-catalog') {
               return {
+                'schemaVersion': 'licoup.extension-host.ui-catalog.v1',
+                'isError': false,
                 'plugins': [
                   {
                     'id': 'example.plugin.workflow',
@@ -65,21 +68,54 @@ void main() {
               };
             }
             if (args[1] == 'ui-open') {
+              if (!permissionDecided) {
+                return {
+                  'schemaVersion': 'licoup.extension-host.ui-open.v1',
+                  'isError': false,
+                  'pluginId': 'example.plugin.workflow',
+                  'status': 'permission_request',
+                  'permissionCapability': 'licoup.host/ui.publish',
+                  'permissionDetail': 'Render workflow status page',
+                };
+              }
               return {
-                'status': 'permission_request',
-                'capability': 'licoup.host/ui.publish',
-                'detail': 'Render workflow status page',
-              };
-            }
-            if (args[1] == 'permission-decide' || args[1] == 'ui-action') {
-              return {
+                'schemaVersion': 'licoup.extension-host.ui-open.v1',
+                'isError': false,
+                'pluginId': 'example.plugin.workflow',
                 'status': 'ready',
                 'page': {
                   'schema': pluginPageResourceSchema,
                   'pluginId': 'example.plugin.workflow',
-                  'generation': args[1] == 'ui-action' ? 2 : 1,
+                  'generation': 1,
                   'title': 'Workflow Plugin',
-                  'badgeCount': args[1] == 'ui-action' ? 0 : 3,
+                  'badgeCount': 3,
+                  'sections': <Object?>[],
+                },
+              };
+            }
+            if (args[1] == 'permission-decide') {
+              permissionDecided = true;
+              return {
+                'schemaVersion': 'licoup.extension-host.permission-decide.v1',
+                'isError': false,
+                'pluginId': 'example.plugin.workflow',
+                'capability': 'licoup.host/ui.publish',
+                'decision': 'allow-once',
+                'updatedAtUnixMs': 1700000000000,
+              };
+            }
+            if (args[1] == 'ui-action') {
+              return {
+                'schemaVersion': 'licoup.extension-host.ui-action.v1',
+                'isError': false,
+                'pluginId': 'example.plugin.workflow',
+                'status': 'ready',
+                'page': {
+                  'schema': pluginPageResourceSchema,
+                  'pluginId': 'example.plugin.workflow',
+                  'generation': 2,
+                  'title': 'Workflow Plugin',
+                  'badgeCount': 0,
                   'sections': <Object?>[],
                 },
               };
@@ -151,6 +187,83 @@ void main() {
         await stateSub.cancel();
         await session.close();
         await catSub.cancel();
+      },
+    );
+
+    test(
+      'maps errorCode on deny and permission-decide reload cleanly',
+      () async {
+        var denied = false;
+        final executor = _FakeCommandExecutor()
+          ..handler = (args) async {
+            if (args[1] == 'ui-open') {
+              if (denied) {
+                return {
+                  'schemaVersion': 'licoup.extension-host.ui-open.v1',
+                  'isError': false,
+                  'pluginId': 'example.plugin.workflow',
+                  'status': 'error',
+                  'errorCode': 'extension_permission_denied',
+                };
+              }
+              return {
+                'schemaVersion': 'licoup.extension-host.ui-open.v1',
+                'isError': false,
+                'pluginId': 'example.plugin.workflow',
+                'status': 'permission_request',
+                'permissionCapability': 'licoup.host/ui.publish',
+                'permissionDetail': 'Render workflow status page',
+              };
+            }
+            if (args[1] == 'permission-decide') {
+              denied = true;
+              return {
+                'schemaVersion': 'licoup.extension-host.permission-decide.v1',
+                'isError': false,
+                'pluginId': 'example.plugin.workflow',
+                'capability': 'licoup.host/ui.publish',
+                'decision': 'deny',
+                'updatedAtUnixMs': 1700000000000,
+              };
+            }
+            return {};
+          };
+
+        final port = NativePluginWindowHostPort(
+          executor: executor,
+          dataRoot: () async => dataRootPath,
+          skipInitialRefresh: true,
+        );
+        addTearDown(port.dispose);
+
+        final session = port.open('example.plugin.workflow');
+        final states = <PluginWindowState>[];
+        final stateSub = session.states.listen(states.add);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(
+          states.last,
+          isA<PluginWindowPermissionRequest>()
+              .having(
+                (s) => s.capability,
+                'capability',
+                'licoup.host/ui.publish',
+              )
+              .having((s) => s.detail, 'detail', 'Render workflow status page'),
+        );
+
+        await session.decidePermission(PluginPermissionDecision.deny);
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          states.last,
+          isA<PluginWindowError>().having(
+            (e) => e.code,
+            'code',
+            'extension_permission_denied',
+          ),
+        );
+
+        await stateSub.cancel();
+        await session.close();
       },
     );
   });
@@ -228,7 +341,13 @@ void main() {
             return {'graph': sampleGraph};
           }
           if (args.contains('--command')) {
-            return {'result': 'accepted'};
+            return {
+              'schemaVersion': 'licoup.extension-host.collaboration-runs.v1',
+              'isError': false,
+              'snapshot': null,
+              'graph': null,
+              'commandResult': {'result': 'accepted'},
+            };
           }
           return {};
         };

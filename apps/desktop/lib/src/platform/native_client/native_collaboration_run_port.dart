@@ -108,7 +108,8 @@ final class NativeCollaborationRunPort implements CollaborationRunPort {
         jsonEncode(command.toJson()),
       ]);
       final payload = _unwrapData(raw);
-      return CollaborationCommandResult.fromJson(payload);
+      final commandResultMap = _asMap(payload['commandResult']) ?? payload;
+      return CollaborationCommandResult.fromJson(commandResultMap);
     } on LicoClientRpcException catch (error) {
       return CollaborationCommandResultRejected(error.code);
     } on FormatException {

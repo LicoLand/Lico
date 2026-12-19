@@ -213,17 +213,24 @@ class AppleGlassActionButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.emphasized = false,
+    this.danger = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool emphasized;
+  final bool danger;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.licoColors;
     final enabled = onPressed != null;
+    final foreground = !enabled
+        ? colors.textDisabled
+        : danger
+        ? colors.error
+        : colors.text;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -242,11 +249,7 @@ class AppleGlassActionButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (icon != null) ...[
-                  Icon(
-                    icon,
-                    size: 15,
-                    color: enabled ? colors.text : colors.textDisabled,
-                  ),
+                  Icon(icon, size: 15, color: foreground),
                   const SizedBox(width: 6),
                 ],
                 Flexible(
@@ -255,7 +258,7 @@ class AppleGlassActionButton extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: enabled ? colors.text : colors.textDisabled,
+                      color: foreground,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),

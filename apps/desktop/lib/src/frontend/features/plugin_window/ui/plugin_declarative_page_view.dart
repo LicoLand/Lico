@@ -117,6 +117,17 @@ final class PluginDeclarativePageView extends StatelessWidget {
               onAction: onAction,
             ),
           ],
+          if (page.actions.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final action in page.actions)
+                  _ActionButton(action: action, onAction: onAction),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -226,8 +237,15 @@ final class _SectionCard extends StatelessWidget {
               const SizedBox(height: 12),
             ],
             switch (section) {
-              PluginPageSummarySection(:final items) => _SummaryGrid(
-                items: items,
+              PluginPageSummarySection(:final items, :final actions) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _SummaryGrid(items: items),
+                  if (actions.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _ActionWrap(actions: actions, onAction: onAction),
+                  ],
+                ],
               ),
               PluginPageTableSection() => _TableBody(
                 section: section as PluginPageTableSection,
@@ -235,19 +253,16 @@ final class _SectionCard extends StatelessWidget {
               ),
               PluginPageProgressSection() => _ProgressBody(
                 section: section as PluginPageProgressSection,
+                onAction: onAction,
               ),
               PluginPageSettingsSection() => _SettingsBody(
                 section: section as PluginPageSettingsSection,
                 generation: generation,
                 onAction: onAction,
               ),
-              PluginPageActionsSection(:final actions) => Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final action in actions)
-                    _ActionButton(action: action, onAction: onAction),
-                ],
+              PluginPageActionsSection(:final actions) => _ActionWrap(
+                actions: actions,
+                onAction: onAction,
               ),
             },
           ],
@@ -357,9 +372,18 @@ final class _TableBody extends StatelessWidget {
     final colors = context.licoColors;
     final textTheme = Theme.of(context).textTheme;
     if (section.rows.isEmpty) {
-      return Text(
-        section.emptyMessage ?? '',
-        style: textTheme.bodySmall?.copyWith(color: colors.textMuted),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            section.emptyLabel ?? '',
+            style: textTheme.bodySmall?.copyWith(color: colors.textMuted),
+          ),
+          if (section.actions.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _ActionWrap(actions: section.actions, onAction: onAction),
+          ],
+        ],
       );
     }
     return Column(
@@ -393,46 +417,65 @@ final class _TableBody extends StatelessWidget {
             decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: colors.line)),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final col in section.columns)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: Text(
-                        row.cells[col.id] ?? '',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colors.text,
+                Row(
+                  children: [
+                    for (final col in section.columns)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Text(
+                            row.cells[col.key] ?? '',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: colors.text,
+                            ),
+                          ),
                         ),
                       ),
+                    if (row.badge case final badge?) ...[
+                      _ToneBadge(label: badge.label, tone: badge.tone),
+                      const SizedBox(width: 8),
+                    ],
+                    for (final action in row.actions) ...[
+                      _ActionButton(
+                        action: action,
+                        targetId: row.id,
+                        onAction: onAction,
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                  ],
+                ),
+                if (row.detail case final detail?) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    detail,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colors.textMuted,
                     ),
                   ),
-                if (row.badge case final badge?) ...[
-                  _ToneBadge(label: badge, tone: row.badgeTone),
-                  const SizedBox(width: 8),
-                ],
-                for (final action in row.actions) ...[
-                  _ActionButton(
-                    action: action,
-                    targetId: row.id,
-                    onAction: onAction,
-                  ),
-                  const SizedBox(width: 6),
                 ],
               ],
             ),
           ),
+        if (section.actions.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _ActionWrap(actions: section.actions, onAction: onAction),
+        ],
       ],
     );
   }
 }
 
 final class _ProgressBody extends StatelessWidget {
-  const _ProgressBody({required this.section});
+  const _ProgressBody({required this.section, required this.onAction});
 
   final PluginPageProgressSection section;
+  final PluginPageActionCallback onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -488,6 +531,10 @@ final class _ProgressBody extends StatelessWidget {
               ],
             ),
           ),
+        if (section.actions.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _ActionWrap(actions: section.actions, onAction: onAction),
+        ],
       ],
     );
   }
@@ -516,6 +563,21 @@ final class _ProgressBody extends StatelessWidget {
           size: 16,
           color: colors.textDisabled,
         ),
+        PluginPageProgressStatus.skipped => Icon(
+          Icons.skip_next_rounded,
+          size: 16,
+          color: colors.textMuted,
+        ),
+        PluginPageProgressStatus.blocked => Icon(
+          Icons.block_rounded,
+          size: 16,
+          color: colors.warning,
+        ),
+        PluginPageProgressStatus.cancelled => Icon(
+          Icons.cancel_outlined,
+          size: 16,
+          color: colors.textMuted,
+        ),
       };
 }
 
@@ -535,7 +597,7 @@ final class _SettingsBody extends StatefulWidget {
 }
 
 final class _SettingsBodyState extends State<_SettingsBody> {
-  late Map<String, Object> _drafts;
+  late Map<String, Object?> _drafts;
   final Map<String, TextEditingController> _controllers = {};
 
   @override
@@ -564,7 +626,7 @@ final class _SettingsBodyState extends State<_SettingsBody> {
           field.id,
           () => TextEditingController(),
         );
-        controller.text = '${field.value}';
+        controller.text = field.value == null ? '' : '${field.value}';
       }
     }
   }
@@ -584,6 +646,13 @@ final class _SettingsBodyState extends State<_SettingsBody> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.section.description case final description?) ...[
+          Text(
+            description,
+            style: textTheme.bodySmall?.copyWith(color: colors.textMuted),
+          ),
+          const SizedBox(height: 8),
+        ],
         for (final field in widget.section.fields) ...[
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -629,6 +698,13 @@ final class _SettingsBodyState extends State<_SettingsBody> {
             ),
           ),
         ],
+        if (widget.section.actions.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _ActionWrap(
+            actions: widget.section.actions,
+            onAction: widget.onAction,
+          ),
+        ],
       ],
     );
   }
@@ -637,25 +713,29 @@ final class _SettingsBodyState extends State<_SettingsBody> {
     final key = Key('plugin-page-setting-${field.id}');
     switch (field.kind) {
       case PluginPageSettingKind.boolean:
-        final current = (_drafts[field.id] as bool?) ?? (field.value as bool);
+        final current =
+            (_drafts[field.id] as bool?) ?? (field.value as bool?) ?? false;
         return Switch(
           key: key,
           value: current,
-          onChanged: (next) {
-            setState(() => _drafts[field.id] = next);
-            final actionId = field.actionId ?? widget.section.submitActionId;
-            if (actionId != null) {
-              widget.onAction(
-                actionId,
-                targetId: field.id,
-                values: {field.id: next},
-              );
-            }
-          },
+          onChanged: field.disabled
+              ? null
+              : (next) {
+                  setState(() => _drafts[field.id] = next);
+                  final actionId =
+                      field.actionId ?? widget.section.submitActionId;
+                  if (actionId != null) {
+                    widget.onAction(
+                      actionId,
+                      targetId: field.id,
+                      values: {field.id: next},
+                    );
+                  }
+                },
         );
       case PluginPageSettingKind.select:
         final current =
-            (_drafts[field.id] as String?) ?? (field.value as String);
+            (_drafts[field.id] as String?) ?? (field.value as String?);
         return DropdownButton<String>(
           key: key,
           value: current,
@@ -666,18 +746,21 @@ final class _SettingsBodyState extends State<_SettingsBody> {
                 child: Text(option.label),
               ),
           ],
-          onChanged: (next) {
-            if (next == null) return;
-            setState(() => _drafts[field.id] = next);
-            final actionId = field.actionId ?? widget.section.submitActionId;
-            if (actionId != null) {
-              widget.onAction(
-                actionId,
-                targetId: field.id,
-                values: {field.id: next},
-              );
-            }
-          },
+          onChanged: field.disabled
+              ? null
+              : (next) {
+                  if (next == null) return;
+                  setState(() => _drafts[field.id] = next);
+                  final actionId =
+                      field.actionId ?? widget.section.submitActionId;
+                  if (actionId != null) {
+                    widget.onAction(
+                      actionId,
+                      targetId: field.id,
+                      values: {field.id: next},
+                    );
+                  }
+                },
         );
       case PluginPageSettingKind.text:
       case PluginPageSettingKind.number:
@@ -687,6 +770,7 @@ final class _SettingsBodyState extends State<_SettingsBody> {
           child: TextField(
             key: key,
             controller: controller,
+            enabled: !field.disabled,
             keyboardType: field.kind == PluginPageSettingKind.number
                 ? TextInputType.number
                 : TextInputType.text,
@@ -704,6 +788,23 @@ final class _SettingsBodyState extends State<_SettingsBody> {
   }
 }
 
+final class _ActionWrap extends StatelessWidget {
+  const _ActionWrap({required this.actions, required this.onAction});
+
+  final List<PluginPageAction> actions;
+  final PluginPageActionCallback onAction;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final action in actions)
+        _ActionButton(action: action, onAction: onAction),
+    ],
+  );
+}
+
 final class _ActionButton extends StatelessWidget {
   const _ActionButton({
     required this.action,
@@ -716,18 +817,22 @@ final class _ActionButton extends StatelessWidget {
   final String? targetId;
 
   @override
-  Widget build(BuildContext context) => AppleGlassActionButton(
-    key: Key(
-      targetId == null
-          ? 'plugin-page-action-${action.id}'
-          : 'plugin-page-action-${action.id}-$targetId',
-    ),
-    label: action.label,
-    emphasized: action.emphasized,
-    onPressed: action.disabled
-        ? null
-        : () => onAction(action.id, targetId: targetId),
-  );
+  Widget build(BuildContext context) {
+    final resolvedTargetId = targetId ?? action.targetId;
+    return AppleGlassActionButton(
+      key: Key(
+        resolvedTargetId == null
+            ? 'plugin-page-action-${action.id}'
+            : 'plugin-page-action-${action.id}-$resolvedTargetId',
+      ),
+      label: action.label,
+      emphasized: action.emphasized,
+      danger: action.isDanger,
+      onPressed: action.disabled
+          ? null
+          : () => onAction(action.id, targetId: resolvedTargetId),
+    );
+  }
 }
 
 final class _ToneBadge extends StatelessWidget {
@@ -780,7 +885,7 @@ final class _ToneBadge extends StatelessWidget {
     ink: colors.warning,
     icon: Icons.warning_amber_rounded,
   ),
-  PluginPageTone.error => (
+  PluginPageTone.danger => (
     fill: colors.error.withValues(alpha: 0.14),
     border: colors.error.withValues(alpha: 0.4),
     ink: colors.error,

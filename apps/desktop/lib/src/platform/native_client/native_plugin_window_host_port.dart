@@ -192,18 +192,20 @@ final class _NativePluginWindowSession implements PluginWindowSession {
   );
 
   @override
-  Future<void> decidePermission(PluginPermissionDecision decision) {
+  Future<void> decidePermission(PluginPermissionDecision decision) async {
     final capability = _pendingCapability;
     if (capability == null || capability.isEmpty) {
-      return Future<void>.value();
+      return;
     }
     final wireDecision = switch (decision) {
       PluginPermissionDecision.allowOnce => 'allow-once',
       PluginPermissionDecision.allowAlways => 'allow-always',
       PluginPermissionDecision.deny => 'deny',
     };
-    return _runAndApply(
-      (root) => [
+    if (_closed) return;
+    try {
+      final root = await _dataRoot();
+      final response = await _executor.execute([
         'extension-host',
         'permission-decide',
         root,
@@ -212,8 +214,22 @@ final class _NativePluginWindowSession implements PluginWindowSession {
         capability,
         '--decision',
         wireDecision,
-      ],
-    );
+      ]);
+      if (_closed) return;
+      final payload = _unwrapData(response);
+      if (payload['isError'] == true) {
+        _emit(_mapResponse(response));
+        return;
+      }
+      _pendingCapability = null;
+      await reload();
+    } on LicoClientRpcException catch (error) {
+      if (_closed) return;
+      _emit(PluginWindowError(error.code));
+    } on Object {
+      if (_closed) return;
+      _emit(PluginWindowError(pluginWindowFailed));
+    }
   }
 
   @override
@@ -246,8 +262,12 @@ final class _NativePluginWindowSession implements PluginWindowSession {
     final payload = _unwrapData(raw);
     final status = payload['status'] ?? payload['state'];
     if (status == 'permission_request') {
-      final capability = payload['capability']?.toString() ?? '';
-      final detail = payload['detail']?.toString() ?? '';
+      final capability =
+          (payload['permissionCapability'] ?? payload['capability'])
+              ?.toString() ??
+          '';
+      final detail =
+          (payload['permissionDetail'] ?? payload['detail'])?.toString() ?? '';
       _pendingCapability = capability;
       try {
         return PluginWindowPermissionRequest(
@@ -266,11 +286,13 @@ final class _NativePluginWindowSession implements PluginWindowSession {
       _pendingCapability = null;
       return const PluginWindowUnsupported();
     }
-    if (status == 'error') {
+    if (status == 'error' || payload['isError'] == true) {
       _pendingCapability = null;
-      return PluginWindowError(
-        payload['code']?.toString() ?? pluginWindowFailed,
-      );
+      final errorCode =
+          (payload['errorCode'] ?? payload['reasonCode'] ?? payload['code'])
+              ?.toString() ??
+          pluginWindowFailed;
+      return PluginWindowError(errorCode);
     }
     final pageMap =
         _asMap(payload['page']) ??

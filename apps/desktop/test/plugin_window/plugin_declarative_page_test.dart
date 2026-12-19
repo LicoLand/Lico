@@ -26,7 +26,8 @@ Map<String, dynamic> _samplePageJson({int badgeCount = 2}) => <String, dynamic>{
     'title': 'Standby carrier ready',
     'detail': 'Switch carrier ownership without dropping active steps.',
     'actions': [
-      {'id': 'handoff.takeover', 'label': 'Take Over', 'emphasized': true},
+      {'id': 'handoff.takeover', 'label': 'Take Over', 'style': 'primary'},
+      {'id': 'handoff.abort', 'label': 'Abort', 'style': 'danger'},
     ],
   },
   'sections': [
@@ -37,6 +38,7 @@ Map<String, dynamic> _samplePageJson({int badgeCount = 2}) => <String, dynamic>{
       'items': [
         {'label': 'Status', 'value': 'Connected', 'tone': 'success'},
         {'label': 'Key', 'value': 'ed25519:abcd1234', 'monospace': true},
+        {'label': 'Alert', 'value': 'Degraded', 'tone': 'danger'},
       ],
     },
     {
@@ -44,20 +46,21 @@ Map<String, dynamic> _samplePageJson({int badgeCount = 2}) => <String, dynamic>{
       'kind': 'table',
       'title': 'Queue',
       'columns': [
-        {'id': 'name', 'label': 'Task'},
-        {'id': 'state', 'label': 'State'},
+        {'key': 'name', 'label': 'Task'},
+        {'key': 'state', 'label': 'State'},
       ],
       'rows': [
         {
           'id': 'item-1',
           'cells': {'name': 'Verify build', 'state': 'Pending'},
-          'badge': 'Ready',
-          'badgeTone': 'info',
+          'badge': {'label': 'Ready', 'tone': 'info'},
+          'detail': 'Queued for next worker slot',
           'actions': [
-            {'id': 'queue.run', 'label': 'Run'},
+            {'id': 'queue.run', 'label': 'Run', 'style': 'primary'},
           ],
         },
       ],
+      'emptyLabel': 'No items in queue',
     },
     {
       'id': 'stages',
@@ -67,25 +70,29 @@ Map<String, dynamic> _samplePageJson({int badgeCount = 2}) => <String, dynamic>{
       'steps': [
         {'id': 's1', 'label': 'Prepare', 'status': 'succeeded'},
         {'id': 's2', 'label': 'Execute', 'status': 'running'},
+        {'id': 's3', 'label': 'Optional', 'status': 'skipped'},
+        {'id': 's4', 'label': 'Gate', 'status': 'blocked'},
+        {'id': 's5', 'label': 'Cleanup', 'status': 'cancelled'},
       ],
     },
     {
       'id': 'prefs',
       'kind': 'settings',
       'title': 'Plugin Settings',
+      'description': 'Isolated to this plugin.',
       'submitActionId': 'settings.save',
       'submitLabel': 'Save',
       'fields': [
         {
           'id': 'autoSync',
-          'kind': 'boolean',
+          'type': 'boolean',
           'label': 'Auto Sync',
           'value': false,
           'actionId': 'settings.toggle',
         },
         {
           'id': 'mode',
-          'kind': 'select',
+          'type': 'select',
           'label': 'Mode',
           'value': 'balanced',
           'options': [
@@ -95,6 +102,9 @@ Map<String, dynamic> _samplePageJson({int badgeCount = 2}) => <String, dynamic>{
         },
       ],
     },
+  ],
+  'actions': [
+    {'id': 'page.refresh', 'label': 'Refresh'},
   ],
 };
 
@@ -106,7 +116,60 @@ void main() {
       expect(page.generation, 1);
       expect(page.badgeCount, 2);
       expect(page.banner?.title, 'Standby carrier ready');
+      expect(page.banner?.actions.first.emphasized, isTrue);
+      expect(page.banner?.actions.last.isDanger, isTrue);
       expect(page.sections, hasLength(4));
+      expect(page.actions, hasLength(1));
+      expect(page.actions.single.style, PluginPageActionStyle.secondary);
+    });
+
+    test('parses minimal LicoUp-CLI wire defaults without rejection', () {
+      final page = PluginPageResource.fromJson({
+        'schema': pluginPageResourceSchema,
+        'pluginId': 'io.example.entry',
+        'generation': 0,
+        'title': 'Entry',
+        'sections': [
+          {
+            'id': 'summary',
+            'kind': 'summary',
+            'title': 'Summary',
+            'items': [
+              {'label': 'Note', 'value': ''},
+            ],
+          },
+          {
+            'id': 'empty-table',
+            'kind': 'table',
+            'title': 'Runs',
+            'columns': [
+              {'key': 'run_id', 'label': 'Run'},
+            ],
+            'emptyLabel': 'Nothing queued',
+          },
+          {
+            'id': 'settings',
+            'kind': 'settings',
+            'title': 'Settings',
+            'fields': [
+              {
+                'id': 'notes',
+                'type': 'text',
+                'label': 'Notes',
+                'value': null,
+                'disabled': true,
+              },
+            ],
+          },
+        ],
+      });
+      expect(page.sections, hasLength(3));
+      final table = page.sections[1] as PluginPageTableSection;
+      expect(table.rows, isEmpty);
+      expect(table.emptyLabel, 'Nothing queued');
+      final settings = page.sections[2] as PluginPageSettingsSection;
+      expect(settings.fields.single.value, isNull);
+      expect(settings.fields.single.disabled, isTrue);
     });
 
     test('rejects wrong schema and forbidden script/code keys', () {
