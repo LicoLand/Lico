@@ -4,6 +4,20 @@ This file records notable public changes to LicoUp. Product and package
 versions are owned by `tools/client-version.json` and the synchronized package
 manifests.
 
+## 0.5.0 — 2026-12-19
+
+- Added Prism Dynamic Rooms with native activity projection into workcards,
+  engaged unread tracking, live model catalog integration, and startup
+  recovery.
+- Added per-binding runtime source switching in assignment pickers and
+  round-tripped runtime sources through Agent profiles and Acativa roles;
+  Factory local state stays passive until the live CLI probe reports.
+- Added the generic declarative plugin page renderer (`page-resource.v1`) and
+  native extension-host ports (`NativePluginWindowHostPort` and
+  `NativeCollaborationRunPort`) aligned with `LicoUp-CLI` 0.5.0.
+- Synchronized desktop package version manifests and `tools/client-version.json`
+  to `0.5.0` (build `8`) to match `LicoUp-CLI` 0.5.0.
+
 ## 0.4.0 — 2026-12-12
 
 - Retired the Cursor conversation adapter, its IDE handoff flow, and its
