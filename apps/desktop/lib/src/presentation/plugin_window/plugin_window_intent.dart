@@ -32,3 +32,17 @@ final class DecidePluginWindowPermission extends PluginWindowIntent {
 
   final PluginPermissionDecision decision;
 }
+
+final class DispatchPluginWindowAction extends PluginWindowIntent {
+  const DispatchPluginWindowAction(
+    super.pluginId,
+    this.actionId, {
+    this.targetId,
+    this.values = const {},
+    super.trace,
+  });
+
+  final String actionId;
+  final String? targetId;
+  final Map<String, Object?> values;
+}

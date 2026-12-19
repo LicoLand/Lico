@@ -263,9 +263,7 @@ final class _CardFrame extends StatelessWidget {
         decoration: continuousHairlineDecoration(
           color: colors.isDark
               ? LicoPaneGlass.contentInnerCardFill
-              : (colors.isDark
-                    ? LicoPaneGlass.contentInnerCardFill
-                    : colors.surfaceRaised),
+              : colors.surfaceRaised,
           borderRadius: radius,
           stroke: ghost ? null : border,
           strokeWidth: CollaborationCardMetrics.border,
@@ -419,55 +417,17 @@ final class _TaskCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.licoColors;
     final ink = CollaborationInk(colors);
-    final strings = LicoStrings.of(context);
-    final status = model.status;
     final tag = model.tag;
-    final modelChip = model.modelChip;
     final approvedReason = model.approvedReason;
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
-          height: metrics.topRowHeight,
-          child: Row(
-            children: [
-              _Avatar(
-                agentId: model.agentId,
-                size: CollaborationCardMetrics.avatar,
-                ring: status == CollaborationNodeStatus.running
-                    ? animations
-                    : null,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                model.roleLabel.toUpperCase(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: metrics.role.copyWith(color: ink.role),
-              ),
-              if (modelChip != null) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    widthFactor: 1,
-                    child: CollaborationPill(
-                      label: modelChip,
-                      metrics: metrics,
-                      fill: colors.isDark
-                          ? colors.background
-                          : (colors.isDark
-                                ? LicoPaneGlass.contentInnerCardFill
-                                : colors.surfaceLow),
-                      ink: colors.textMuted,
-                      rim: colors.line,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
+        _TaskCardHeaderRow(
+          model: model,
+          metrics: metrics,
+          animations: animations,
+          ink: ink,
         ),
         const SizedBox(height: CollaborationCardMetrics.rowGap),
         SizedBox(
@@ -488,86 +448,24 @@ final class _TaskCard extends StatelessWidget {
         ),
         if (metrics.hasStatusRow(model)) ...[
           const SizedBox(height: CollaborationCardMetrics.rowGap),
-          SizedBox(
-            height: metrics.statusRowHeight,
-            child: Row(
-              children: [
-                if (model.locked)
-                  Icon(Icons.lock_outline_rounded, size: 11, color: ink.accent)
-                else
-                  CollaborationStatusDot(
-                    color: ink.dot(status),
-                    pulse:
-                        status == CollaborationNodeStatus.running ||
-                            status == CollaborationNodeStatus.retrying
-                        ? animations
-                        : null,
-                  ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    model.statusLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: metrics.status.copyWith(
-                      color: model.locked ? ink.accent : ink.statusText(status),
-                    ),
-                  ),
-                ),
-                if (model.actionLabel != null && onOpen != null)
-                  _CardLink(
-                    label: model.actionLabel!,
-                    style: metrics.small,
-                    onTap: onOpen!,
-                  ),
-              ],
-            ),
+          _TaskCardStatusRow(
+            model: model,
+            metrics: metrics,
+            animations: animations,
+            ink: ink,
+            onOpen: onOpen,
           ),
         ],
         if (approvedReason != null) ...[
           const SizedBox(height: CollaborationCardMetrics.rowGap),
-          SizedBox(
-            height: metrics.pillHeight(metrics.small),
-            child: Row(
-              children: [
-                CollaborationPill(
-                  label: strings.collaborationAssistantApproved,
-                  icon: Icons.verified_user_outlined,
-                  metrics: metrics,
-                  fill: colors.brandSurface,
-                  ink: ink.brand,
-                  rim: colors.brandBorder,
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    approvedReason,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: metrics.small.copyWith(color: colors.textMuted),
-                  ),
-                ),
-              ],
-            ),
+          _TaskCardApprovalRow(
+            approvedReason: approvedReason,
+            metrics: metrics,
+            ink: ink,
           ),
         ],
-        for (final note in model.notes) ...[
-          const SizedBox(height: CollaborationCardMetrics.noteGap),
-          SizedBox(
-            height: 1,
-            child: CustomPaint(painter: _DashedRulePainter(colors.line)),
-          ),
-          const SizedBox(height: CollaborationCardMetrics.noteInset),
-          SizedBox(
-            height: metrics.noteHeight(note.text),
-            child: Text(
-              note.text,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: metrics.small.copyWith(color: ink.note(note.tone)),
-            ),
-          ),
-        ],
+        if (model.notes.isNotEmpty)
+          _TaskCardReceiptNotes(notes: model.notes, metrics: metrics, ink: ink),
       ],
     );
     final frame = _CardFrame(
@@ -594,6 +492,201 @@ final class _TaskCard extends StatelessWidget {
           right: 10,
           child: _TagPill(tag: tag, metrics: metrics),
         ),
+      ],
+    );
+  }
+}
+
+final class _TaskCardHeaderRow extends StatelessWidget {
+  const _TaskCardHeaderRow({
+    required this.model,
+    required this.metrics,
+    required this.animations,
+    required this.ink,
+  });
+
+  final CollaborationTaskCardModel model;
+  final CollaborationCardMetrics metrics;
+  final CollaborationCardAnimations animations;
+  final CollaborationInk ink;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ink.colors;
+    final modelChip = model.modelChip;
+    return SizedBox(
+      height: metrics.topRowHeight,
+      child: Row(
+        children: [
+          _Avatar(
+            agentId: model.agentId,
+            size: CollaborationCardMetrics.avatar,
+            ring: model.status == CollaborationNodeStatus.running
+                ? animations
+                : null,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            model.roleLabel.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: metrics.role.copyWith(color: ink.role),
+          ),
+          if (modelChip != null) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                widthFactor: 1,
+                child: CollaborationPill(
+                  label: modelChip,
+                  metrics: metrics,
+                  fill: colors.isDark ? colors.background : colors.surfaceLow,
+                  ink: colors.textMuted,
+                  rim: colors.line,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+final class _TaskCardStatusRow extends StatelessWidget {
+  const _TaskCardStatusRow({
+    required this.model,
+    required this.metrics,
+    required this.animations,
+    required this.ink,
+    required this.onOpen,
+  });
+
+  final CollaborationTaskCardModel model;
+  final CollaborationCardMetrics metrics;
+  final CollaborationCardAnimations animations;
+  final CollaborationInk ink;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = model.status;
+    return SizedBox(
+      height: metrics.statusRowHeight,
+      child: Row(
+        children: [
+          if (model.locked)
+            Icon(Icons.lock_outline_rounded, size: 11, color: ink.accent)
+          else
+            CollaborationStatusDot(
+              color: ink.dot(status),
+              pulse:
+                  status == CollaborationNodeStatus.running ||
+                      status == CollaborationNodeStatus.retrying
+                  ? animations
+                  : null,
+            ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              model.statusLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: metrics.status.copyWith(
+                color: model.locked ? ink.accent : ink.statusText(status),
+              ),
+            ),
+          ),
+          if (model.actionLabel != null && onOpen != null)
+            _CardLink(
+              label: model.actionLabel!,
+              style: metrics.small,
+              onTap: onOpen!,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+final class _TaskCardApprovalRow extends StatelessWidget {
+  const _TaskCardApprovalRow({
+    required this.approvedReason,
+    required this.metrics,
+    required this.ink,
+  });
+
+  final String approvedReason;
+  final CollaborationCardMetrics metrics;
+  final CollaborationInk ink;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ink.colors;
+    final strings = LicoStrings.of(context);
+    return SizedBox(
+      height: metrics.pillHeight(metrics.small),
+      child: Row(
+        children: [
+          CollaborationPill(
+            label: strings.collaborationAssistantApproved,
+            icon: Icons.verified_user_outlined,
+            metrics: metrics,
+            fill: colors.brandSurface,
+            ink: ink.brand,
+            rim: colors.brandBorder,
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              approvedReason,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: metrics.small.copyWith(color: colors.textMuted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+final class _TaskCardReceiptNotes extends StatelessWidget {
+  const _TaskCardReceiptNotes({
+    required this.notes,
+    required this.metrics,
+    required this.ink,
+  });
+
+  final List<CollaborationCardNote> notes;
+  final CollaborationCardMetrics metrics;
+  final CollaborationInk ink;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ink.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final note in notes) ...[
+          const SizedBox(height: CollaborationCardMetrics.noteGap),
+          SizedBox(
+            height: 1,
+            child: CustomPaint(painter: _DashedRulePainter(colors.line)),
+          ),
+          const SizedBox(height: CollaborationCardMetrics.noteInset),
+          SizedBox(
+            height: metrics.noteHeight(note.text),
+            child: Text(
+              note.text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: metrics.small.copyWith(color: ink.note(note.tone)),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -958,9 +1051,7 @@ final class _TerminalCard extends StatelessWidget {
       decoration: continuousHairlineDecoration(
         color: colors.isDark
             ? LicoPaneGlass.contentInnerCardFill
-            : (colors.isDark
-                  ? LicoPaneGlass.contentInnerCardFill
-                  : colors.surfaceRaised),
+            : colors.surfaceRaised,
         borderRadius: BorderRadius.circular(size.height / 2),
         stroke: focused
             ? CollaborationInk(colors).brand
@@ -1193,11 +1284,7 @@ final class _TagPill extends StatelessWidget {
         label: tag.label,
         metrics: metrics,
         fill: colors.success,
-        ink: colors.isDark
-            ? colors.background
-            : (colors.isDark
-                  ? LicoPaneGlass.contentInnerCardFill
-                  : colors.surfaceRaised),
+        ink: colors.isDark ? colors.background : colors.surfaceRaised,
         rim: null,
       ),
       CollaborationTagTone.changed ||

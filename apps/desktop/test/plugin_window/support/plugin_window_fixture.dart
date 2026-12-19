@@ -35,6 +35,8 @@ final class FakePluginWindowSession implements PluginWindowSession {
 
   final List<(String, PluginBridgeResponse)> responses = [];
   final List<PluginPermissionDecision> decisions = [];
+  final List<({String actionId, String? targetId, Map<String, Object?> values})>
+  dispatchedActions = [];
   int reloads = 0;
   int closes = 0;
   bool failActions = false;
@@ -61,6 +63,20 @@ final class FakePluginWindowSession implements PluginWindowSession {
   Future<void> reload() async {
     if (failActions) throw StateError('adapter_failed');
     reloads += 1;
+  }
+
+  @override
+  Future<void> dispatchAction(
+    String actionId, {
+    String? targetId,
+    Map<String, Object?> values = const {},
+  }) async {
+    if (failActions) throw StateError('adapter_failed');
+    dispatchedActions.add((
+      actionId: actionId,
+      targetId: targetId,
+      values: values,
+    ));
   }
 
   @override

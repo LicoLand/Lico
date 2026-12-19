@@ -428,45 +428,23 @@ CollaborationTaskCardModel _task(
       strings.reasoningEffortOptionLabel(effort, effort),
   ];
   final review = state?.gate?.review;
-  final notes = <CollaborationCardNote>[
-    if (status == CollaborationNodeStatus.failed)
-      CollaborationCardNote(
-        strings.collaborationFailedNote(state!.attempt, state.maxAttempts),
-        CollaborationNoteTone.warning,
-      ),
-    if (review is CollaborationGateEscalated)
-      CollaborationCardNote(
-        strings.collaborationAssistantNote(review.assistantNote),
-        CollaborationNoteTone.warning,
-      ),
-    if (fallback != null)
-      CollaborationCardNote(
-        strings.collaborationFallbackReceipt(
-          collaborationAgentLabel(fallback.fromAgentId),
-          collaborationAgentLabel(fallback.toAgentId),
-          strings.collaborationFailureClass(fallback.failureClass),
-        ),
-        CollaborationNoteTone.receipt,
-      ),
-    if (status == CollaborationNodeStatus.succeeded &&
-        _awaitsMerge(node.id, plan, joins))
-      CollaborationCardNote(
-        strings.collaborationAwaitingMerge(
-          withArtifacts: state!.artifactCount > 0,
-        ),
-        CollaborationNoteTone.muted,
-      ),
-  ];
-  final String statusLabel;
-  if (plan.structureOnly) {
-    statusLabel = '';
-  } else if (locked) {
-    statusLabel = strings.collaborationHeldForPlan;
-  } else if (status == CollaborationNodeStatus.retrying) {
-    statusLabel = strings.collaborationRetrying(state!.attempt);
-  } else {
-    statusLabel = strings.collaborationNodeStatus(status);
-  }
+  final notes = _buildTaskNotes(
+    nodeId: node.id,
+    status: status,
+    state: state,
+    review: review,
+    fallback: fallback,
+    plan: plan,
+    joins: joins,
+    strings: strings,
+  );
+  final statusLabel = _buildTaskStatusLabel(
+    plan: plan,
+    locked: locked,
+    status: status,
+    state: state,
+    strings: strings,
+  );
   final artifacts = state?.artifactCount ?? 0;
   // A pending node has no progress to open yet, so it shows no action.
   final showAction =
@@ -511,6 +489,60 @@ CollaborationTaskCardModel collaborationTaskModel(
       if (node.kind == CollaborationNodeKind.join) node.id,
   };
   return _task(plan.graph.nodeById(nodeId)!, plan, strings, joins);
+}
+
+List<CollaborationCardNote> _buildTaskNotes({
+  required String nodeId,
+  required CollaborationNodeStatus status,
+  required CollaborationNodeState? state,
+  required CollaborationGateReview? review,
+  required CollaborationFallback? fallback,
+  required CollaborationDisplayPlan plan,
+  required Set<String> joins,
+  required LicoStrings strings,
+}) => <CollaborationCardNote>[
+  if (status == CollaborationNodeStatus.failed)
+    CollaborationCardNote(
+      strings.collaborationFailedNote(state!.attempt, state.maxAttempts),
+      CollaborationNoteTone.warning,
+    ),
+  if (review is CollaborationGateEscalated)
+    CollaborationCardNote(
+      strings.collaborationAssistantNote(review.assistantNote),
+      CollaborationNoteTone.warning,
+    ),
+  if (fallback != null)
+    CollaborationCardNote(
+      strings.collaborationFallbackReceipt(
+        collaborationAgentLabel(fallback.fromAgentId),
+        collaborationAgentLabel(fallback.toAgentId),
+        strings.collaborationFailureClass(fallback.failureClass),
+      ),
+      CollaborationNoteTone.receipt,
+    ),
+  if (status == CollaborationNodeStatus.succeeded &&
+      _awaitsMerge(nodeId, plan, joins))
+    CollaborationCardNote(
+      strings.collaborationAwaitingMerge(
+        withArtifacts: state!.artifactCount > 0,
+      ),
+      CollaborationNoteTone.muted,
+    ),
+];
+
+String _buildTaskStatusLabel({
+  required CollaborationDisplayPlan plan,
+  required bool locked,
+  required CollaborationNodeStatus status,
+  required CollaborationNodeState? state,
+  required LicoStrings strings,
+}) {
+  if (plan.structureOnly) return '';
+  if (locked) return strings.collaborationHeldForPlan;
+  if (status == CollaborationNodeStatus.retrying) {
+    return strings.collaborationRetrying(state!.attempt);
+  }
+  return strings.collaborationNodeStatus(status);
 }
 
 bool _awaitsMerge(String id, CollaborationDisplayPlan plan, Set<String> joins) {

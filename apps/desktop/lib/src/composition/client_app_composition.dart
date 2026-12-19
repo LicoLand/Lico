@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:licoup/src/composition/client_hydration.dart';
@@ -85,6 +86,8 @@ import 'package:licoup/src/platform/native_client/data_home_executor.dart';
 import 'package:licoup/src/platform/native_client/native_project_management_gateway.dart';
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
 import 'package:licoup/src/platform/native_client/native_cli_runtime_context.dart';
+import 'package:licoup/src/platform/native_client/native_collaboration_run_port.dart';
+import 'package:licoup/src/platform/native_client/native_plugin_window_host_port.dart';
 import 'package:licoup/src/platform/native_client/stream_observation_journal.dart';
 import 'package:licoup/src/projections/environment/environment_projection_source.dart';
 import 'package:licoup/src/projections/conversation/conversation_markdown_preparation.dart';
@@ -172,8 +175,18 @@ final class ClientAppComposition {
             agentService: resolvedController.agentService,
           ),
       projectPlanSubmission ?? const UnconvertedProjectPlan(),
-      collaborationRunPort,
-      pluginWindowHostPort,
+      collaborationRunPort ??
+          NativeCollaborationRunPort.fromAgentService(
+            agentService: resolvedController.agentService,
+            portableData: resolvedController.portableData,
+          ),
+      pluginWindowHostPort ??
+          NativePluginWindowHostPort.fromAgentService(
+            agentService: resolvedController.agentService,
+            portableData: resolvedController.portableData,
+            skipInitialRefresh:
+                !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST'),
+          ),
     );
   }
 

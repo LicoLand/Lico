@@ -232,6 +232,8 @@ final class PluginWindowSummaries
           name: manifest.name,
           official: manifest.publisher == PluginPublisher.official,
           open: current.session(manifest.id) != null,
+          badgeCount:
+              current.session(manifest.id)?.badgeCount ?? manifest.badgeCount,
         ),
     ];
     _mapped = current;

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:presentation_contract/presentation_contract.dart';
 
+import 'package:licoup/src/contracts/plugin_page_resource_models.dart';
 import 'package:licoup/src/contracts/plugin_window_host_models.dart';
 import 'package:licoup/src/contracts/plugin_window_host_port.dart';
 import 'package:licoup/src/presentation/plugin_window/plugin_window_effect.dart';
@@ -73,6 +74,26 @@ final class PluginWindowPresentationSource
           return;
         }
         unawaited(_guard(() => window.session.decidePermission(decision)));
+      case DispatchPluginWindowAction(
+        :final pluginId,
+        :final actionId,
+        :final targetId,
+        :final values,
+      ):
+        final window = _windows[pluginId];
+        if (window == null ||
+            window.projection.status != PluginWindowStatus.ready) {
+          return;
+        }
+        unawaited(
+          _guard(
+            () => window.session.dispatchAction(
+              actionId,
+              targetId: targetId,
+              values: values,
+            ),
+          ),
+        );
     }
   }
 
@@ -227,6 +248,7 @@ PluginWindowSessionProjection _sessionProjection(
     pluginId: pluginId,
     status: PluginWindowStatus.ready,
     content: content,
+    badgeCount: _extractBadgeCount(content),
   ),
   PluginWindowPermissionRequest(:final capability, :final detail) =>
     PluginWindowSessionProjection(
@@ -249,6 +271,17 @@ PluginWindowSessionProjection _sessionProjection(
     status: PluginWindowStatus.unsupported,
   ),
 };
+
+int? _extractBadgeCount(PluginWindowContentView content) {
+  if (content.viewType != pluginPageResourceSchema) return null;
+  final raw = content.parameters['pageJson'];
+  if (raw == null || raw.isEmpty) return null;
+  try {
+    return PluginPageResource.parseJsonString(raw).badgeCount;
+  } on FormatException {
+    return null;
+  }
+}
 
 final class _OpenWindow {
   _OpenWindow({

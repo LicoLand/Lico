@@ -31,6 +31,13 @@ abstract interface class PluginWindowSession {
 
   Future<void> reload();
 
+  /// Dispatches a user interaction from a declarative plugin page.
+  Future<void> dispatchAction(
+    String actionId, {
+    String? targetId,
+    Map<String, Object?> values = const {},
+  });
+
   /// Answers the pending [PluginWindowPermissionRequest]; ignored when no
   /// request is pending.
   Future<void> decidePermission(PluginPermissionDecision decision);
@@ -73,6 +80,13 @@ final class _UnsupportedPluginWindowSession implements PluginWindowSession {
 
   @override
   Future<void> reload() => Future<void>.value();
+
+  @override
+  Future<void> dispatchAction(
+    String actionId, {
+    String? targetId,
+    Map<String, Object?> values = const {},
+  }) => Future<void>.value();
 
   @override
   Future<void> decidePermission(PluginPermissionDecision decision) =>
