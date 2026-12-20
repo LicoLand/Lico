@@ -8,6 +8,10 @@ import 'package:licoup/src/contracts/presentation/presentation_preferences.dart'
 
 void registerClientBootstrapScenarios() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  List<String> probes(FakeAgentService service, {required bool live}) => [
+    for (final (index, id) in service.scannedBatchTargetIds.indexed)
+      if (service.catalogLookups[index] == live) id,
+  ];
 
   test(
     'initializes against portable data without legacy runtime services',
@@ -31,9 +35,10 @@ void registerClientBootstrapScenarios() {
       expect(controller.initialized, isTrue);
       expect(controller.portableDataPath, directory.path);
       expect(
-        service.scanBatchSlotCalls,
-        AgentService.packagedScanTargetIds.length,
+        probes(service, live: false),
+        unorderedEquals(AgentService.packagedScanTargetIds),
       );
+      expect(probes(service, live: true), ['codex']);
       expect(controller.scannedTargets, hasLength(1));
       expect(controller.scannedTargets.single.target, 'codex');
       expect(controller.selectedConversationAgentId, isEmpty);
@@ -441,29 +446,27 @@ void registerClientBootstrapScenarios() {
       expect(controller.currentSection, ClientSection.settings);
 
       controller.selectSection(ClientSection.agents);
-      for (var attempt = 0; attempt < 40; attempt += 1) {
-        if (service.scanBatchSlotCalls ==
-            AgentService.packagedScanTargetIds.length) {
-          break;
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
+      await controller.interfaceEntryHookController.awaitEntry(
+        ClientSection.agents,
+      );
+      expect(
+        probes(service, live: false),
+        unorderedEquals(AgentService.packagedScanTargetIds),
+      );
 
       controller.selectSection(ClientSection.agents);
-      await Future<void>.delayed(Duration.zero);
+      await controller.interfaceEntryHookController.awaitEntry(
+        ClientSection.agents,
+      );
 
       expect(controller.currentSection, ClientSection.agents);
-      // Conversation re-entry starts a fresh Hook cycle, but the target scan
-      // stays incremental: the already-known adapter is never probed twice.
+      final discovery = probes(service, live: false);
+      expect(discovery.where((id) => id == 'codex'), hasLength(1));
       expect(
-        service.scannedBatchTargetIds.where((id) => id == 'codex').length,
-        1,
-      );
-      expect(service.scanBatchSlotCalls, greaterThanOrEqualTo(14));
-      expect(
-        service.scanBatchSlotCalls,
+        discovery.length,
         lessThan(AgentService.packagedScanTargetIds.length * 2),
       );
+      expect(probes(service, live: true), ['codex']);
     },
   );
 }

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_image_attachments.dart';
+import 'package:licoup/src/platform/conversation/conversation_image_byte_reader.dart';
 import 'package:flutter/material.dart';
 import 'package:presentation_contract/presentation_contract.dart';
 
@@ -8,9 +10,11 @@ import 'package:licoup/src/composition/binding_shell_renderer/shell_destinations
 import 'package:licoup/src/composition/built_in_layout_composition.dart';
 import 'package:licoup/src/composition/chrome_feature_apps.dart';
 import 'package:licoup/src/composition/client_composition_set.dart';
+import 'package:licoup/src/composition/force_stop_flow.dart';
 import 'package:licoup/src/composition/work_control_presentation.dart';
 import 'package:licoup/src/contracts/client_update_models.dart';
 import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
+import 'package:licoup/src/frontend/features/runtime_control/work_control_scope.dart';
 import 'package:licoup/src/frontend/layout/layout_state_port.dart';
 import 'package:licoup/src/frontend/binding/shell_renderer_port.dart';
 import 'package:licoup/src/frontend/environment/environment_projection_adapter.dart';
@@ -171,12 +175,33 @@ final class BindingShellRenderer implements ShellRendererPort {
   @override
   Widget wrapShellContent(BuildContext context, Widget child) {
     final pluginManagement = _destinations.pluginManagement;
-    return pluginManagement == null
+    final wrappedChild = pluginManagement == null
         ? child
         : PackageRecommendationSheetHost(
             binding: pluginManagement,
             child: child,
           );
+    return ConversationImageLoaderScope(
+      loader: ({required localPath, required mediaType}) async {
+        final result = await PlatformConversationImageByteReader.instance.read(
+          localPath: localPath,
+          mediaType: mediaType,
+        );
+        return result.succeeded ? result.bytes : null;
+      },
+      child: WorkControlScope(
+        listenable: workControl,
+        stageFor: ({required bool observedActive}) =>
+            workControl.stage(observedActive: observedActive),
+        diagnosticReferenceFor: () =>
+            workControl.forceStopDiagnosticReference.isNotEmpty
+            ? workControl.forceStopDiagnosticReference
+            : workControl.stopDiagnosticReference,
+        onForceStop: (dialogContext) =>
+            openForceStopConfirmation(dialogContext, workControl),
+        child: wrappedChild,
+      ),
+    );
   }
 
   Future<void> dispose() async {

@@ -2,10 +2,6 @@
 
 English (normative) · [简体中文](USER-GUIDE.zh-CN.md) · [Documentation](../README.md) · [Project](../../README.md)
 
-LicoUp is an early alpha client. Check the
-[current status](../STATUS.md) before using a platform or
-feature for important work.
-
 ## Start the client
 
 Install Node.js 22 or 24 and Flutter stable. To develop on an Apple silicon
@@ -145,10 +141,7 @@ two stored identities of the same one. Archiving a conversation or losing
 owner access stops new automatic follow-through immediately. A source label is not authorization. Source material reaches a child only
 through the already admitted grant for that recipient.
 
-Qualification for a real or paid model remains unknown until that evaluation
-is separately authorized. This client does not claim live verification, a
-full release, or always-on mobile background work. The owning specification is
-[Continuous Assistant](../architecture/CONTINUOUS-ASSISTANT.md).
+See [room operations](../architecture/CONVERSATION-DOMAIN.md#2-room-operations) for specialist selection and event handling.
 
 ## Connect OpenClaw or Hermes in your VM
 
@@ -249,7 +242,7 @@ Do not attach raw logs, histories, paths, or device details to a public issue.
 
 ## Preview a protected transfer to another client
 
-This [preview](../STATUS.md) uses `licoarc-client` and the candidate
+This preview uses `licoarc-client` and the candidate
 `licoarc.mailbox.v1` subprotocol. Configure a `BadTower.js` candidate station;
 no hosted station is supplied. The earlier local exchange with a BadTower
 candidate used a different adapter and does not establish release support for

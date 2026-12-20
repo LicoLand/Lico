@@ -184,14 +184,17 @@ final class _DashboardPlainShellState extends State<_DashboardPlainShell> {
                             ),
                           ),
                           Expanded(
-                            child: DashboardRail(
-                              selected: dashboardRailItemFor(
-                                data.activeDestination,
+                            child: ValueListenableBuilder<String?>(
+                              valueListenable: selfMascotIdentity,
+                              builder: (context, mascotId, _) => DashboardRail(
+                                selected: dashboardRailItemFor(
+                                  data.activeDestination,
+                                ),
+                                selfMascotId: mascotId,
+                                onSelfMascotChanged: (id) =>
+                                    selfMascotIdentity.value = id,
+                                onSelect: _openRailSection,
                               ),
-                              selfMascotId: selfMascotIdentity.value,
-                              onSelfMascotChanged: (id) =>
-                                  setState(() => selfMascotIdentity.value = id),
-                              onSelect: _openRailSection,
                             ),
                           ),
                         ],

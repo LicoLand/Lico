@@ -185,14 +185,33 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
           trace,
           reasonCode: 'acativa_bindings_save_failed',
         );
-      case RefreshAcativaModelCatalogs(:final agentIds):
+      case RefreshAcativaModelCatalogs(:final agentIds, :final sourceId):
+        final directAgent = _controller.selectedConversationAgentId;
+        final directPicker =
+            agentIds.length == 1 &&
+            agentIds.single == directAgent &&
+            (_controller
+                    .clientConversationController
+                    .selectedConversationId
+                    .isEmpty ||
+                _controller.viewingGroupMemberNativeSession);
+        if (sourceId.trim().isNotEmpty && agentIds.length == 1) {
+          _run(
+            () => _controller.targetController
+                .refreshAgentModelCatalogForSource(agentIds.single, sourceId),
+            trace,
+            reasonCode: 'acativa_model_refresh_failed',
+          );
+          return;
+        }
         _run(
-          () => _controller.refreshAgentModelCatalogs(
-            agentIds
-                .map((id) => id.trim())
-                .where((id) => id.isNotEmpty)
-                .toSet(),
-          ),
+          () => directPicker
+              ? _controller.targetController.refreshAgentModelCatalogs([
+                  directAgent,
+                ], onlyIfNeeded: true)
+              : _controller.targetController.refreshPickerModelCatalogs(
+                  agentIds,
+                ),
           trace,
           reasonCode: 'acativa_model_refresh_failed',
         );
@@ -207,6 +226,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
         :final modelId,
         :final reasoningEffort,
         :final permissionMode,
+        :final sourceId,
       ):
         _run(
           () async {
@@ -215,6 +235,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
               modelId: modelId,
               reasoningEffort: reasoningEffort,
               permissionMode: permissionMode,
+              sourceId: sourceId,
               trace: trace,
             );
           },
@@ -274,17 +295,45 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
           nativeSessionId.isNotEmpty ? nativeSessionId : sessionId,
         );
       case StartAgentConversation(:final agentId):
-        _run(() async {
+        _run(() {
           _controller.clientConversationController.clearSelection();
-          await _controller.selectConversationAgent(agentId);
-          _controller.startNewConversationSession();
+          // Desktop selection creates the editable draft before awaiting
+          // binding. Reusing a selected Agent can skip that step.
+          final previous = _controller.newConversationDraftTokenFor(agentId);
+          final selection = _controller.selectConversationAgent(agentId);
+          if (_controller.selectedConversationAgentId == agentId &&
+              _controller.selectedNewConversationDraftToken == previous) {
+            _controller.startNewConversationSession();
+          }
+          return selection;
         }, trace);
       case OpenAgentConversation(:final agentId):
         _run(() async {
           _controller.clientConversationController.clearSelection();
-          await _controller.selectConversationAgent(agentId);
+          final selection = _controller.selectConversationAgent(agentId);
+          final scope = _controller.conversationComposerScopeKey;
+          final draft = _controller.conversationComposerDraft;
+          final attachments = _controller.conversationComposerAttachments;
+          final sending = _controller.sendingConversationAgentId;
+          bool stillCurrent() =>
+              !_controller.agentWorkspaceDisposed &&
+              _controller
+                  .clientConversationController
+                  .selectedConversationId
+                  .isEmpty &&
+              _controller.selectedConversationAgentId == agentId &&
+              _controller.conversationComposerScopeKey == scope &&
+              _controller.conversationComposerDraft == draft &&
+              identical(
+                _controller.conversationComposerAttachments,
+                attachments,
+              ) &&
+              _controller.sendingConversationAgentId == sending;
+          await selection;
+          if (!stillCurrent()) return;
           if (!_controller.conversationSessionsByAgent.containsKey(agentId)) {
             await _controller.loadConversationSessions(agentId);
+            if (!stillCurrent()) return;
           }
           AgentConversationSession? latest;
           for (final session
@@ -300,7 +349,9 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
             }
           }
           if (latest == null) {
-            _controller.startNewConversationSession();
+            if (!_controller.preparingNewConversation) {
+              _controller.startNewConversationSession();
+            }
           } else {
             _controller.selectConversationSession(latest.id);
           }
@@ -372,7 +423,10 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
       if (projection.assistant.agentId.trim().isNotEmpty)
         projection.assistant.agentId.trim(),
     };
-    return _controller.refreshAgentModelCatalogs(agentIds);
+    return _controller.targetController.refreshAgentModelCatalogs(
+      agentIds,
+      onlyIfNeeded: true,
+    );
   }
 
   Future<bool> _saveActorBindings(
@@ -394,6 +448,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
               valueId: agentId,
               model: assignment.modelId.trim(),
               reasoningEffort: assignment.reasoningEffort.trim(),
+              sourceId: assignment.sourceId.trim(),
             ),
           );
     }
@@ -411,7 +466,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
   Future<void> _loadAssistantProfile({TraceContext? trace}) async {
     final conversation =
         _controller.clientConversationController.selectedConversation;
-    if (conversation == null || !conversation.group) {
+    if (conversation == null) {
       _clearAssistantProfile();
       _projection.setAssistantProfile(
         const AcativaAssistantProjection.empty(),
@@ -427,14 +482,13 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
     final agentId = membership?.principal.agentId.trim().isNotEmpty == true
         ? membership!.principal.agentId.trim()
         : (_projection.current.acativa.callableAgents.firstOrNull?.id ?? '');
-    final defaults = _assistantDefaults(agentId);
     _projection.setAssistantProfile(
       AcativaAssistantProjection(
         conversationId: conversation.id,
         membershipId: membership?.id ?? '',
         agentId: agentId,
-        modelId: defaults.modelId,
-        reasoningEffort: defaults.reasoningEffort,
+        modelId: '',
+        reasoningEffort: '',
         permissionMode: '',
         profileRevision: 0,
         loading: membership != null,
@@ -450,7 +504,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
         .membershipProfile(membership.id);
     final selected =
         _controller.clientConversationController.selectedConversation;
-    if (selected == null || selected.id != conversation.id || !selected.group) {
+    if (selected == null || selected.id != conversation.id) {
       return;
     }
     _assistantProfile = profile == null
@@ -462,46 +516,25 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
     final effort = (profile?['preferredReasoningEffort'] ?? '')
         .toString()
         .trim();
-    final resolved = _assistantDefaults(
-      agentId,
-      modelId: modelId,
-      reasoningEffort: effort,
-    );
     final permissionMode = _assistantPermissionMode(
       agentId,
       (profile?['preferredPermissionMode'] ?? '').toString(),
     );
+    final sourceId = (profile?['preferredSourceId'] ?? '').toString().trim();
     _projection.setAssistantProfile(
       AcativaAssistantProjection(
         conversationId: conversation.id,
         membershipId: membership.id,
         agentId: agentId,
-        modelId: resolved.modelId,
-        reasoningEffort: resolved.reasoningEffort,
+        modelId: modelId,
+        reasoningEffort: effort,
         permissionMode: permissionMode,
+        sourceId: sourceId,
         profileRevision: (profile?['revision'] as num?)?.toInt() ?? 0,
         loading: false,
         saving: false,
       ),
       trace: trace,
-    );
-  }
-
-  ({String modelId, String reasoningEffort}) _assistantDefaults(
-    String agentId, {
-    String modelId = '',
-    String reasoningEffort = '',
-  }) {
-    final agent = _projection.callableAgent(agentId);
-    final selectedModel = modelId.trim().isNotEmpty
-        ? modelId.trim()
-        : (agent?.models.firstOrNull?.id ?? '');
-    final model = agent?.model(selectedModel);
-    return (
-      modelId: selectedModel,
-      reasoningEffort: reasoningEffort.trim().isNotEmpty
-          ? reasoningEffort.trim()
-          : (model?.defaultReasoningEffort ?? ''),
     );
   }
 
@@ -525,15 +558,14 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
     required String modelId,
     required String reasoningEffort,
     String? permissionMode,
+    String? sourceId,
     TraceContext? trace,
     bool emitCompletion = true,
   }) async {
     final normalizedAgentId = agentId.trim();
     final controller = _controller.clientConversationController;
     final conversation = controller.selectedConversation;
-    if (conversation == null ||
-        !conversation.group ||
-        normalizedAgentId.isEmpty) {
+    if (conversation == null || normalizedAgentId.isEmpty) {
       effects.add(
         AcativaActionRejected('acativa_assistant_required', trace: trace),
       );
@@ -597,6 +629,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
           requested: permissionMode,
           profile: profile,
         ),
+        'preferredSourceId': sourceId ?? profile['preferredSourceId'],
       },
     );
     await _loadAssistantProfile(trace: trace);

@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:licoup/src/contracts/plugin_page_resource_models.dart';
 import 'package:licoup/src/contracts/plugin_window_host_models.dart';
+import 'package:licoup/src/frontend/features/plugin_window/ui/plugin_declarative_page_view.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 import 'package:licoup/src/frontend/binding/projection_builder.dart';
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_glass_option_card.dart';
@@ -106,7 +108,20 @@ final class PluginWindowView extends StatelessWidget {
       ),
       PluginWindowStatus.ready => KeyedSubtree(
         key: const Key('plugin-window-ready'),
-        child: contentBuilder(context, session.content!),
+        child: session.content!.viewType == pluginPageResourceSchema
+            ? PluginDeclarativePageView(
+                pageJson: session.content!.parameters['pageJson'] ?? '',
+                onAction: (actionId, {targetId, values = const {}}) =>
+                    binding.intents.send(
+                      DispatchPluginWindowAction(
+                        pluginId,
+                        actionId,
+                        targetId: targetId,
+                        values: values,
+                      ),
+                    ),
+              )
+            : contentBuilder(context, session.content!),
       ),
       PluginWindowStatus.permissionRequest => Stack(
         fit: StackFit.expand,

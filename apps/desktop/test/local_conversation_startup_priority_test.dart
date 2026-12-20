@@ -11,6 +11,7 @@ import 'package:licoup/src/contracts/client_memory_diagnostics.dart';
 import 'package:licoup/src/contracts/conversation_native_port.dart';
 import 'package:licoup/src/contracts/presentation/client_current_view.dart';
 import 'fixtures/client_controller/support/client_controller_scenario_dependencies.dart';
+import 'fixtures/client_controller/support/fake_agent_conversation_fixture.dart';
 import 'fixtures/client_controller/support/fake_agent_service.dart';
 
 const _localId = ClientConversation.defaultLocalAgentGroupId;
@@ -373,6 +374,66 @@ void main() {
     await initializing;
     expect(controller.initialized, isTrue);
   });
+
+  test(
+    'browse catalogs load from local stores while Agent discovery is blocked',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'catalog-priority-',
+      );
+      final service = FakeAgentService()
+        ..conversationSessions = {
+          'codex': [
+            buildFakeConversationSession(
+              id: 'startup-session',
+              agentId: 'codex',
+              agentLabel: 'Codex',
+              text: 'hello',
+            ),
+          ],
+        };
+      final tracker = ClientCurrentViewTracker();
+      final controller = _StartupClient(
+        portableData: PortableDataRoot(dataDirectoryOverride: directory),
+        conversationNativePort: _StartupConversationNative(),
+        currentViewStore: _StartupViewStore(ClientCurrentView.welcome()),
+        currentViewTracker: tracker,
+        agentService: service,
+      );
+      addTearDown(() async {
+        if (!controller.scanGate.isCompleted) controller.scanGate.complete();
+        await controller.close();
+        await tracker.flush();
+        tracker.dispose();
+        await directory.delete(recursive: true);
+      });
+
+      final initializing = controller.initializeWithOptions(
+        runBackgroundSteps: false,
+      );
+      // The entry lane kicks the packaged-adapter browse warm before it
+      // awaits the discovery scan, so the local session catalog must land
+      // while the scan is still blocked on its gate.
+      await controller.scanStarted.future;
+      for (
+        var attempt = 0;
+        attempt < 200 &&
+            !controller.conversationSessionsByAgent.containsKey('codex');
+        attempt += 1
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(
+        controller.conversationSessionsByAgent['codex']?.single.id,
+        'startup-session',
+      );
+      expect(controller.initialized, isFalse);
+
+      controller.scanGate.complete();
+      await initializing;
+      expect(controller.initialized, isTrue);
+    },
+  );
 
   test('client close drains pending diagnostic writes', () async {
     final directory = await Directory.systemTemp.createTemp('local-close-');

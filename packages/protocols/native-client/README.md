@@ -7,7 +7,7 @@ English (normative) · [简体中文](README.zh-CN.md)
 This directory documents the client-internal adaptation boundary among the
 LicoUp Flutter client, Rust native library, and local agents. “Stable” here
 does not apply to retired protocol previews; see
-[docs/STATUS.md](../../../docs/STATUS.md).
+[the station adapter](../../../docs/protocols/licoarc-station-adapter.md).
 
 ## Implementation Entry Points
 

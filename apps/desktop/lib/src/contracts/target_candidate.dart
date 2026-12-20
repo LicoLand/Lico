@@ -1,15 +1,65 @@
 import 'package:licoup/src/contracts/agent_product_identity.dart';
 
-/// Well-known [TargetCandidate.status] values. Membership-synthesized
-/// candidates use [synthesizedMembership] to mark that the native side does
-/// not project per-membership runtime readiness; they are never reported as
-/// detected/available from an installed binary.
+/// Well-known [TargetCandidate.status] values. Synthesized candidates use
+/// [synthesizedMembership] or [synthesizedHistory] to mark that the native
+/// side did not produce a runtime probe for them; they are never reported
+/// as detected/available from an installed binary.
 class TargetCandidateStatus {
   static const String detected = 'detected';
   static const String unavailable = 'unavailable';
   static const String pending = 'pending';
   static const String invalid = 'invalid';
   static const String synthesizedMembership = 'membership-unverified';
+  static const String synthesizedHistory = 'history-unverified';
+}
+
+/// One runtime install source of an Agent, in declared priority order —
+/// the declarative surface a per-binding source selection reads. `version`
+/// is the bounded `--version` probe of the source's executable; `executable`
+/// is the path a binding launches.
+class TargetRuntimeSource {
+  const TargetRuntimeSource({
+    required this.sourceId,
+    required this.kind,
+    required this.label,
+    this.version = '',
+    this.executable = '',
+  });
+
+  final String sourceId;
+  final String kind;
+  final String label;
+  final String version;
+  final String executable;
+
+  /// The short display form (`Desktop App · 1.36.1`); the version suffix is
+  /// omitted while the probe has not reported one. Host paths stay in the
+  /// executable field and are never part of the label.
+  String get displayLabel {
+    final id = label.trim().isEmpty ? sourceId.trim() : label.trim();
+    final probed = version.trim();
+    return probed.isEmpty ? id : '$id · $probed';
+  }
+
+  bool get launchable => executable.trim().isNotEmpty;
+
+  factory TargetRuntimeSource.fromJson(Map<String, dynamic> json) {
+    return TargetRuntimeSource(
+      sourceId: (json['sourceId'] ?? '').toString(),
+      kind: (json['kind'] ?? '').toString(),
+      label: (json['label'] ?? '').toString(),
+      version: (json['version'] ?? '').toString(),
+      executable: (json['executable'] ?? '').toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'sourceId': sourceId,
+    'kind': kind,
+    'label': label,
+    if (version.isNotEmpty) 'version': version,
+    if (executable.isNotEmpty) 'executable': executable,
+  };
 }
 
 class TargetCandidate {
@@ -32,6 +82,7 @@ class TargetCandidate {
   final String location;
   final Map<String, dynamic> runtimeConnection;
   final Map<String, dynamic> modelCatalog;
+  final List<TargetRuntimeSource> availableSources;
 
   TargetCandidate({
     String? id,
@@ -53,12 +104,30 @@ class TargetCandidate {
     this.location = 'local',
     Map<String, dynamic>? runtimeConnection,
     Map<String, dynamic>? modelCatalog,
+    List<TargetRuntimeSource>? availableSources,
   }) : id = id ?? target,
        historyRoots = historyRoots ?? const [],
        adapterCapabilities = adapterCapabilities ?? const {},
        supportedActions = supportedActions ?? const [],
        runtimeConnection = Map.unmodifiable(runtimeConnection ?? const {}),
-       modelCatalog = modelCatalog ?? const {};
+       modelCatalog = modelCatalog ?? const {},
+       availableSources = List.unmodifiable(availableSources ?? const []);
+
+  /// Placeholder for an Agent whose local session catalog is already loaded
+  /// while target discovery has not yet projected a runtime candidate. The
+  /// [TargetCandidateStatus.synthesizedHistory] marker keeps it honest: it
+  /// is never detected, configured or runnable until the scan resolves the
+  /// real identity.
+  factory TargetCandidate.synthesizedHistory(String agentId) => TargetCandidate(
+    target: agentId,
+    label: agentId,
+    kind: 'cli',
+    status: TargetCandidateStatus.synthesizedHistory,
+    configured: false,
+    confidence: 0,
+    adapterStatus: 'unknown',
+    scanSource: 'native-history',
+  );
 
   bool supportsAction(String action) {
     return supportedActions.contains(action);
@@ -73,8 +142,8 @@ class TargetCandidate {
     return status != 'not-detected';
   }
 
-  /// Catalog sources that exist only after the user opens that Agent's
-  /// conversation interface: native CLI lookup or another app's named store.
+  /// A native or named-store catalog can survive a passive discovery pass.
+  /// It does not tell us whether this session has probed the Agent.
   bool get hasSelectedAgentModelCatalog {
     final sources = modelCatalog['sources'];
     if (sources is! List) {
@@ -90,8 +159,8 @@ class TargetCandidate {
       'opencode-cli:models',
       'pi-cli:list-models',
       'devin-cli:models',
-      'factory-settings',
-      'factory-model-cache',
+      'factory-cli:list-models',
+      'factory-cli:help',
     };
     if (sources.any((source) => selected.contains(source.toString()))) {
       return true;
@@ -99,8 +168,17 @@ class TargetCandidate {
     // Any non-passive catalog the native lookup already marked available with
     // concrete models counts as discovered — passive config/history scans stay
     // fallbacks so opening an Agent still triggers its live catalog lookup and
-    // background rescans never clobber a discovered live catalog.
-    const passiveSources = {'config', 'history', 'kilo-vscode-state'};
+    // background rescans never clobber a discovered live catalog. Factory's
+    // settings.json and connected-provider cache are likewise passive local
+    // state: only the live `droid.list_models` probe (or its offline `--help`
+    // fallback) proves the installed CLI has been asked for its catalog.
+    const passiveSources = {
+      'config',
+      'history',
+      'kilo-vscode-state',
+      'factory-settings',
+      'factory-model-cache',
+    };
     final hasLiveOrStoreSource = sources
         .map((source) => source.toString().trim())
         .any((source) => source.isNotEmpty && !passiveSources.contains(source));
@@ -163,6 +241,21 @@ class TargetCandidate {
 
   static String composeFusionModelId(String lead, String sidekick) {
     return 'fusion-$lead-sidekick-$sidekick';
+  }
+
+  /// True when [model] matches either a single discovered option or a valid
+  /// dual-model fusion id whose distinct lead and sidekick both exist in
+  /// [options].
+  static bool matchesDiscoveredModel(String model, Iterable<String> options) {
+    final normalized = model.trim();
+    if (normalized.isEmpty) return false;
+    final optionSet = options is Set<String> ? options : options.toSet();
+    if (optionSet.contains(normalized)) return true;
+    final fusion = parseFusionModelId(normalized);
+    return fusion != null &&
+        fusion.lead != fusion.sidekick &&
+        optionSet.contains(fusion.lead) &&
+        optionSet.contains(fusion.sidekick);
   }
 
   /// Host-local presence used by Agent Hub: a detected/configured/available
@@ -396,6 +489,16 @@ class TargetCandidate {
       modelCatalog: json['modelCatalog'] is Map<String, dynamic>
           ? Map<String, dynamic>.from(json['modelCatalog'] as Map)
           : null,
+      availableSources: json['availableSources'] is List
+          ? (json['availableSources'] as List)
+                .whereType<Map<dynamic, dynamic>>()
+                .map(
+                  (source) => TargetRuntimeSource.fromJson(
+                    Map<String, dynamic>.from(source),
+                  ),
+                )
+                .toList()
+          : null,
     );
   }
 
@@ -420,6 +523,7 @@ class TargetCandidate {
       location: location,
       runtimeConnection: runtimeConnection,
       modelCatalog: catalog,
+      availableSources: availableSources,
     );
   }
 
@@ -444,6 +548,32 @@ class TargetCandidate {
       'location': location,
       if (runtimeConnection.isNotEmpty) 'runtimeConnection': runtimeConnection,
       if (modelCatalog.isNotEmpty) 'modelCatalog': modelCatalog,
+      if (availableSources.isNotEmpty)
+        'availableSources': [
+          for (final source in availableSources) source.toJson(),
+        ],
     };
+  }
+}
+
+Iterable<Map<String, dynamic>> scannedCatalogModels(
+  Map<String, dynamic> catalog,
+) sync* {
+  final sources = catalog['sources'];
+  if (sources is List &&
+      sources.isNotEmpty &&
+      sources.every((source) => source == 'builtin-fallback')) {
+    return;
+  }
+  final entries = catalog['models'];
+  if (entries is! List) return;
+  for (final entry in entries) {
+    if (entry is String && entry.trim().isNotEmpty) {
+      yield <String, dynamic>{'id': entry.trim()};
+    } else if (entry is Map && entry['source'] != 'builtin-fallback') {
+      yield entry is Map<String, dynamic>
+          ? entry
+          : Map<String, dynamic>.from(entry);
+    }
   }
 }

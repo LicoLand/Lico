@@ -13,6 +13,7 @@ import 'package:licoup/src/frontend/layout/layout_chrome_features.dart';
 import 'package:licoup/src/frontend/layout/layout_focus_coordinator.dart';
 import 'package:licoup/src/frontend/layout/layout_host.dart';
 import 'package:licoup/src/frontend/layout/layout_surface_bundle.dart';
+import 'package:licoup/src/frontend/shell/panel_recovery.dart';
 import 'package:licoup/src/frontend/shell/projected_layout_chrome_port.dart';
 import 'package:licoup/src/frontend/shared/layout_palette_projection.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
@@ -23,10 +24,16 @@ import 'package:licoup/src/presentation/environment/environment_projection.dart'
 import 'package:licoup/src/presentation/layout/layout_projection.dart';
 
 class ClientShell extends StatefulWidget {
-  const ClientShell({super.key, required this.binding, required this.renderer});
+  const ClientShell({
+    super.key,
+    required this.binding,
+    required this.renderer,
+    this.wrapLayout,
+  });
 
   final ShellBinding binding;
   final ShellRendererPort renderer;
+  final Widget Function(ClientSection, Widget)? wrapLayout;
 
   @override
   State<ClientShell> createState() => _ClientShellState();
@@ -125,7 +132,7 @@ class _ClientShellState extends State<ClientShell>
     NavigationProjection navigation,
   ) {
     final colors = context.licoColors;
-    return widget.renderer.wrapShellContent(
+    final layout = widget.renderer.wrapShellContent(
       context,
       LayoutChromeFeaturesScope(
         features: _chromeFeatures,
@@ -148,6 +155,7 @@ class _ClientShellState extends State<ClientShell>
         ),
       ),
     );
+    return widget.wrapLayout?.call(navigation.destination, layout) ?? layout;
   }
 
   void _scheduleEnvironmentUpdate({
@@ -171,8 +179,12 @@ class _ClientShellState extends State<ClientShell>
   }
 
   @override
-  Widget buildDestination(BuildContext context, ClientSection destination) =>
-      widget.renderer.buildDestination(context, destination);
+  Widget buildDestination(BuildContext context, ClientSection destination) {
+    final child = widget.renderer.buildDestination(context, destination);
+    // Messages keeps the contact list full-height beside the recovery controls.
+    if (destination == ClientSection.agents) return child;
+    return DestinationBody(section: destination, child: child);
+  }
 
   String _destinationLabel(LicoStrings strings, ClientSection section) =>
       switch (section) {

@@ -66,6 +66,7 @@ final class AcativaAssignmentIntent {
     required this.agentId,
     required this.modelId,
     required this.reasoningEffort,
+    this.sourceId = '',
   });
 
   final String slotId;
@@ -73,13 +74,23 @@ final class AcativaAssignmentIntent {
   final String agentId;
   final String modelId;
   final String reasoningEffort;
+
+  /// The runtime source this binding launches; empty uses the default one.
+  final String sourceId;
 }
 
 final class RefreshAcativaModelCatalogs extends AgentsIntent {
-  RefreshAcativaModelCatalogs({required Iterable<String> agentIds, super.trace})
-    : agentIds = List<String>.unmodifiable(agentIds);
+  RefreshAcativaModelCatalogs({
+    required Iterable<String> agentIds,
+    this.sourceId = '',
+    super.trace,
+  }) : agentIds = List<String>.unmodifiable(agentIds);
 
   final List<String> agentIds;
+
+  /// The declared runtime source whose live catalog this refresh must
+  /// return; empty refreshes the default (highest-priority healthy) source.
+  final String sourceId;
 }
 
 final class ReadAcativaAssistantProfile extends AgentsIntent {
@@ -92,6 +103,7 @@ final class UpdateAcativaAssistantProfile extends AgentsIntent {
     required this.modelId,
     required this.reasoningEffort,
     this.permissionMode,
+    this.sourceId,
     super.trace,
   });
 
@@ -99,6 +111,10 @@ final class UpdateAcativaAssistantProfile extends AgentsIntent {
   final String modelId;
   final String reasoningEffort;
   final String? permissionMode;
+
+  /// The Agent runtime source this profile binds to; null preserves the
+  /// stored value, empty clears it back to the default source.
+  final String? sourceId;
 }
 
 final class ScanAgents extends AgentsIntent {

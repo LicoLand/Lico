@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:licoup/src/frontend/features/agents/ui/conversation/canonical_group_conversation_pane/dynamic_room_workcard.dart';
+import 'package:licoup/src/contracts/persistent_turn_diagnostic.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 import 'package:licoup/src/frontend/features/agents/ui/conversation_execution_entry.dart';
@@ -23,10 +25,11 @@ class ConversationFailureNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.licoColors;
+    final strings = LicoStrings.of(context);
     final lifecycle = message.cardType == 'lifecycle';
     final label = lifecycle
-        ? LicoStrings.of(context).lifecycleFailed
-        : message.text;
+        ? strings.lifecycleFailed
+        : _formatDiagnosticLabel(message.text, strings);
     return Row(
       key: const Key('conversation-turn-failure'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,14 +55,45 @@ class ConversationFailureNotice extends StatelessWidget {
   }
 }
 
+String _formatDiagnosticLabel(String raw, LicoStrings strings) {
+  final diagnostic = persistentTurnDiagnosticFailure(raw);
+  if (diagnostic == null) return redactConversationPaths(raw);
+  final lowerMessage = diagnostic.message.toLowerCase();
+  if (diagnostic.code == 'antigravity_cli_turn_failed' &&
+      (lowerMessage.contains('desktop-only') ||
+          lowerMessage.contains('cannot be resumed'))) {
+    return strings.isChinese
+        ? '该会话来自 Antigravity 桌面端，Antigravity CLI 无法直接续聊，请新建 Antigravity 对话。'
+        : 'This conversation is from Antigravity Desktop and cannot be resumed by Antigravity CLI. Start a new Antigravity conversation instead.';
+  }
+  final redacted = redactConversationPaths(diagnostic.message);
+  if (redacted.isNotEmpty) return redacted;
+  return strings.isChinese
+      ? '执行失败（${diagnostic.code}）'
+      : 'Turn failed (${diagnostic.code})';
+}
+
 /// Centered system capsule mirroring the site's `.sys-pill`: muted text on a
 /// subtle surface with a hairline border, so membership and lifecycle notices
 /// read as ambient rows rather than bare text.
 class ConversationNotice extends StatelessWidget {
-  const ConversationNotice({super.key, required this.message});
+  const ConversationNotice({
+    super.key,
+    required this.message,
+    this.conversationId = '',
+  });
   final AgentConversationMessage message;
+  final String conversationId;
   @override
   Widget build(BuildContext context) {
+    if (message.cardType == 'dynamic-room.workcard' &&
+        message.workcard != null) {
+      return DynamicRoomWorkcard(
+        key: ValueKey(message.id),
+        message: message,
+        conversationId: conversationId,
+      );
+    }
     final colors = context.licoColors;
     return Center(
       child: Container(

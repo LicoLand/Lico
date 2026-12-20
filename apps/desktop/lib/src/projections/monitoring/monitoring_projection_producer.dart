@@ -59,7 +59,8 @@ final class MonitoringProjectionProducer
   }
 
   static MonitoringProjection _read(ClientController controller) {
-    final report = controller.agentUsageController.report;
+    final usage = controller.agentUsageController;
+    final report = usage.report;
     final snapshots = controller.providerQuotaController.snapshots;
     final detected = controller.targetController.orderedConversationTargets(
       controller.targetController.targets.where(
@@ -70,7 +71,7 @@ final class MonitoringProjectionProducer
       report: report,
       detectedTargets: detected,
       quotaSnapshots: snapshots,
-      refreshing: controller.agentUsageController.scanning,
+      refreshing: usage.loading,
       usage: <PresentationMetric>[
         PresentationMetric(
           id: 'total-tokens',
@@ -95,10 +96,10 @@ final class MonitoringProjectionProducer
               unit: 'percent',
             ),
       ],
-      historyDays: controller.agentUsageController.historyDays,
-      phase: controller.agentUsageController.loading
+      historyDays: usage.historyDays,
+      phase: usage.loading
           ? PresentationPhase.loading
-          : controller.agentUsageController.loadFailed
+          : usage.loadFailed && report == null
           ? PresentationPhase.failed
           : report == null
           ? PresentationPhase.idle

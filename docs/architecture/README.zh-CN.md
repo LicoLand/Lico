@@ -3,18 +3,10 @@
 | 关联文档 | 语言 / 路径 | 权威职责 |
 |:---|:---|:---|
 | **规范版本** | [English (Normative)](README.md) | 架构事实英文规范 |
-| **产品定义** | [PRODUCT.zh-CN.md](../../PRODUCT.zh-CN.md) | 长期产品目标、设计理念与产品承诺 |
-| **当前状态** | [STATUS.zh-CN.md](../STATUS.zh-CN.md) | 当前实现状态与发布证据 |
 | **适配器 Readiness** | [agent-conversation-readiness.json](../../tools/agent-conversation-readiness.json) | 生成的智能体对话 readiness 矩阵 |
 | **领域词汇** | [CONTEXT.md](../../CONTEXT.md) | 统一领域词汇与定义 |
 | **文档索引** | [docs/README.md](../README.md) | 完整文档索引目录 |
-| **持续 Assistant** | [CONTINUOUS-ASSISTANT.zh-CN.md](CONTINUOUS-ASSISTANT.zh-CN.md) | 持续协作目标语义；当前事实见 STATUS |
-| **工作流控制与编译器** | [ASSISTANT-WORKFLOW-CONTROL.zh-CN.md](ASSISTANT-WORKFLOW-CONTROL.zh-CN.md) | 编译器分层、Proxy、节点发布订阅与优雅干预目标 |
 | **全局模型注册表** | [MODEL-REGISTRY.zh-CN.md](MODEL-REGISTRY.zh-CN.md) | 标准模型身份、动态目录与实际用量控制参数 |
-
-长期产品目标与边界由 [PRODUCT.zh-CN.md](../../PRODUCT.zh-CN.md) 负责，当前状态由 [STATUS.zh-CN.md](../STATUS.zh-CN.md) 负责。当前组件和依赖事实由 LicoUp-CLI 中的原生模块、本仓库中的 Flutter 模块以及 `apps/desktop/packaging.modules.json` 负责。本文件是这些来源的公开架构投影。
-
----
 
 ## 安全与公开源码边界
 
@@ -181,29 +173,14 @@ convergence crate——位于组件仓库
 
 ---
 
-## 当前架构债务与迁移状态
-
-> 本节记录已知结构性问题与已批准的迁移路径。
-> 它与活跃代码库同步维护，并随迁移推进更新。
-
-### 已知结构性问题（截至 2026-08-24）
-
-| 问题 | 严重度 | 位置 | 影响 |
-|:---|:---|:---|:---|
-| **Application 编排器宽度** | 中 | `apps/desktop/lib/src/application/controller/` | `ClientController` 仍是内部、无 Flutter 依赖的生命周期与编排聚合；renderer 禁止导入它，功能级组合仅暴露语义 Binding。 |
-| **以 mixin 充当分解** | 高 | `application/controller/`、`application/features/agents/conversation/` | 应用全部 24 个 mixin 位于同一条继承链；共享 `this` 意味着没有封装。 |
-| **单体 Rust crate** | 高 | `crates/licoup/`（约 299K 行，LicoUp-CLI） | `domain/` 48 项、`core/` 52 项、`platform/` 85 项（72K 行）。编译慢、边界不清。最大文件：`client_conversation/store.rs`（6.6K 行）、`ffi/commands/mod.rs`（5.2K 行）。 |
-| **契约层膨胀** | 中 | `apps/desktop/lib/src/contracts/`（93 个文件, 15.7K 行） | 模型、接口、解析逻辑与生成代码混在同一层。 |
-| **大型 Flutter 界面文件** | 中 | `frontend/features/` | 原 2.6K 行 Canonical pane 已拆分为聚焦文件（最大叶文件 572 行）。仍较大的功能文件包括 `acativa_multi_capsule_section.dart`（1626）、`settings_panel.dart`（1184）、`agent_conversation_composer_capsules.dart`（1135）与 `agent_conversation_workspace.dart`（1132）。 |
-
-### 原生边界迁移
+### 原生边界
 
 会话服务使用具名原生端口。平台适配器负责选择生成的 RPC 方法并编码，
 通用命令执行拒绝有状态会话命名空间。Flutter 渲染、原生执行和独立 MCP
 模块通过各自所属契约独立演进。[客户端原生边界](CLIENT-NATIVE-INTERACTION.md)
 与[原生 CLI](NATIVE-CLI.zh-CN.md)定义这些契约及传输所有权。
 
-### 已实现的 Presentation Boundary（M3–M6）
+### 展示边界
 
 > **功能层产生语义；Renderer 产生像素。**
 >
@@ -213,10 +190,9 @@ convergence crate——位于组件仓库
 >
 > **任何不改变用户语义的 UI 重构，都不得要求修改 Functional Core。**
 
-终态 M3–M6 边界已经实现。Flutter renderer 消费具名、不可变的语义
+Flutter renderer 消费具名、不可变的语义
 Binding；功能级 producer 只读取最小 Application owner，并抑制相等投影。
 Application 状态使用同步 Dart stream，不依赖 Flutter notifier 或生命周期类型。
-M2 Shell 过渡 adapter 与迁移 allowlist 已移除。
 
 ```mermaid
 flowchart LR
@@ -272,101 +248,11 @@ Navigation 与 locale-neutral 的 Functional Status。主题构造只观察 Appe
 一个具名 Binding 构造；共享 Conversation、Targets、Search 与 Chrome 能力
 仍保持显式边界。
 
-终态核验计数为：Application Flutter 导入为零、Application notifier/listenable
-依赖为零、前端实现层导入为零、前端 `ClientController` 导入为零、稳定
-Presentation 实现层导入为零。Binding 目录包含十三个具名 Binding。因果遥测
-仅在本机内存中有界运行，不含内容，也不会跨越原生或网络边界。renderer 优化
-仍属于按 profiling 驱动的 M7 工作，只有在测得瓶颈后才实施；M3–M6 不改变
-token、布局、动效、Conversation 权威或线路行为。
-
 Renderer 门禁会解析 package、相对、export、part 与 conditional directive。
 Frontend 只能依赖 Presentation、renderer-local 代码与结构上不可变的值契约；其它
 不可变值模型只有真实出现在公共 Binding/Projection 签名中才允许使用。行为型 port、reader、
 source、实现层和未分类内部根均 fail-closed。Viewport/Environment 采集不会进入
 Application 状态；一次 resize 只发布一次 Environment 更新，并触发一次 Layout 解析。
-
-验收已代码化：M3 矩阵断言 Functional、Layout、Appearance、Environment 独立发射；
-替换证明使用同一组 Binding 挂载第二套 Shell、Conversation renderer、Dashboard/Messaging
-组织方式与 appearance resolver，且不导入或修改 Application。Golden 图片保持不变。
-Renderer 优化与列表滑动管线仍属于 M7，不进入本轮边界闭环。
-
-### 目标架构（迁移终点）
-
-#### 基本原则：CLI 即产品，Flutter 是显示适配器
-
-Rust 原生宿主（`licoup`）是**完整的语义客户端**，可独立于任何 UI 运行。
-它拥有全部会话状态、智能体运行时、持久化、授权与协议执行。Flutter 的唯一职责是
-**发送用户事件**并**忠实渲染投影状态**。Flutter 不包含任何业务逻辑。
-
-这一架构直接支撑产品的 IM 终局：今天处理本机智能体会话的同一个 Rust 宿主，
-未来也将通过 Lico Arc 处理来自远端对等端点的消息——Flutter 无需改动。
-
-精确的 L1-L6 接口规范见 [CONVERSATION-VERTICAL-CONTRACT.md](CONVERSATION-VERTICAL-CONTRACT.md)。
-
-#### Flutter 应用——薄显示壳（`apps/desktop/lib/src/`）
-
-```
-src/
-├── events/              # L1: 用户手势 → 类型化 ConversationCommand 映射
-├── projections/         # 投影流解码器（由 schema codegen 生成）
-├── display/             # L6: 纯渲染投影状态
-│   ├── conversation/    # 会话消息列表、composer、流式
-│   ├── agent_hub/       # 智能体发现与管理显示
-│   ├── settings/        # 设置面板显示
-│   ├── targets/         # 目标列表显示
-│   └── ...              # 其他显示面板
-├── protocol/            # L2: stdio 帧管理、连接状态
-└── shared/              # 可复用组件、主题、l10n
-```
-
-**关键决策：**
-- **展示迁移目标**——Riverpod 拥有展示依赖、派生状态与观察生命周期。
-  `presentation_contract` 保持纯 Dart、不依赖 Riverpod；`presentation_runtime` 使用
-  Dart Riverpod 并负责源一致性、准备和容量；`presentation_flutter` 提供薄 Consumer/Region
-  适配。业务视图接收普通窄 Inputs/Actions。现有 signal、`ProjectionSource<T>` 与
-  `ProjectionBuilder` 仅描述各消费者迁移前的当前实现。
-- **保留 stdio JSON-RPC**——CLI 进程独立性是核心产品特性（宿主可在 GUI 崩溃后存活）。
-  从共享 schema 增加 **codegen** 以强制类型安全。
-- **控制器拆分**——类型化动作和领域 Source 通过展示边界接入；换主题或布局不得
-  重建业务读取和执行。Provider 释放只结束观察，Rust 继续拥有持久执行。
-- **Flutter 无业务逻辑**——发送按钮禁用？从投影的 `TurnState` 读取。永不推断，
-  永不伪造。
-
-Source 一致组的原子性必须贯穿异步准备和最终安装。X/Y 只能安装相同已接纳组版本，
-不能出现 X2/Y1；仅等待这个小组。撤权立即使受保护展示失效，不能等待替换帧。
-控制延迟和因果测量沿[原生交互边界](CLIENT-NATIVE-INTERACTION.md)。这些是迁移要求，
-不表示当前前端已实现。
-
-#### Rust Crate（目标分解，位于 LicoUp-CLI 仓库）
-
-```
-crates/
-├── licoup/              # 宿主二进制 + FFI 入口
-│   ├── src/bin/                # licoup：唯一交付二进制（agent run / migrate /
-│   │   │                     # gateway run 为进程入口而非独立程序）
-│   └── src/ffi/                # 命令准入与生成的 DTO
-├── licoup-private-gateway/     # Private Gateway Runtime 进程：回环模型服务
-├── licoup-public-gateway/      # Public Gateway：MCP 引擎与可选服务、Telegram 通道
-├── licoup-vault/               # Gateway 凭证租约、移交与保管端口契约
-├── licoup-conversation/        # L3: Conversation 领域（状态机、事件、投影）
-├── licoup-workflow/            # 纯工作流编译器与状态转换机
-├── licoup-agent-runtime/       # L4+L5: 智能体适配器 + settlement 仲裁器
-├── licoup-endpoint-core/       # 端点身份、密钥派生、加密
-├── licoup-protocol-bindings/   # L2: LicoArc Candidate 固定输入准入
-├── licoup-client-state/        # 客户端状态管理（配额、持久化）
-├── licoup-platform-bridges/    # 系统桥接（Keychain、WinCred 等）
-├── licoup-agent-adapter-sdk/   # 共享适配器契约、注册表、回放工具、解析器生命周期
-├── licoup-agent-adapters/      # 智能体适配器 trait 定义
-└── lico-catalog-convergence/   # 目录管理
-```
-
-**关键决策：**
-- `licoup-conversation` 独占 L3：Conversation 状态机、Event store、投影发射。
-  与来源无关（本机与未来远端事件以同样方式处理）。
-- `licoup-agent-runtime` 独占 L4+L5：适配器调度、协议转换、settlement。
-  适配器**上报**信号；settlement **裁决**结果。
-- `licoup` 仍是组合这些 crate 的二进制宿主。
-- crate 边界强制：conversation 逻辑不能依赖适配器细节，适配器不能决定会话结果。
 
 ### Flutter 渲染性能——维护要求
 
@@ -424,27 +310,3 @@ Flutter 渲染性能是一等架构关注点。
 - 单次会话期间内存增长 > 50MB
 
 ---
-
-### 迁移策略
-
-迁移方向已定（见上方关键决策与
-[CONVERSATION-VERTICAL-CONTRACT.md](CONVERSATION-VERTICAL-CONTRACT.md)）；
-详细排序、任务边界与进度放在本地计划工作区，而不是本文档。
-
-1. **协议 codegen 优先**——扩展现有 `schemas/client_bridge` 生成管线，
-   覆盖两侧的 stdio 方法帧、命令与状态增量。stdio JSON-RPC 保留：
-   CLI 进程独立性是产品特性。不引入 flutter_rust_bridge，不引入第二条线路。
-
-2. **Presentation 功能抽取（已在 M3–M6 完成）**——每个 destination 现在都消费
-   具名不可变 Binding。Application owner 使用同步 Dart stream；功能 producer
-   将其映射为带相等抑制的语义投影，Flutter 只观察这些投影。M2 adapter、
-   controller renderer port、notifier presentation 路径与迁移 allowlist 已在同一迁移中删除。
-
-3. **Rust crate 抽取**——`licoup-conversation` 与 `licoup-agent-runtime`
-   已是 workspace 成员；继续从 `licoup/src/domain/` 抽取 L3、从
-   `licoup/src/platform/` 抽取 L4+L5 进入这两个 crate，把 `licoup`
-   缩减为二进制宿主 + FFI 外壳。
-
-旧目录树、架构验证器 allowlist 与目标树必须按已迁移功能原子切换；
-任何方向上的虚假"完成"声明都是缺陷。被取代的结构在同一变更中删除，
-绝不作为并行教义保留。

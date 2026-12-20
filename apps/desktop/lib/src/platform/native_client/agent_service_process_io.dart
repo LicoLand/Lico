@@ -123,6 +123,17 @@ class BoundedNativeProcessIo implements AgentCommandRunner {
       throw Exception('licoup private runtime output exceeded its limit.');
     }
     if (exitCode != 0) {
+      try {
+        final decodedFailure = jsonDecode(utf8.decode(stdoutOutput.bytes));
+        if (decodedFailure is Map<String, dynamic> &&
+            decodedFailure['ok'] == false &&
+            (decodedFailure['error'] is Map ||
+                decodedFailure['errorCode'] is String)) {
+          return decodedFailure;
+        }
+      } on Object {
+        // Unparseable output falls through to the existing redacted exception.
+      }
       throw Exception(
         'licoup failed while sending a private runtime request '
         '(exit code $exitCode, stderr bytes ${stderrOutput.bytes.length}).',

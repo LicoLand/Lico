@@ -161,37 +161,38 @@ class _MessagingStickerPanelState extends State<MessagingStickerPanel> {
                       ),
                   ],
                 ),
-                _StickerTab.recent => _StickerGrid(
-                  children: [
-                    if (widget.recent.isEmpty)
-                      Padding(
-                        key: const Key('sticker-recent-empty'),
-                        padding: const EdgeInsets.symmetric(vertical: 30),
-                        child: Center(
-                          child: Text(
-                            strings.stickerRecentEmpty,
-                            style: TextStyle(
-                              color: colors.textMuted,
-                              fontSize: 12,
+                _StickerTab.recent =>
+                  widget.recent.isEmpty
+                      ? Padding(
+                          key: const Key('sticker-recent-empty'),
+                          padding: const EdgeInsets.symmetric(vertical: 30),
+                          child: Center(
+                            child: Text(
+                              strings.stickerRecentEmpty,
+                              style: TextStyle(
+                                color: colors.textMuted,
+                                fontSize: 12,
+                              ),
                             ),
                           ),
+                        )
+                      : _StickerGrid(
+                          children: [
+                            for (final entry in widget.recent)
+                              if (entry.expressionId.isNotEmpty)
+                                _ExpressionCell(
+                                  expressionId: entry.expressionId,
+                                  onTap: () =>
+                                      widget.onSendSticker(entry.expressionId),
+                                )
+                              else
+                                _EmojiCell(
+                                  emoji: entry.emoji,
+                                  onTap: () =>
+                                      widget.onInsertEmoji(entry.emoji),
+                                ),
+                          ],
                         ),
-                      )
-                    else
-                      for (final entry in widget.recent)
-                        if (entry.expressionId.isNotEmpty)
-                          _ExpressionCell(
-                            expressionId: entry.expressionId,
-                            onTap: () =>
-                                widget.onSendSticker(entry.expressionId),
-                          )
-                        else
-                          _EmojiCell(
-                            emoji: entry.emoji,
-                            onTap: () => widget.onInsertEmoji(entry.emoji),
-                          ),
-                  ],
-                ),
               },
             ),
             DecoratedBox(

@@ -7,10 +7,9 @@ JSON 状态机 Graph，外加每个 actor 槽的有序候选链。一次运行�
 分支的工作流，还是带回边的 Agent Loop，完全由 Graph 决定；引擎不会根据策略名称
 推断拓扑，也不附带内置的可执行 Graph。内置 LicoUp 指南说明如何使用现有操作。
 
-[工作流控制与编译器设计](../architecture/ASSISTANT-WORKFLOW-CONTROL.zh-CN.md)
-拥有编译分层、Assistant/Peer 队列干预、节点激活及优雅生命周期。现有定义、诊断、
+Graph 定义、诊断、
 不可变编译索引和纯 reducer 已迁入 `licoup-workflow`；策略目录、包 I/O、绑定、授权
-和持久执行仍由 native 负责。队列干预及新生命周期仍为目标；以下章节描述当前 Graph 合同。
+和持久执行仍由原生服务负责。
 
 ## 策略来源
 
@@ -84,8 +83,7 @@ Assistant facade 从既有权威派生 Profile 事实，先硬过滤再确定性
 Event/Part 时间线。Assistant run 的效果或 drive 失败只结算一个 typed 终态结果并取消
 尚未启动的 command；不会进入通用重试、Fallback 或 failure edge 路径。run 不存在按
 经过时间推断终态的规则。当前运行时尚不接受对运行中 Assistant run 的计划 revision；
-同一 Assistant 可以直接继续，或提交后续 Graph。计划 revision 的定义见
-[工作流控制设计](../architecture/ASSISTANT-WORKFLOW-CONTROL.zh-CN.md)。
+同一 Assistant 可以直接继续，或提交后续 Graph。
 
 ## Graph 契约
 

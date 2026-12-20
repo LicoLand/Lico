@@ -141,6 +141,7 @@ final class AcativaController extends ApplicationStateOwner {
                   'valueId': binding.valueId,
                   'model': binding.model,
                   'reasoningEffort': binding.reasoningEffort,
+                  if (binding.sourceId.isNotEmpty) 'sourceId': binding.sourceId,
                 },
             ],
             if (current.isNotEmpty && current.first.revision > 0)
@@ -244,7 +245,8 @@ bool _sameBindingChain(
   for (var index = 0; index < current.length; index += 1) {
     if (current[index].valueId != next[index].valueId ||
         current[index].model != next[index].model ||
-        current[index].reasoningEffort != next[index].reasoningEffort) {
+        current[index].reasoningEffort != next[index].reasoningEffort ||
+        current[index].sourceId != next[index].sourceId) {
       return false;
     }
   }

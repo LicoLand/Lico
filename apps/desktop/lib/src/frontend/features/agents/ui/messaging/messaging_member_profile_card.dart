@@ -595,6 +595,15 @@ final class MessagingSelfProfileCard extends StatefulWidget {
 final class _MessagingSelfProfileCardState
     extends State<MessagingSelfProfileCard> {
   bool _pickerVisible = false;
+  late String? _mascotId = widget.mascotId;
+
+  @override
+  void didUpdateWidget(covariant MessagingSelfProfileCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.mascotId != widget.mascotId) {
+      _mascotId = widget.mascotId;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -602,14 +611,17 @@ final class _MessagingSelfProfileCardState
     final strings = LicoStrings.of(context);
     return MessagingMemberProfileCard(
       key: const Key('member-profile-card-self'),
-      avatar: MessagingSelfAvatar(size: 56, mascotId: widget.mascotId),
+      avatar: MessagingSelfAvatar(size: 56, mascotId: _mascotId),
       name: widget.displayName,
       statusLabel: strings.memberStatusOnline,
       statusDot: colors.success,
       avatarPicker: _pickerVisible && widget.onMascotChanged != null
           ? MessagingMascotPicker(
-              selected: widget.mascotId,
-              onSelected: widget.onMascotChanged!,
+              selected: _mascotId,
+              onSelected: (id) {
+                setState(() => _mascotId = id);
+                widget.onMascotChanged!(id);
+              },
             )
           : null,
       infoRows: [

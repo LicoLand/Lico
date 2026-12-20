@@ -156,19 +156,13 @@ final class _AcativaDialogState extends State<_AcativaDialog> {
       final binding = bindings[index];
       final target = _targetById(targets, binding.agentId);
       if (target == null) continue;
-      final models = agentOrchestrationCommanderModels(target);
-      final model = binding.modelId.trim().isNotEmpty
-          ? binding.modelId.trim()
-          : (models.isEmpty ? '' : models.first);
-      final effort = binding.reasoningEffort.trim().isNotEmpty
-          ? binding.reasoningEffort.trim()
-          : agentOrchestrationDefaultReasoningEffortForModel(target, model);
       assignments.add(
         DailyConversationAgentAssignment(
           id: 'strategy-${slot.id}-$index-${target.target}',
           agentId: target.target,
-          modelName: model,
-          reasoningEffort: effort,
+          modelName: binding.modelId.trim(),
+          reasoningEffort: binding.reasoningEffort.trim(),
+          sourceId: binding.sourceId.trim(),
         ),
       );
     }
@@ -206,6 +200,12 @@ final class _AcativaDialogState extends State<_AcativaDialog> {
   void _requestModelCatalog(String agentId) {
     widget.agents.intents.send(
       RefreshAcativaModelCatalogs(agentIds: [agentId]),
+    );
+  }
+
+  void _requestSourceCatalog(String agentId, String sourceId) {
+    widget.agents.intents.send(
+      RefreshAcativaModelCatalogs(agentIds: [agentId], sourceId: sourceId),
     );
   }
 
@@ -337,6 +337,7 @@ final class _AcativaDialogState extends State<_AcativaDialog> {
                 agentId: _assignments[slot.id]![index].agentId,
                 modelId: _assignments[slot.id]![index].modelName,
                 reasoningEffort: _assignments[slot.id]![index].reasoningEffort,
+                sourceId: _assignments[slot.id]![index].sourceId.trim(),
               ),
         ],
       ),
@@ -511,6 +512,7 @@ final class _AcativaDialogState extends State<_AcativaDialog> {
                               _setAssignments(actorSlots[index].id, values),
                           isRefreshingAgentCatalog: _isRefreshingModelCatalog,
                           onAgentCatalogRequested: _requestModelCatalog,
+                          onSourceCatalogRequested: _requestSourceCatalog,
                           onRenameRole: (title) =>
                               _renameRoleSlot(actorSlots[index].id, title),
                           onDeleteRole: () =>

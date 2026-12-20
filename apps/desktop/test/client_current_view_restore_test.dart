@@ -165,6 +165,30 @@ void main() {
     );
   });
 
+  test(
+    'a consolidated room reopens at the reserved Prism conversation',
+    () async {
+      final first = newController();
+      await first.initialize();
+      await first.clientConversationController.selectConversation(
+        _CurrentViewAgentService.groupId,
+      );
+      await tracker.flush();
+      final second = relaunchController(
+        agentService: _CurrentViewAgentService()..consolidated = true,
+      );
+      await second.initialize();
+      expect(
+        second.clientConversationController.selectedConversationId,
+        'lico-group-default',
+      );
+      expect(
+        second.clientConversationController.selectedConversation?.title,
+        'Prism',
+      );
+    },
+  );
+
   test('restores the top-level section without forgetting Local', () async {
     final first = newController();
 
@@ -303,6 +327,7 @@ Future<void> awaitNativeModelCatalogSettled(ClientController controller) async {
 final class _CurrentViewAgentService extends FakeAgentService
     implements ClientConversationNativePort {
   static const groupId = 'conversation:local';
+  bool consolidated = false;
 
   @override
   Future<Map<String, dynamic>> executeClientConversation(
@@ -311,8 +336,13 @@ final class _CurrentViewAgentService extends FakeAgentService
     return {
       'ok': true,
       'result': switch (command.action) {
-        'conversation.list' => [_groupSummary],
-        'conversation.get' => _groupConversation,
+        'conversation.list' => [
+          {..._groupSummary, if (consolidated) 'id': 'lico-group-default'},
+        ],
+        'conversation.get' => {
+          ..._groupConversation,
+          if (consolidated) 'id': 'lico-group-default',
+        },
         'conversation.events.page' => const {
           'events': <Map<String, dynamic>>[],
           'nextCursor': null,

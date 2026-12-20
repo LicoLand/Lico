@@ -746,6 +746,7 @@ class _MessagingAgentBadge extends StatelessWidget {
     final strings = LicoStrings.of(context);
     final role = switch (participantRole.trim().toLowerCase()) {
       'assistant' => strings.assistantBadge,
+      'specialist' => strings.dynamicRoomSpecialist,
       'member' || 'peer-agent' => strings.subagentBadge,
       'main-agent' => 'MAIN AGENT',
       _ => strings.agentBadge,

@@ -227,6 +227,44 @@ void main() {
     );
   });
 
+  test(
+    'Factory local state stays passive until the live CLI probe reports',
+    () {
+      final catalog = {
+        'status': 'available',
+        'models': [
+          {
+            'name': 'gemini-4-carbon',
+            'reasoningEfforts': ['low', 'medium', 'high'],
+          },
+        ],
+      };
+      // A cold-start settings/cache scan alone must not suppress the live
+      // `droid.list_models` probe on the single-chat capsule or `@` mention.
+      for (final source in ['factory-settings', 'factory-model-cache']) {
+        expect(
+          _target('factory').withModelCatalog({
+            ...catalog,
+            'sources': [source],
+          }).hasSelectedAgentModelCatalog,
+          isFalse,
+          reason: '$source is passive local state',
+        );
+      }
+      // The live native probe and its offline fallback both settle the catalog.
+      for (final source in ['factory-cli:list-models', 'factory-cli:help']) {
+        expect(
+          _target('factory').withModelCatalog({
+            ...catalog,
+            'sources': [source],
+          }).hasSelectedAgentModelCatalog,
+          isTrue,
+          reason: '$source proves the CLI catalog was asked for',
+        );
+      }
+    },
+  );
+
   test('Claude settings model list is a settled native catalog', () {
     final target = _target('claude-code').withModelCatalog({
       'sources': ['claude-settings'],
@@ -722,6 +760,7 @@ class _Gateway implements TargetManagementGateway {
   Future<TargetScanBatch> scanTargetsBatch(
     List<String> targetIds, {
     bool enableAgentCliModelLookup = false,
+    String modelCatalogSourceId = '',
   }) async {
     catalogLookups.add(enableAgentCliModelLookup);
     final slots = await Future.wait([

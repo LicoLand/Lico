@@ -10,13 +10,9 @@ The engine infers no topology from a strategy name and ships no built-in
 executable Graph. The bundled LicoUp guide explains how to use its existing
 operations.
 
-The [workflow control and compiler design](../architecture/ASSISTANT-WORKFLOW-CONTROL.md)
-owns compiler separation, queued Assistant/Peer intervention, node activation and
-graceful lifecycle. The existing definition, diagnostics, immutable compiler indexes
+The Graph definition, diagnostics, immutable compiler indexes
 and pure reducer now live in `licoup-workflow`; strategy catalog, package I/O,
 bindings, authorization and durable execution remain native responsibilities.
-Queued intervention and the new lifecycle remain target behavior. The following
-sections describe the current Graph contract.
 
 ## Strategy sources
 
@@ -119,8 +115,7 @@ effect or drive failure settles one typed terminal result and cancels
 unstarted commands; it does not enter the generic retry, Fallback, or failure
 edge path. The run has no elapsed-time terminal rule. The current runtime does
 not yet admit a plan revision for a running Assistant run; the same Assistant
-may continue directly or submit a later Graph. Plan revisions are defined in
-the [workflow control design](../architecture/ASSISTANT-WORKFLOW-CONTROL.md).
+may continue directly or submit a later Graph.
 
 ## Graph contract
 

@@ -1,5 +1,8 @@
+import 'package:licoup/src/frontend/binding/effect_listener.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_list_typography.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_toast.dart';
+import 'package:licoup/src/presentation/settings/settings_effect.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_selection_highlight.dart';
 import 'dart:async';
 
@@ -405,8 +408,27 @@ class _SettingsPanelState extends State<SettingsPanel> {
     super.dispose();
   }
 
+  void _handleSettingsEffect(SettingsEffect effect) {
+    if (!mounted) return;
+    if (effect case SettingsActionRejected(:final reasonCode)) {
+      final zh = Localizations.localeOf(context).languageCode == 'zh';
+      final message = zh
+          ? '设置操作未能保存（$reasonCode）'
+          : 'Unable to apply setting ($reasonCode).';
+      showLicoToast(context, message: message, kind: LicoToastKind.error);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    return EffectListener<SettingsEffect>(
+      source: widget.binding.effects,
+      onEffect: _handleSettingsEffect,
+      child: _buildPanelBody(context),
+    );
+  }
+
+  Widget _buildPanelBody(BuildContext context) {
     final mobileClient = isMobileClientPlatform(context);
 
     if (mobileClient) {

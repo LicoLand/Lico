@@ -419,10 +419,12 @@ class AgentService
   Future<TargetScanBatch> scanTargetsBatch(
     List<String> targetIds, {
     bool enableAgentCliModelLookup = false,
+    String modelCatalogSourceId = '',
   }) {
     return _commandActions.scanTargetsBatch(
       targetIds,
       enableAgentCliModelLookup: enableAgentCliModelLookup,
+      modelCatalogSourceId: modelCatalogSourceId,
     );
   }
 

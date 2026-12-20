@@ -8,6 +8,7 @@ import 'package:licoup/src/frontend/features/targets/ui/manual_target_dialog.dar
 import 'package:licoup/src/frontend/layout/layout_agents_strategy.dart';
 import 'package:licoup/src/frontend/layout/layout_chrome_port.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
+import 'package:licoup/src/frontend/shell/panel_recovery.dart';
 import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
 import 'package:licoup/src/presentation/agents/agents_binding.dart';
 import 'package:licoup/src/presentation/agents/agents_intent.dart';
@@ -39,6 +40,9 @@ class _AgentsCanvasState extends State<AgentsCanvas> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // Startup owns discovery after storage admission and cache hydration.
+      final recovery = context.getInheritedWidgetOfExactType<PanelRecovery>();
+      if (recovery?.bootstrapping == true) return;
       final projection = widget.agents.projection.current;
       if (!projection.mobileRuntime && !projection.scanning) {
         widget.agents.intents.send(

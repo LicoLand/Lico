@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:licoup/src/composition/client_hydration.dart';
@@ -42,6 +43,7 @@ import 'package:licoup/src/contracts/presentation/mounted_destination_set.dart';
 import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
 import 'package:licoup/src/contracts/presentation/layout_profile.dart';
 import 'package:licoup/src/contracts/presentation/presentation_preferences.dart';
+import 'package:licoup/src/contracts/prism_tree.dart';
 import 'package:licoup/src/contracts/work_control_gateway.dart';
 import 'package:licoup/src/contracts/project_management.dart';
 import 'package:licoup/src/contracts/user_home_directory.dart';
@@ -65,6 +67,7 @@ import 'package:licoup/src/presentation/collaboration/collaboration_binding.dart
 import 'package:licoup/src/presentation/plugin_window/plugin_window_binding.dart';
 import 'package:licoup/src/presentation/conversation/conversation_binding.dart';
 import 'package:licoup/src/presentation/conversation/conversation_markdown_port.dart';
+import 'package:licoup/src/presentation/conversation/prism_tree_providers.dart';
 import 'package:licoup/src/presentation/devices/devices_binding.dart';
 import 'package:licoup/src/presentation/models/models_binding.dart';
 import 'package:licoup/src/presentation/monitoring/monitoring_binding.dart';
@@ -83,6 +86,8 @@ import 'package:licoup/src/platform/native_client/data_home_executor.dart';
 import 'package:licoup/src/platform/native_client/native_project_management_gateway.dart';
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
 import 'package:licoup/src/platform/native_client/native_cli_runtime_context.dart';
+import 'package:licoup/src/platform/native_client/native_collaboration_run_port.dart';
+import 'package:licoup/src/platform/native_client/native_plugin_window_host_port.dart';
 import 'package:licoup/src/platform/native_client/stream_observation_journal.dart';
 import 'package:licoup/src/projections/environment/environment_projection_source.dart';
 import 'package:licoup/src/projections/conversation/conversation_markdown_preparation.dart';
@@ -144,6 +149,13 @@ final class ClientAppComposition {
       dragWindow: WindowChromeChannel.instance.dragWindow,
       toggleZoom: WindowChromeChannel.instance.toggleZoom,
     );
+    unawaited(
+      resolvedController.conversationPresentationSignals.unread.bind(
+        ClientPlatformPorts.unreadCursorStore(),
+        resolvedController.portableData,
+        admitWrite: resolvedController.portableData.withAppManagedWriter<void>,
+      ),
+    );
     unawaited(hydrateSelfMascotIdentity());
     unawaited(hydrateConversationProfiles());
     return ClientAppComposition._(
@@ -163,8 +175,18 @@ final class ClientAppComposition {
             agentService: resolvedController.agentService,
           ),
       projectPlanSubmission ?? const UnconvertedProjectPlan(),
-      collaborationRunPort,
-      pluginWindowHostPort,
+      collaborationRunPort ??
+          NativeCollaborationRunPort.fromAgentService(
+            agentService: resolvedController.agentService,
+            portableData: resolvedController.portableData,
+          ),
+      pluginWindowHostPort ??
+          NativePluginWindowHostPort.fromAgentService(
+            agentService: resolvedController.agentService,
+            portableData: resolvedController.portableData,
+            skipInitialRefresh:
+                !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST'),
+          ),
     );
   }
 
@@ -593,6 +615,20 @@ final class ClientAppComposition {
       _collaboration.release(conversationId);
   Future<void>? _disposal;
 
+  /// Stable reader instance so rebuilding the app's ProviderScope does not
+  /// re-notify every tree provider and refetch expanded workcards.
+  late final PrismTreeReader _prismTreeReader = _readPrismTree;
+
+  Future<PrismTreePage> _readPrismTree(
+    String conversationId,
+    String runId, {
+    String? cursor,
+  }) => _controller.clientConversationController.readPrismTree(
+    conversationId,
+    runId,
+    cursor: cursor,
+  );
+
   /// Aggregated Riverpod overrides that install every migrated feature's live
   /// presentation sources. The app root wraps its tree in a `ProviderScope`
   /// with these; feature tests install their own synthetic overrides instead.
@@ -615,6 +651,7 @@ final class ClientAppComposition {
       ),
     ),
     conversationMarkdownPortProvider.overrideWith(_bindConversationMarkdown),
+    prismTreeReaderProvider.overrideWithValue(_prismTreeReader),
     ..._settings.providerOverrides,
     ..._pluginManagement.providerOverrides,
     ..._skillHub.providerOverrides,
@@ -707,6 +744,8 @@ final class ClientAppComposition {
   Future<void> dispose() => _disposal ??= _dispose();
 
   Future<void> _dispose() async {
+    _controller.conversationPresentationSignals.stopComposerDraftWrites();
+    _controller.conversationPresentationSignals.unread.dispose();
     await _controller.portableData.stopAppManagedWritersAndDrain();
     await disposeAll([
       _renderer.dispose,

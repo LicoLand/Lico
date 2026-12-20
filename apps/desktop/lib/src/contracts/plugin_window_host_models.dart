@@ -20,7 +20,7 @@ const int _maxNetworkOrigins = 32;
 const int _maxCapabilities = 32;
 const int _maxNameLength = 64;
 final RegExp _pluginId = RegExp(r'^[a-z0-9]+(?:[._-][a-z0-9]+)*$');
-final RegExp _capabilityId = RegExp(r'^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$');
+final RegExp _capabilityId = RegExp(r'^[a-z][a-z0-9]*(?:[._/-][a-z0-9]+)*$');
 
 /// Who publishes a plugin. Official plugins are signed by LicoLand; every
 /// other publisher is third party and always shown as such.
@@ -185,6 +185,7 @@ final class PluginWindowManifest {
     String iconPath = '',
     required PluginWindowEntry entry,
     required PluginWindowPermissions permissions,
+    int badgeCount = 0,
   }) {
     if (id.length > 128 || !_pluginId.hasMatch(id)) {
       throw const FormatException('plugin_window_id_invalid');
@@ -195,6 +196,9 @@ final class PluginWindowManifest {
     }
     if (!isPluginBundlePath(iconPath)) {
       throw const FormatException('plugin_window_icon_invalid');
+    }
+    if (badgeCount < 0) {
+      throw const FormatException('plugin_window_badge_invalid');
     }
     if (entry is PluginWindowOriginEntry &&
         !permissions.allowsOrigin(entry.origin)) {
@@ -207,6 +211,7 @@ final class PluginWindowManifest {
       iconPath: iconPath,
       entry: entry,
       permissions: permissions,
+      badgeCount: badgeCount,
     );
   }
 
@@ -217,6 +222,7 @@ final class PluginWindowManifest {
     required this.iconPath,
     required this.entry,
     required this.permissions,
+    required this.badgeCount,
   });
 
   final String id;
@@ -227,6 +233,7 @@ final class PluginWindowManifest {
   final String iconPath;
   final PluginWindowEntry entry;
   final PluginWindowPermissions permissions;
+  final int badgeCount;
 }
 
 /// The adapter-supplied platform view hosting a ready plugin window.

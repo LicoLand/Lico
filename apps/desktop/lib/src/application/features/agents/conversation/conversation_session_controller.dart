@@ -20,6 +20,26 @@ mixin AgentConversationSessionController
   Future<void>? _groupHydration;
   int _groupHydrationGeneration = -1;
 
+  @override
+  bool get viewingGroupMemberNativeSession =>
+      groupNativeSessions.conversationId.isNotEmpty &&
+      selectedConversationSessionId.trim().isNotEmpty &&
+      groupNativeSessions.resolve(
+            selectedConversationAgentId,
+            selectedConversationSessionId,
+          ) !=
+          null;
+
+  void exitGroupMemberNativeSession() {
+    if (groupNativeSessions.conversationId.isEmpty ||
+        selectedConversationSessionId.isEmpty) {
+      return;
+    }
+    selectedConversationSessionId = '';
+    agentWorkspaceNotifyConversationStructureChanged();
+    agentWorkspaceNotifyStateChanged();
+  }
+
   void selectGroupConversationHistory(String conversationId) {
     final previous = groupNativeSessions.conversationId;
     groupNativeSessions.select(conversationId);
@@ -1513,8 +1533,17 @@ mixin AgentConversationSessionController
     }
   }
 
-  Future<void> ensureConversationAgentBrowseCatalogs() {
-    final pending = <Future<void>>[];
+  /// Warms the browse catalog for every conversation Agent the discovery
+  /// scan has already established, plus any [additionalAgentIds] the caller
+  /// knows can hold native history (the packaged adapter set). Native
+  /// history lives in local stores, so these reads do not wait for target
+  /// detection; per-agent reads are deduplicated by
+  /// [ensureAgentBrowseCatalog]. Reads run through a small worker pool so
+  /// a large additional set cannot burst the native process budget.
+  Future<void> ensureConversationAgentBrowseCatalogs({
+    Iterable<String> additionalAgentIds = const [],
+  }) {
+    final pendingIds = <String>[];
     final seen = <String>{};
     for (final target in scannedTargets) {
       if (!target.isConversationAgent) {
@@ -1524,12 +1553,28 @@ mixin AgentConversationSessionController
       if (agentId.isEmpty || !seen.add(agentId)) {
         continue;
       }
-      pending.add(ensureAgentBrowseCatalog(agentId));
+      pendingIds.add(agentId);
     }
-    if (pending.isEmpty) {
+    for (final agentId in additionalAgentIds) {
+      final normalized = agentId.trim();
+      if (normalized.isEmpty || !seen.add(normalized)) {
+        continue;
+      }
+      pendingIds.add(normalized);
+    }
+    if (pendingIds.isEmpty) {
       return Future<void>.value();
     }
-    return Future.wait(pending);
+    var cursor = 0;
+    final workerCount = pendingIds.length < 4 ? pendingIds.length : 4;
+    return Future.wait([
+      for (var i = 0; i < workerCount; i++)
+        () async {
+          while (cursor < pendingIds.length) {
+            await ensureAgentBrowseCatalog(pendingIds[cursor++]);
+          }
+        }(),
+    ]);
   }
 
   /// Maps a display session id to the stable native session id the native

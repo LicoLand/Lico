@@ -2,9 +2,6 @@
 
 [English（规范版本）](USER-GUIDE.md) · 简体中文（本地化） · [文档索引](../README.md) · [项目首页](../../README.zh-CN.md)
 
-LicoUp 仍处于早期 Alpha 阶段。在重要场景中使用某个平台或功能前，请先查看
-[当前状态](../STATUS.zh-CN.md)。
-
 ## 启动客户端
 
 请先安装 Node.js 22 或 24 和 Flutter 稳定版。在 Apple 芯片 Mac 上使用与桌面端
@@ -112,9 +109,7 @@ DeepSeek Harness 通过官方 SDK JSON-RPC runtime carrier 纳入适配目标。
 后，新的自动跟进会立即停止。来源枚举
 标签本身不是授权。父资料只有在该接收方已获准的授权范围内才会进入子对话。
 
-真实或付费模型的资格在另外授权评估之前保持未知。本客户端不宣称已完成 live
-验证、完整发布或手机后台常驻。规范见
-[持续 Assistant](../architecture/CONTINUOUS-ASSISTANT.zh-CN.md)。
+专员选择与事件处理详见[房间操作](../architecture/CONVERSATION-DOMAIN.zh-CN.md#2-房间操作)。
 
 ## 连接虚拟机内的 OpenClaw 或 Hermes
 
@@ -194,7 +189,7 @@ LicoUp Adaptive Bridge 负责针对该目标的交互适配。只有目录条目
 
 ## 预览发往另一个客户端的受保护传输
 
-[预览功能](../STATUS.zh-CN.md)使用 `licoarc-client` 和候选子协议 `licoarc.mailbox.v1`。
+该预览功能使用 `licoarc-client` 和候选子协议 `licoarc.mailbox.v1`。
 请自行配置 `BadTower.js` 候选通讯站；客户端不提供托管通讯站。早期与 BadTower 候选
 通讯站的本机交换使用的是另一套适配器，不能证明当前适配器已达到发布要求。
 请只使用测试内容或你明确同意用于预览的内容：

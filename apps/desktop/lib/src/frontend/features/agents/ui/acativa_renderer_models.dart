@@ -10,6 +10,7 @@ final class DailyConversationAgentAssignment {
     this.permissionMode = '',
     this.fast = false,
     this.label = '',
+    this.sourceId = '',
   });
 
   final String id;
@@ -24,6 +25,10 @@ final class DailyConversationAgentAssignment {
   /// has no label key, so the value lives in the assignment state only.
   final String label;
 
+  /// The Agent's runtime install source this assignment binds to
+  /// (`desktop-app`, `cli`, …). Empty: the highest-priority healthy source.
+  final String sourceId;
+
   bool get configured => agentId.trim().isNotEmpty;
 
   DailyConversationAgentAssignment copyWith({
@@ -34,6 +39,7 @@ final class DailyConversationAgentAssignment {
     String? permissionMode,
     bool? fast,
     String? label,
+    String? sourceId,
   }) => DailyConversationAgentAssignment(
     id: id ?? this.id,
     agentId: agentId ?? this.agentId,
@@ -42,6 +48,7 @@ final class DailyConversationAgentAssignment {
     permissionMode: permissionMode ?? this.permissionMode,
     fast: fast ?? this.fast,
     label: label ?? this.label,
+    sourceId: sourceId ?? this.sourceId,
   );
 }
 
@@ -81,7 +88,9 @@ List<TargetCandidate> agentOrchestrationCommanderTargets(
 /// are retained; model lookup does not walk the catalog for every visible row.
 final class AgentOrchestrationModelCatalog {
   AgentOrchestrationModelCatalog(TargetCandidate target) {
-    final entries = _modelEntries(target.modelCatalog);
+    final entries = scannedCatalogModels(
+      target.modelCatalog,
+    ).toList(growable: false);
     _hasCatalogEntries = entries.isNotEmpty;
     final entriesByModel = <String, List<Map<String, dynamic>>>{};
     for (final entry in entries) {
@@ -89,11 +98,7 @@ final class AgentOrchestrationModelCatalog {
         entriesByModel.putIfAbsent(name, () => []).add(entry);
       }
     }
-    models = List.unmodifiable(
-      entriesByModel.isNotEmpty
-          ? entriesByModel.keys
-          : _modelNames(target.adapterCapabilities),
-    );
+    models = List.unmodifiable(entriesByModel.keys);
     final grouped =
         <String, ({String id, String label, List<String> models})>{};
     for (final model in models) {
@@ -109,11 +114,7 @@ final class AgentOrchestrationModelCatalog {
       ]);
       _labels[model] = displayName.isEmpty ? model : displayName;
       _searchLabels[model] = _labels[model]!.toLowerCase();
-      final efforts = _dedupe(
-        entries.isEmpty
-            ? _reasoningEfforts(target.adapterCapabilities)
-            : matching.expand(_reasoningEfforts),
-      );
+      final efforts = _dedupe(matching.expand(_reasoningEfforts));
       _efforts[model] = efforts;
       final preferred = matching
           .map(
@@ -124,7 +125,7 @@ final class AgentOrchestrationModelCatalog {
           )
           .where(efforts.contains)
           .firstOrNull;
-      _defaults[model] = preferred ?? efforts.firstOrNull ?? '';
+      if (preferred != null) _defaults[model] = preferred;
       final id = _firstString(last, const [
         'providerId',
         'providerID',
@@ -175,8 +176,7 @@ final class AgentOrchestrationModelCatalog {
   String displayName(String model) => _labels[model.trim()] ?? model.trim();
   List<String> reasoningEfforts(String model) =>
       _hasCatalogEntries ? _efforts[model.trim()] ?? const [] : allEfforts;
-  String defaultReasoningEffort(String model) =>
-      _defaults[model.trim()] ?? reasoningEfforts(model).firstOrNull ?? '';
+  String defaultReasoningEffort(String model) => _defaults[model.trim()] ?? '';
 
   List<AgentOrchestrationModelGroup> matchingGroups(String normalizedQuery) {
     if (normalizedQuery.isEmpty) return groups;
@@ -204,6 +204,8 @@ final class AgentOrchestrationModelCatalog {
 
 /// Scoped to an open assignment picker. Catalog replacement invalidates the
 /// projection; pointer movement, scrolling and unrelated target metadata do not.
+/// Entries are keyed by (target, source): one Agent's sources carry their own
+/// catalogs, so switching sources never shows a stale cross-source list.
 final class AgentOrchestrationModelCatalogCache {
   final _entries =
       <
@@ -215,15 +217,22 @@ final class AgentOrchestrationModelCatalogCache {
         })
       >{};
 
-  AgentOrchestrationModelCatalog forTarget(TargetCandidate target) {
-    final cached = _entries[target.target];
+  static String _key(String target, String sourceId) =>
+      '$target\u{0}${sourceId.trim()}';
+
+  AgentOrchestrationModelCatalog forTarget(
+    TargetCandidate target, {
+    String sourceId = '',
+  }) {
+    final key = _key(target.target, sourceId);
+    final cached = _entries[key];
     if (cached != null &&
         identical(cached.catalog, target.modelCatalog) &&
         identical(cached.capabilities, target.adapterCapabilities)) {
       return cached.projection;
     }
     final projection = AgentOrchestrationModelCatalog(target);
-    _entries[target.target] = (
+    _entries[key] = (
       catalog: target.modelCatalog,
       capabilities: target.adapterCapabilities,
       projection: projection,
@@ -262,15 +271,6 @@ String agentOrchestrationDefaultReasoningEffortForModel(
   TargetCandidate target,
   String modelName,
 ) => AgentOrchestrationModelCatalog(target).defaultReasoningEffort(modelName);
-
-List<Map<String, dynamic>> _modelEntries(Map<String, dynamic> catalog) =>
-    switch (catalog['models']) {
-      final Iterable<dynamic> values => [
-        for (final value in values)
-          if (value is Map) Map<String, dynamic>.from(value),
-      ],
-      _ => const [],
-    };
 
 List<String> _modelNames(Object? value) {
   if (value is String) return value.trim().isEmpty ? const [] : [value.trim()];

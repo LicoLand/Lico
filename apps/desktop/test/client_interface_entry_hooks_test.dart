@@ -1,10 +1,17 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:licoup/src/application/controller/client_controller.dart';
+import 'package:licoup/src/application/features/navigation/controller/client_current_view_tracker.dart';
 import 'package:licoup/src/application/features/navigation/controller/client_interface_entry_hook_controller.dart';
+import 'package:licoup/src/composition/features/monitoring/monitoring_feature_composition.dart';
+import 'package:licoup/src/contracts/presentation/client_current_view.dart';
 import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
+import 'package:licoup/src/frontend/features/agents/ui/agent_usage_panel.dart';
+import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/platform/native_client/native_rpc_priority.dart';
 import 'package:licoup/src/platform/storage/portable_data_root.dart';
 
@@ -109,6 +116,172 @@ void main() {
     },
   );
 
+  test(
+    'monitoring selection uses only its overridden foreground lane',
+    () async {
+      final context = await _createInstrumentedController();
+      final controller = context.controller;
+      final service = controller.agentService as FakeAgentService;
+      await controller.initialize();
+
+      controller.selectSection(ClientSection.monitoring);
+      await _until(() => controller.monitoringCalls == 1);
+      expect(controller.monitoringBackground, [false]);
+      expect(service.agentUsageReportCalls, 0);
+      expect(service.agentUsageScanCalls, 0);
+      expect(controller.agentUsageController.pollingOwnerCount, 1);
+
+      controller.selectSection(ClientSection.monitoring);
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.monitoringCalls, 1);
+
+      controller.selectSection(ClientSection.settings);
+      expect(controller.agentUsageController.pollingOwnerCount, 0);
+      controller.selectSection(ClientSection.monitoring);
+      await _until(() => controller.monitoringCalls == 2);
+      expect(controller.agentUsageController.pollingOwnerCount, 1);
+      expect(service.agentUsageReportCalls, 0);
+      expect(service.agentUsageScanCalls, 0);
+    },
+  );
+
+  test(
+    'restored monitoring loads once at foreground and refreshes on re-entry',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'lico-entry-monitoring-',
+      );
+      addTearDown(() async {
+        if (await directory.exists()) {
+          await directory.delete(recursive: true);
+        }
+      });
+      final service = _PriorityUsageAgentService();
+      final controller = ClientController(
+        portableData: PortableDataRoot(dataDirectoryOverride: directory),
+        agentService: service,
+      );
+      addTearDown(controller.currentViewTracker.flush);
+      addTearDown(controller.dispose);
+      await controller.currentViewStore.save(
+        controller.portableData,
+        ClientCurrentView.welcome(section: ClientSection.monitoring),
+      );
+
+      await controller.initialize();
+      await _until(() => service.agentUsageScanCalls == 1);
+      expect(controller.currentSection, ClientSection.monitoring);
+      expect(service.agentUsageReportCalls, 1);
+      expect(service.usageBackgrounds, [false, false]);
+      expect(controller.agentUsageController.pollingOwnerCount, 1);
+
+      controller.selectSection(ClientSection.monitoring);
+      await Future<void>.delayed(Duration.zero);
+      expect(service.agentUsageReportCalls, 1);
+      expect(service.agentUsageScanCalls, 1);
+
+      controller.selectSection(ClientSection.settings);
+      expect(controller.agentUsageController.pollingOwnerCount, 0);
+      controller.selectSection(ClientSection.monitoring);
+      await _until(() => service.agentUsageScanCalls == 2);
+      expect(service.agentUsageReportCalls, 1);
+      expect(service.usageBackgrounds, [false, false, false]);
+      expect(controller.agentUsageController.pollingOwnerCount, 1);
+    },
+  );
+
+  testWidgets('leaving monitoring cancels queued polling after settlement', (
+    tester,
+  ) async {
+    final service = _PriorityUsageAgentService()
+      ..agentUsageReportGate = Completer<void>();
+    final controller = ClientController(
+      currentViewTracker: ClientCurrentViewTracker(),
+      agentService: service,
+    );
+    addTearDown(controller.dispose);
+    controller.selectSection(ClientSection.monitoring);
+    expect(service.agentUsageReportCalls, 1);
+    controller.selectSection(ClientSection.settings);
+    controller.selectSection(ClientSection.monitoring);
+    controller.selectSection(ClientSection.settings);
+    expect(controller.agentUsageController.pollingOwnerCount, 0);
+    service.agentUsageReportGate!.complete();
+    await tester.pump();
+    await controller.interfaceEntryHookController.awaitEntry(
+      ClientSection.monitoring,
+    );
+
+    expect(controller.currentSection, ClientSection.settings);
+    expect(controller.agentUsageController.pollingOwnerCount, 0);
+    expect(service.agentUsageScanCalls, 1);
+    await tester.pump(const Duration(minutes: 11));
+    expect(service.agentUsageScanCalls, 1);
+  });
+
+  testWidgets(
+    'restored panel defers to foreground entry and pauses all polls',
+    (tester) async {
+      final service = _PriorityUsageAgentService();
+      final directory = Directory.systemTemp.createTempSync('lico-mounted-');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final controller = ClientController(
+        currentViewTracker: ClientCurrentViewTracker(),
+        portableData: PortableDataRoot(dataDirectoryOverride: directory),
+        agentService: service,
+      );
+      addTearDown(controller.dispose);
+      final monitoring = MonitoringFeatureComposition(controller);
+      addTearDown(monitoring.close);
+      addTearDown(
+        () => tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        ),
+      );
+      await tester.runAsync(() async {
+        await controller.currentViewStore.save(
+          controller.portableData,
+          ClientCurrentView.welcome(section: ClientSection.monitoring),
+        );
+        await controller.loadCurrentViewRestore();
+      });
+      expect(controller.currentSection, ClientSection.monitoring);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildLicoTheme(),
+          home: Scaffold(body: AgentUsagePanel(binding: monitoring.binding)),
+        ),
+      );
+      await tester.pump();
+      expect(service.usageBackgrounds, isEmpty);
+      // Dispatch the restored lane under the widget clock, not the real I/O
+      // clock, so advancing five minutes exercises its actual polling timer.
+      controller.interfaceEntryHookController.requestEntry(
+        controller.currentSection,
+      );
+      await tester.pump();
+      await controller.interfaceEntryHookController.awaitEntry(
+        controller.currentSection,
+      );
+      expect(service.usageBackgrounds, [false, false]);
+      expect(service.agentUsageReportCalls, 1);
+      expect(service.agentUsageScanCalls, 1);
+      expect(controller.agentUsageController.pollingOwnerCount, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump(const Duration(minutes: 11));
+      expect(controller.agentUsageController.pollingOwnerCount, 1);
+      expect(service.agentUsageScanCalls, 1);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(minutes: 4));
+      expect(service.agentUsageScanCalls, 1);
+      await tester.pump(const Duration(minutes: 1));
+      expect(service.agentUsageScanCalls, 2);
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.clientExitMonitoringSection();
+    },
+  );
+
   test('mobile interactive entry keeps the deferred target contract', () async {
     final context = await _createInstrumentedController(
       mobileClientRuntimePlatformOverride: true,
@@ -196,16 +369,23 @@ final class _InstrumentedEntryController extends ClientController {
   int agentHubCalls = 0;
   int skillHubCalls = 0;
   int pluginCalls = 0;
+  int monitoringCalls = 0;
   final List<bool> modelsBackground = [];
   final List<bool> devicesBackground = [];
   final List<bool> agentHubBackground = [];
   final List<bool> skillHubBackground = [];
   final List<bool> pluginBackground = [];
+  final List<bool> monitoringBackground = [];
 
   @override
   Map<ClientSection, ClientInterfaceEntryHookTask>
   resolveInterfaceEntryHookTasks() => {
     ClientSection.agents: _lane('agents', () => agentsCalls += 1),
+    ClientSection.monitoring: _lane(
+      'monitoring',
+      () => monitoringCalls += 1,
+      backgrounds: monitoringBackground,
+    ),
     ClientSection.models: _lane(
       'models',
       () => modelsCalls += 1,
@@ -247,5 +427,17 @@ final class _InstrumentedEntryController extends ClientController {
         record();
       },
     );
+  }
+}
+
+final class _PriorityUsageAgentService extends FakeAgentService {
+  final List<bool> usageBackgrounds = [];
+
+  @override
+  Future<Map<String, dynamic>> runCli(List<String> args) {
+    if (args.length >= 2 && args[0] == 'agent-usage') {
+      usageBackgrounds.add(currentRpcPriorityToken()?.background ?? true);
+    }
+    return super.runCli(args);
   }
 }

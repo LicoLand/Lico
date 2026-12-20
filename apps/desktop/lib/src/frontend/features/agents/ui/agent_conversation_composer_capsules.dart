@@ -31,6 +31,7 @@ class ComposerCapsuleRow extends StatelessWidget {
     this.defaultModel = '',
     this.modelSelectionEnabled = true,
     this.onModelChanged,
+    this.onModelPickerOpen,
     this.reasoningEffortOptions = const [],
     this.selectedReasoningEffort = '',
     this.defaultReasoningEffort = '',
@@ -54,6 +55,7 @@ class ComposerCapsuleRow extends StatelessWidget {
   final String defaultModel;
   final bool modelSelectionEnabled;
   final ValueChanged<String>? onModelChanged;
+  final VoidCallback? onModelPickerOpen;
   final List<String> reasoningEffortOptions;
   final String selectedReasoningEffort;
   final String defaultReasoningEffort;
@@ -75,7 +77,9 @@ class ComposerCapsuleRow extends StatelessWidget {
 
   bool get _showRuntimeSelector =>
       flywheel == null &&
-      (modelOptions.isNotEmpty || reasoningEffortOptions.isNotEmpty);
+      (onModelPickerOpen != null ||
+          modelOptions.isNotEmpty ||
+          reasoningEffortOptions.isNotEmpty);
 
   bool get _showPermissionCapsule =>
       flywheel == null && permissionModeOptions.isNotEmpty;
@@ -118,6 +122,7 @@ class ComposerCapsuleRow extends StatelessWidget {
                 defaultModel: defaultModel,
                 enabled: modelSelectionEnabled,
                 onModelChanged: onModelChanged,
+                onModelPickerOpen: onModelPickerOpen,
                 reasoningEffortOptions: reasoningEffortOptions,
                 selectedReasoningEffort: selectedReasoningEffort,
                 defaultReasoningEffort: defaultReasoningEffort,
@@ -259,6 +264,7 @@ class ComposerRuntimeCapsule extends StatelessWidget {
     required this.defaultModel,
     required this.enabled,
     required this.onModelChanged,
+    this.onModelPickerOpen,
     required this.reasoningEffortOptions,
     required this.selectedReasoningEffort,
     required this.onReasoningEffortChanged,
@@ -273,6 +279,7 @@ class ComposerRuntimeCapsule extends StatelessWidget {
   final String defaultModel;
   final bool enabled;
   final ValueChanged<String>? onModelChanged;
+  final VoidCallback? onModelPickerOpen;
   final List<String> reasoningEffortOptions;
   final String selectedReasoningEffort;
   final String defaultReasoningEffort;
@@ -283,7 +290,8 @@ class ComposerRuntimeCapsule extends StatelessWidget {
 
   bool get _menuEnabled =>
       enabled &&
-      ((modelOptions.isNotEmpty && onModelChanged != null) ||
+      (onModelPickerOpen != null ||
+          (modelOptions.isNotEmpty && onModelChanged != null) ||
           (reasoningEffortOptions.isNotEmpty &&
               onReasoningEffortChanged != null));
 
@@ -357,6 +365,7 @@ class ComposerRuntimeCapsule extends StatelessWidget {
       cardBuilder: (context, close) {
         return _ComposerRuntimeSelectorPanel(
           borderRadius: menuRadius,
+          onOpen: onModelPickerOpen,
           modelOptions: modelOptions,
           selectedModel: selectedModel,
           defaultModel: effectiveDefault,
@@ -475,6 +484,7 @@ class _RuntimeCapsuleTrigger extends StatelessWidget {
 class _ComposerRuntimeSelectorPanel extends StatefulWidget {
   const _ComposerRuntimeSelectorPanel({
     required this.borderRadius,
+    required this.onOpen,
     required this.modelOptions,
     required this.selectedModel,
     required this.defaultModel,
@@ -488,6 +498,7 @@ class _ComposerRuntimeSelectorPanel extends StatefulWidget {
   });
 
   final BorderRadius borderRadius;
+  final VoidCallback? onOpen;
   final List<String> modelOptions;
   final String selectedModel;
   final String defaultModel;
@@ -519,6 +530,13 @@ class _ComposerRuntimeSelectorPanelState
   @override
   void initState() {
     super.initState();
+    // The overlay mounts for hover and tap. Publish only after this frame,
+    // not from cardBuilder, which also runs when the catalog changes.
+    if (widget.onOpen != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onOpen?.call();
+      });
+    }
     final active = widget.selectedModel.trim().isNotEmpty
         ? widget.selectedModel.trim()
         : widget.defaultModel.trim();
@@ -574,7 +592,7 @@ class _ComposerRuntimeSelectorPanelState
         ? activeEffort
         : widget.defaultReasoningEffort;
     final effortIndex = effortForDisplay.isEmpty
-        ? 0
+        ? -1
         : widget.reasoningEffortOptions.indexOf(effortForDisplay);
     final hasResolvedModel =
         _activeModelName(
@@ -748,7 +766,7 @@ class _ComposerRuntimeSelectorPanelState
                     _DiscreteEffortSlider(
                       key: const Key('conversation-runtime-effort-slider'),
                       optionCount: widget.reasoningEffortOptions.length,
-                      selectedIndex: effortIndex < 0 ? 0 : effortIndex,
+                      selectedIndex: effortIndex,
                       onChanged: (index) => widget.onReasoningEffortChanged!(
                         widget.reasoningEffortOptions[index],
                       ),
@@ -767,7 +785,7 @@ class _ComposerRuntimeSelectorPanelState
                         const Spacer(),
                         Text(
                           effortForDisplay.isEmpty
-                              ? ''
+                              ? (strings.isChinese ? '自动' : 'Auto')
                               : _runtimeEffortOptionLabel(
                                   strings,
                                   effortForDisplay,
@@ -884,16 +902,19 @@ class _DiscreteEffortTrackPainter extends CustomPainter {
     final centerY = size.height / 2;
     final paint = Paint()..strokeCap = StrokeCap.round;
     final step = size.width / (optionCount - 1);
-    final activeX = step * selectedIndex.clamp(0, optionCount - 1);
     paint
       ..color = trackColor
       ..strokeWidth = 3;
     canvas.drawLine(Offset(0, centerY), Offset(size.width, centerY), paint);
-    if (activeX > 0) {
+    if (selectedIndex > 0) {
       paint
         ..color = fillColor
         ..strokeWidth = 3;
-      canvas.drawLine(Offset(0, centerY), Offset(activeX, centerY), paint);
+      canvas.drawLine(
+        Offset(0, centerY),
+        Offset(step * selectedIndex, centerY),
+        paint,
+      );
     }
     for (var index = 0; index < optionCount; index++) {
       final x = step * index;
@@ -1340,8 +1361,7 @@ String _effectiveDefaultModel(List<String> options, String defaultModel) {
 
 String _effectiveDefaultEffort(List<String> options, String defaultEffort) {
   final normalized = defaultEffort.trim();
-  if (options.contains(normalized)) return normalized;
-  return options.isEmpty ? '' : options.first;
+  return options.contains(normalized) ? normalized : '';
 }
 
 /// The explicitly selected model, or empty when the conversation runs on the
@@ -1351,7 +1371,9 @@ String _activeModelName({
   required String selectedModel,
 }) {
   final trimmed = selectedModel.trim();
-  return trimmed.isNotEmpty && modelOptions.contains(trimmed) ? trimmed : '';
+  return TargetCandidate.matchesDiscoveredModel(trimmed, modelOptions)
+      ? trimmed
+      : '';
 }
 
 /// Capsule and menu-row text for the runtime model. An empty selection shows

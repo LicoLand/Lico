@@ -764,6 +764,9 @@ final class _DesktopDesktopShellState extends State<DesktopDesktopShell> {
       badges: {
         if (pending > 0)
           const DesktopWorkApp(DesktopAppId.collaboration): pending,
+        for (final plugin in plugins)
+          if ((byId[plugin.id]?.badgeCount ?? 0) > 0)
+            DesktopWorkPlugin(plugin.id): byId[plugin.id]!.badgeCount,
       },
       onOpen: _open,
       onMenu: _openMenu,

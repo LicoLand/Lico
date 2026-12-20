@@ -45,7 +45,7 @@ int _int(Object? value) {
   return int.tryParse(value?.toString() ?? '') ?? 0;
 }
 
-int _nonNegativeInt(Object? value) => _int(value).clamp(0, 0x7fffffff).toInt();
+int _nonNegativeInt(Object? value) => _int(value).clamp(0, 0x7fffffffffffffff);
 
 Object? _first(Map<String, dynamic> value, List<String> keys) {
   for (final key in keys) {
@@ -74,6 +74,8 @@ class AgentUsageTokenTotals {
   final int estimatedCount;
 
   int get recordCount => exactCount + estimatedCount;
+  int get _effectiveTotal =>
+      totalTokens > 0 ? totalTokens : promptTokens + completionTokens;
   int get exactRecords => exactCount;
   int get estimatedRecords => estimatedCount;
   double get coverage => exactCoverage;
@@ -93,7 +95,7 @@ class AgentUsageTokenTotals {
       promptTokens: prompt,
       cachedInputTokens: cached,
       completionTokens: completion,
-      totalTokens: prompt + completion,
+      totalTokens: _effectiveTotal + other._effectiveTotal,
       exactCount: exactCount + other.exactCount,
       estimatedCount: estimatedCount + other.estimatedCount,
     );
@@ -107,24 +109,24 @@ class AgentUsageTokenTotals {
     int? exactCount,
     int? estimatedCount,
   }) {
-    final prompt = (promptTokens ?? this.promptTokens).clamp(0, 0x7fffffff);
-    final completion = (completionTokens ?? this.completionTokens).clamp(
-      0,
-      0x7fffffff,
+    final prompt = _nonNegativeInt(promptTokens ?? this.promptTokens);
+    final completion = _nonNegativeInt(
+      completionTokens ?? this.completionTokens,
     );
     return AgentUsageTokenTotals(
-      promptTokens: prompt.toInt(),
+      promptTokens: prompt,
       cachedInputTokens: (cachedInputTokens ?? this.cachedInputTokens)
           .clamp(0, prompt)
           .toInt(),
-      completionTokens: completion.toInt(),
-      totalTokens: totalTokens == null
-          ? prompt.toInt() + completion.toInt()
-          : totalTokens.clamp(0, 0x7fffffff).toInt(),
-      exactCount: (exactCount ?? this.exactCount).clamp(0, 0x7fffffff).toInt(),
-      estimatedCount: (estimatedCount ?? this.estimatedCount)
-          .clamp(0, 0x7fffffff)
-          .toInt(),
+      completionTokens: completion,
+      totalTokens: _nonNegativeInt(
+        totalTokens ??
+            (promptTokens == null && completionTokens == null
+                ? _effectiveTotal
+                : prompt + completion),
+      ),
+      exactCount: _nonNegativeInt(exactCount ?? this.exactCount),
+      estimatedCount: _nonNegativeInt(estimatedCount ?? this.estimatedCount),
     );
   }
 
@@ -172,7 +174,7 @@ class AgentUsageTokenTotals {
       totalTokens: total,
       exactCount: exact,
       estimatedCount: estimated,
-    ).copyWith();
+    );
   }
 
   Map<String, dynamic> toJson() => {
@@ -496,6 +498,15 @@ class AgentUsageReport {
 
   int get agentCount => _int(summary['agentCount']);
   int get totalTokens => _int(summary['totalTokens']);
+  bool get hasUsage =>
+      agents.isNotEmpty ||
+      totalTokens > 0 ||
+      _int(summary['totalRequests']) > 0 ||
+      switch (summary['modelTokenUsage']) {
+        Map<Object?, Object?> rows => rows.isNotEmpty,
+        List<Object?> rows => rows.isNotEmpty,
+        _ => false,
+      };
   int get workflowTotalTokens => workflowSummary.totalTokens;
   List<AgentUsageWorkflow> get workflowReports => workflows;
   int get windowDays {
@@ -691,7 +702,7 @@ class AgentUsageModelVariant {
 
   factory AgentUsageModelVariant.fromJson(String label, Object? raw) {
     final value = _map(raw);
-    int count(String key) => _int(value[key]).clamp(0, 0x7fffffffffffffff);
+    int count(String key) => _nonNegativeInt(value[key]);
     return AgentUsageModelVariant(
       label: label,
       totalTokens: count('totalTokens'),

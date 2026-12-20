@@ -7,14 +7,7 @@
 | **Architecture Root** | [docs/architecture/README.md](README.md) | 4-tier client architecture overview |
 | **Rust Infrastructure** | [RUST-INFRASTRUCTURE-LAYER.md](RUST-INFRASTRUCTURE-LAYER.md) | Database, config, secrets, network, and PTY |
 | **Agent Adapters** | [AGENT-ADAPTERS-ARCHITECTURE.md](AGENT-ADAPTERS-ARCHITECTURE.md) | 12-agent taxonomy & protocol normalization |
-| **Bridge Interaction** | [CLIENT-NATIVE-INTERACTION.md](CLIENT-NATIVE-INTERACTION.md) | Frontend-backend RPC / FFI frame contract |
-| **Product Charter** | [PRODUCT.md](../../PRODUCT.md) | Durable one-conversation product destination |
-
-In LicoUp, **Conversation is formally established as an End-to-End Vertical Architecture Slice**, rather than an isolated module tucked inside Rust. It cuts vertically across all four horizontal architectural tiers, connecting user presentation, bridging contracts, domain state machines, infrastructure subsystems, and the native operating system.
-
-This document unifies the **four-tier vertical breakdown, bidirectional frontend-backend binding model, atomic direct chat base with group orchestration encapsulation, dedicated Profile abstraction, state machine driven execution, synchronized progress reflection, and end-to-end sequence lifecycles**.
-
----
+| **Bridge Interaction** | [CLIENT-NATIVE-INTERACTION.md](CLIENT-NATIVE-INTERACTION.md) | Frontend-backend JSON-RPC frame contract |
 
 ## 1. Vertical Slice Architecture
 
@@ -49,7 +42,6 @@ flowchart TB
     subgraph TIER2["[Tier 2] Bridging Contract Layer (Contract Layer)"]
         direction LR
         RPC_DESK["Desktop JSON-RPC<br/>(2.0 over stdio)"]:::box
-        RPC_MOBILE["Mobile C-ABI FFI<br/>(Platform Bridges Commands)"]:::box
         RPC_OBSERVER["Bidirectional Observer Stream<br/>(Streaming Parts · State Steps)"]:::box
     end
 
@@ -93,9 +85,7 @@ flowchart TB
 
     %% Tier connections
     UI_CTRL ==>|"① Downlink Actions"| RPC_DESK
-    UI_CTRL ==>|"① Mobile Invocation"| RPC_MOBILE
     RPC_DESK ==>|"② Unpack (Principal+Profile+Event)"| D_INGEST
-    RPC_MOBILE ==>|"② Unpack (Principal+Profile+Event)"| D_INGEST
 
     I_PTY ==>|"③ System PTY Attach"| N_PTY
     I_PTY ==>|"③ Process Supervision"| N_PROC
@@ -111,121 +101,36 @@ flowchart TB
     class TIER4 t4;
 ```
 
----
+## 2. Room operations
 
-## 2. L1-L5 Five-Layer Target Architecture
+The desktop calls `client.conversation.execute` over the existing native
+connection. `conversation.room.roster` returns `specialists` with `agentId`,
+`displayName`, `status` and model IDs. Prism keeps the reserved ID
+`lico-group-default`. The composer combines detected local targets with the
+room roster. Native probes refresh cached models in the background; cached
+choices remain usable and the first model is never selected implicitly.
 
-**Authority fragmentation** interrupts conversation flow when multiple independent synthesizers compete to write the same state, such as turn completion, the current progress prefix, or whether the system is waiting for human input. The target architecture introduces 5 dedicated layers, each with exclusive ownership of specific products:
+An inline `@` selection adds a `mentions` entry to `conversation.message.post`
+with `agentId`, `displayName` and optional `model` and `reasoningEffort`.
+The desktop dispatches the stored event once via `conversation.dispatch.after-post`.
+It does not also call the separate programmatic `conversation.room.summon`.
 
-```mermaid
-flowchart TB
-    classDef l5 fill:#e7f5ff,stroke:#1971c2,stroke-width:2px,color:#0c4a6e;
-    classDef l4 fill:#fff4e6,stroke:#e8590c,stroke-width:2px,color:#7c2d12;
-    classDef l3 fill:#f3f0ff,stroke:#6741d9,stroke-width:2px,color:#3b0764;
-    classDef l2 fill:#ebfbee,stroke:#2b8a3e,stroke-width:2px,color:#1e3a1f;
-    classDef l1 fill:#fff5f5,stroke:#c92a2a,stroke-width:2px,color:#7c2d12;
-    classDef box fill:#ffffff,stroke:#adb5bd,stroke-width:1.5px,color:#212529;
+`conversation.room.blackboard.read` returns the room's text, revision and
+author. Owner edits use `conversation.room.blackboard.write` with
+`expectedRevision`, `authorMembershipId` and either `content` (up to 32 KiB
+UTF-8) or `clear: true`. A conflict preserves the local draft until reload.
 
-    subgraph L5_LAYER["L5: Flutter Evidence Consumption Unification"]
-        direction LR
-        L5_P1["Eliminate dual enums<br/>(single ConversationTurnProcessState)"]:::box
-        L5_P2["Single terminalTransition<br/>consumption point"]:::box
-        L5_P3["Prohibition: Dart must not<br/>fabricate Dispatch events"]:::box
-    end
+## 3. Stage and event projection
 
-    subgraph L4_LAYER["L4: Continuity & Session Identity"]
-        direction LR
-        L4_P1["Exact Resume verification<br/>(fail-closed on mismatch)"]:::box
-        L4_P2["AwaitSession isolation<br/>(no premature active registration)"]:::box
-        L4_P3["Honest in-flight declaration<br/>(crash = interrupted, not running)"]:::box
-    end
-
-    subgraph L3_LAYER["L3: Transport & Process Supervision"]
-        direction LR
-        L3_P1["Unified ControlDisposition<br/>(Accepted / NoActiveTurn /<br/>SessionUnavailable / Unsupported)"]:::box
-        L3_P2["DispatchDeadlinePolicy<br/>(replaces hardcoded 120s)"]:::box
-        L3_P3["Unified line/frame reader<br/>& supervision ladder"]:::box
-    end
-
-    subgraph L2_LAYER["L2: Interaction Routing & Settlement"]
-        direction LR
-        L2_P1["Unified Park-and-Wait<br/>(replaces 4 scattered loops)"]:::box
-        L2_P2["Turn-terminal fail-closed<br/>settlement of pending interactions"]:::box
-        L2_P3["Activate WaitingForHuman<br/>SQLite write path"]:::box
-    end
-
-    subgraph L1_LAYER["L1: Parser & Turn Settlement Arbiter"]
-        direction LR
-        L1_P1["TurnSettlementArbiter<br/>(sole completion authority)"]:::box
-        L1_P2["Extended Transition vocabulary<br/>(ApprovalRequest / Usage / Progress)"]:::box
-        L1_P3["Cancelled vs Failed<br/>terminal separation"]:::box
-    end
-
-    L5_LAYER ==>|"Consumes Canonical Evidence"| L4_LAYER
-    L4_LAYER ==>|"Session Binding Proof"| L3_LAYER
-    L3_LAYER ==>|"Raw Frames (sole boundary)"| L1_LAYER
-    L1_LAYER ==>|"InteractionRequested"| L2_LAYER
-    L2_LAYER -.->|"Approval response injection"| L3_LAYER
-
-    class L5_LAYER l5;
-    class L4_LAYER l4;
-    class L3_LAYER l3;
-    class L2_LAYER l2;
-    class L1_LAYER l1;
-```
-
-| Layer | Exclusive Products | Design Principle |
-|:---|:---|:---|
-| **L5** Flutter Evidence Unification | Single `terminalTransition` consumption; unified state enum | The frontend must only consume canonical evidence produced by the backend; it must never derive or fabricate any lifecycle facts |
-| **L4** Continuity & Session Identity | `RuntimeBinding` truth; `UnverifiedBinding` on unproven open | Session resumption must pass real native identity verification; unverified bindings must never be reported as bound |
-| **L3** Transport & Process Supervision | `ControlDisposition`; `DeadlinePolicy`; supervision ladder | The transport layer is solely responsible for frame boundaries and process lifecycle; it must never embed business-semantic decisions |
-| **L2** Interaction Routing & Settlement | `WaitingForHuman` + one-time Token; fail-closed settlement | On turn termination, all pending interactions must be settled fail-closed; abandoned pending states are forbidden |
-| **L1** Parser & Settlement Arbiter | `TurnOutcome`; extended `Transition` vocabulary | Turn completion must be determined by explicit protocol termination signals; silence-based inference or default timeouts must not substitute |
-
----
-
-## 3. Nine Dedicated Synthesizers (One Product, One Authority)
-
-The core design invariant is: **every observable product in the conversation pipeline must be owned by exactly one synthesizer**. No two code paths may race to determine the same truth.
-
-```mermaid
-flowchart TD
-    classDef synth fill:#ffffff,stroke:#1971c2,stroke-width:2px,color:#0c4a6e;
-    classDef input fill:#f8f9fa,stroke:#868e96,stroke-width:1px,color:#495057;
-    classDef output fill:#ebfbee,stroke:#2b8a3e,stroke-width:2px,color:#1e3a1f,font-weight:bold;
-
-    HE["Human Event<br/>(persisted fact)"]:::input
-    DOOR["Dispatch Door<br/>(admission plan)"]:::input
-
-    HE --> DOOR
-    DOOR --> S4["④ Identity Registration<br/>RuntimeBinding truth"]:::synth
-    S4 --> S6["⑥ Admission Projection<br/>Composer interactive state"]:::synth
-    S4 --> S7["⑦ Frame Transport<br/>raw frames + EOF"]:::synth
-    S7 --> S2["② Streaming Parser Entry<br/>live Transition stream"]:::synth
-    S2 -->|"Transition::Control"| S3["③ Interaction Gate<br/>WaitingForHuman + Token"]:::synth
-    S2 --> PT["PersistentTurn<br/>cursor EventParts"]:::input
-    S2 --> S1["① Turn Completion Authority<br/>TurnOutcome"]:::synth
-    S7 --> S1
-    S1 --> CANON["Canonical Settlement<br/>Dispatch terminal + Event finalized"]:::output
-
-    S5["⑤ Active Turn Control Plane<br/>ControlDisposition"]:::synth -.->|"Cancel / Steer"| S4
-    S8["⑧ Follow-up Policy<br/>busy-time input handling"]:::synth -.->|"Steer vs Queue vs Reject"| DOOR
-    S9["⑨ Capability Truth<br/>dynamic capability matrix"]:::synth -.->|"Tested capabilities"| S6
-```
-
-| # | Synthesizer | Exclusive Product | Synthesis Rule | Design Principle |
-|:---|:---|:---|:---|:---|
-| **①** | Turn Completion Authority | `TurnOutcome ∈ {still-open, completed, failed, cancelled}` | Protocol termination × Transport EOF × Cancel confirmation × Explicit deadline | Completion must be synthesized from explicit protocol termination signals; silence-based inference or default policies must not substitute |
-| **②** | Streaming Parser Entry | Live `Transition` stream + cursor `EventPart` | Driver bytes → Adapter Parser → sole emitter into `PersistentTurn` | Live streaming and terminal settlement must share the same Transition stream; split parsing stories are forbidden |
-| **③** | Interaction Gate | `TurnState::WaitingForHuman` + one-time opaque Token (no clock expiry) | Intercept `Control` action, park turn as `still-open`; resume on valid Token response | Pending interactions must never be force-closed by external timeouts; they await explicit user response or fail-closed settlement on turn termination |
-| **④** | Identity Registration | `RuntimeBinding` (conversationId × membershipId × dispatchId ↔ adapter-private session) | Full-key exact match for all control/steer/attach | Session identity must never be folded or partially matched; all control operations require full-key verification |
-| **⑤** | Active Turn Control Plane | `ControlDisposition ∈ {accepted, no-active-turn, unknown-session, unsupported, transport-unavailable}` | Accept cancel → write `cancel-requested` → await completion authority settlement | Control results must return precise disposition types; different failure causes must not be folded into one error |
-| **⑥** | Admission Projection | Composer state (`CanSend \| ReadOnlyLoading \| CanSteer`) | `open` yields `Prepared` only; `send` with verified identity yields `Bound` | Admission state must reflect true binding progress; unverified preparation must never be reported as bound |
-| **⑦** | Frame Transport | Standard frames + EOF + over-limit signals | Extract from Stdio/HTTP byte stream | The transport layer is solely responsible for frame boundary extraction; stateful business-semantic parsing must not be mixed in |
-| **⑧** | Follow-up Policy | Busy-time input handling (native Steer vs DirectTurn queue vs Reject) | Determined by adapter capability truth + current turn state | User input during active turns must have an explicit disposition path; silent discard is forbidden |
-| **⑨** | Capability Truth | Dynamic capability matrix | Derived from control plane tests, parser evidence, and resume probes | Capability declarations must be based on runtime-tested results; static configuration guessing must not substitute |
-
----
+Canonical `metadata` parts identify `dynamic-room.summon`,
+`dynamic-room.specialist-turn` and `dynamic-room.sandbox.promoted`. Match
+assignments by agent and summon ID. A running or waiting turn or open summon
+holds a seat; idle contributors move to Recent Cast. Backstage output stays
+out of the timeline. A speech turn produces one attributed reply; the next
+plain post defaults to the participating Assistant. Workcards collapse output
+and show status, escalation and change summaries. A failed turn uses its
+structured failure message or code. A separate promotion notice counts
+`promotedFiles`. The client localizes these labels from the event fields.
 
 ## 4. Four-Tier Vertical Breakdown
 
@@ -247,7 +152,6 @@ As a vertical slice, Conversation defines concrete components and duties across 
 ### ② Tier 2: Bridging Contract Layer
 - **Communication Protocol**:
   - Desktop: JSON-RPC 2.0 method calls over stdio.
-  - Mobile: C-ABI memory-safe FFI commands.
 - **Data Carrier Guarantee**:
   - Losslessly transfers `(Principal + Profile + Event)` payloads.
   - Exposes bidirectional Observer streams for incremental events and terminal evidence.
@@ -267,7 +171,6 @@ As a vertical slice, Conversation defines concrete components and duties across 
   - Manages tool approval tokens and fail-closed settlements.
 - **Rust Infrastructure Backing**:
   - `ConversationStore` (SQLite WAL): Exclusive persistence for canonical Conversation history and EventParts.
-  - `ProviderHistoryAccess` (provider-neutral core boundary): Reads provider-managed retained history only through provider authorization and projects it into the client without replacing the canonical store.
   - `DynamicConfig`: Runtime loading of scan manifests and agent configurations.
   - `SecretCustody`: Unified session key derivation and credential management.
   - `NetworkTransport` & `PTY/TTY`: Streaming HTTP connections and virtual console pipes.
@@ -294,14 +197,13 @@ Frontend-backend interaction strictly follows **Bidirectional Binding** and Sing
 | Layer | Primary Duties | Data & Control Boundary Invariants |
 |:---|:---|:---|
 | **Presentation Layer**<br>(Flutter Views & Controllers) | 1. Captures user inputs, gestures, and form interactions;<br>2. Debounces and locks interactive UI state (`_sending = true`, clearing drafts);<br>3. Packs user actions into typed Dart request envelopes;<br>4. Listens to Observer streams to update the process blackboard and chat bubbles;<br>5. Renders sanitized summaries and one-time interactive approval cards. | **State Mirror Invariant**: Serves as a pure rendering mirror of the backend state machine. Updates UI solely from authoritative stream facts; does not maintain local SQLite duplicates, and never fabricates or infers lifecycle facts. |
-| **Contract Layer**<br>(Bridging Protocols) | 1. Encodes and decodes bidirectional structured JSON-RPC method frames;<br>2. Manages cross-process (stdio) and cross-language (FFI) memory safety boundaries;<br>3. Provides typed error protection for timeouts and disconnections. | **Stateless Channel Invariant**: Serves as a pure, stateless transport channel passing typed requests and streams without hosting stateful domain logic. |
-| **Domain & Infrastructure Layer**<br>(Rust Functional Core & Infra) | 1. Exclusive persistence authority for canonical Conversation facts (sole reader/writer of SQLite/WAL);<br>2. Exclusive dispatch admission authority (resolves `@mention`, group strategy, and memberships);<br>3. Exclusive completion arbiter (L1 normalization and terminal verdict);<br>4. Exclusive process lifecycle supervisor (startup, input pipes, Grace Period ladder, SIGTERM/KILL);<br>5. Exclusive interaction routing (one-time scoped token generation and fail-closed settlement). | **Fact Authority Invariant**: Operates as the system's sole authoritative source for canonical Conversation facts. Provider-managed history remains an authorized external source and is never silently merged into that authority; every canonical event exposed to the frontend is backed by an immutable persisted record; Exact Resume session identity invariants remain enforced. |
+| **Contract Layer**<br>(Bridging Protocols) | 1. Encodes and decodes bidirectional structured JSON-RPC method frames;<br>2. Manages stdio framing and request correlation;<br>3. Provides typed error protection for timeouts and disconnections. | **Stateless Channel Invariant**: Serves as a pure, stateless transport channel passing typed requests and streams without hosting stateful domain logic. |
+| **Domain & Infrastructure Layer**<br>(Rust Functional Core & Infra) | 1. Exclusive persistence authority for canonical Conversation facts (sole reader/writer of SQLite/WAL);<br>2. Exclusive dispatch admission authority (resolves `@mention`, group strategy, and memberships);<br>3. Exclusive completion arbiter (L1 normalization and terminal verdict);<br>4. Exclusive process lifecycle supervisor (startup, input pipes, Grace Period ladder, SIGTERM/KILL);<br>5. Exclusive interaction routing (one-time scoped token generation and fail-closed settlement). | **Fact Authority Invariant**: Operates as the system's sole authoritative source for canonical Conversation facts. Every canonical event exposed to the frontend is backed by an immutable persisted record; Exact Resume session identity invariants remain enforced. |
 
 ---
 
 ## 6. Direct Chat Base & Group Orchestration Architecture
 
-In product and domain architecture design:
 1. **Direct Chat (1:1) is directly user-facing**: Provides an immersive single-agent workspace (dedicated model tuning, system prompts, and direct session state machines);
 2. **Group Chat is also directly user-facing**: Provides a collaborative multi-human and multi-agent workspace (member rosters, @mentions, Flywheel graph bindings, and Assistant cards);
 3. **Underlying Architectural Invariant**: **Direct Chat is the core atomic execution building block, while Group Chat is an Orchestration & Coordination Encapsulation Layer layered atop multiple underlying direct chat execution pipelines**.
@@ -651,41 +553,6 @@ sequence cursor: deleted events can leave gaps. The desktop opens the latest 20
 events and requests 20 earlier events when scrolling back; exact task-card anchor
 reads remain separate from that contiguous page window.
 
-Canonical Conversation history remains owned by LicoUp's local
-`ConversationStore`. Provider-managed cloud history is a separate retained
-object source and may be projected into the conversation experience only after
-provider authorization.
-
-The boundary is fixed as follows:
-
-1. Provider authorization makes retained provider-managed history readable by
-   default. The default history read does not call a recovery key.
-2. Client-side encryption for provider-managed history is an explicit opt-in.
-   It does not silently change the default readable path.
-3. History recovery restores all retained objects still available under the
-   authorization. Provider access rules continue to apply; recovery cannot
-   bypass access or recreate missing, deleted, expired, or otherwise unavailable
-   objects.
-4. Identity recovery material is authenticated separately and never locks
-   default reads. Replacement-device recovery prepares identity authority and
-   complete available history for one atomic caller-owned commit; identity
-   material alone does not recreate absent history.
-5. LicoUp does not route or store this history through a Station. Malicious
-   Stations remain outside the history path, which makes no mandatory notary
-   or endpoint-evidence promise.
-
-```mermaid
-flowchart LR
-    U["User"] --> A["Provider authorization"]
-    A --> H["Provider-managed retained history"]
-    H --> L["LicoUp local projection"]
-    R["History recovery"] --> H
-    E["Explicit client encryption"] -.-> H
-    I["Identity recovery"] -.-> K["Endpoint identity and keys"]
-    S["Malicious Station<br/>transport only"]
-```
-
-
 ## 13. Local Execution Inspection
 
 `agent.conversation.execution` is a read-only local stream for one exact
@@ -764,19 +631,3 @@ persisted assistant message or a second lifecycle authority. Thinking and tool
 records do not satisfy the first-reply condition. Actual reply text or a real
 terminal outcome ends the wait. The visual and search behavior is owned by the
 [design system](../functionality/DESIGN-SYSTEM.md#conversation-loading-and-hierarchy).
-
-## Peer message identity boundary
-
-The accepted peer-conversation target preserves original message identity, author,
-represented principal, source endpoint, forwarder and local ordering as distinct facts.
-Transport receipt, endpoint receipt, application admission, read status and agreed
-acceptance are not interchangeable. Edits and deletions reference their causal source
-and revision; synchronization and recovery cannot resurrect deleted content or give a
-forwarder the original author's authority.
-
-Mergeable communication history does not make execution permission, budget admission
-or revocation eventually consistent. These remain decisions of their existing owners.
-[Workflow control](ASSISTANT-WORKFLOW-CONTROL.md) owns effect admission and
-[the security boundary](SECURITY-AND-DATA-BOUNDARY.md) owns result settlement after
-revocation. Peer integration must verify these distinctions; local messaging alone is
-not proof of them.

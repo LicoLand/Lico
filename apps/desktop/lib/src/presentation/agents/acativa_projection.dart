@@ -65,6 +65,7 @@ final class AcativaAssignmentProjection {
     required this.agentId,
     required this.modelId,
     required this.reasoningEffort,
+    this.sourceId = '',
     required this.revision,
   });
 
@@ -73,6 +74,9 @@ final class AcativaAssignmentProjection {
   final String agentId;
   final String modelId;
   final String reasoningEffort;
+
+  /// The bound runtime source; empty uses the Agent's default source.
+  final String sourceId;
   final int revision;
 
   @override
@@ -84,11 +88,19 @@ final class AcativaAssignmentProjection {
           other.agentId == agentId &&
           other.modelId == modelId &&
           other.reasoningEffort == reasoningEffort &&
+          other.sourceId == sourceId &&
           other.revision == revision;
 
   @override
-  int get hashCode =>
-      Object.hash(slotId, ordinal, agentId, modelId, reasoningEffort, revision);
+  int get hashCode => Object.hash(
+    slotId,
+    ordinal,
+    agentId,
+    modelId,
+    reasoningEffort,
+    sourceId,
+    revision,
+  );
 }
 
 final class AcativaGraphStateProjection {
@@ -318,6 +330,7 @@ final class AcativaAssistantProjection {
     required this.modelId,
     required this.reasoningEffort,
     required this.permissionMode,
+    this.sourceId = '',
     required this.profileRevision,
     required this.loading,
     required this.saving,
@@ -330,6 +343,7 @@ final class AcativaAssistantProjection {
       modelId = '',
       reasoningEffort = '',
       permissionMode = '',
+      sourceId = '',
       profileRevision = 0,
       loading = false,
       saving = false;
@@ -340,6 +354,10 @@ final class AcativaAssistantProjection {
   final String modelId;
   final String reasoningEffort;
   final String permissionMode;
+
+  /// The Agent runtime source this profile binds to; empty means the
+  /// highest-priority healthy source the scan reports.
+  final String sourceId;
   final int profileRevision;
   final bool loading;
   final bool saving;
@@ -353,6 +371,7 @@ final class AcativaAssistantProjection {
     String? modelId,
     String? reasoningEffort,
     String? permissionMode,
+    String? sourceId,
     int? profileRevision,
     bool? loading,
     bool? saving,
@@ -363,6 +382,7 @@ final class AcativaAssistantProjection {
     modelId: modelId ?? this.modelId,
     reasoningEffort: reasoningEffort ?? this.reasoningEffort,
     permissionMode: permissionMode ?? this.permissionMode,
+    sourceId: sourceId ?? this.sourceId,
     profileRevision: profileRevision ?? this.profileRevision,
     loading: loading ?? this.loading,
     saving: saving ?? this.saving,
@@ -378,6 +398,7 @@ final class AcativaAssistantProjection {
           other.modelId == modelId &&
           other.reasoningEffort == reasoningEffort &&
           other.permissionMode == permissionMode &&
+          other.sourceId == sourceId &&
           other.profileRevision == profileRevision &&
           other.loading == loading &&
           other.saving == saving;
@@ -390,6 +411,7 @@ final class AcativaAssistantProjection {
     modelId,
     reasoningEffort,
     permissionMode,
+    sourceId,
     profileRevision,
     loading,
     saving,

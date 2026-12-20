@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/application/features/devices/devices_controller.dart';
 import 'package:licoup/src/backend/features/devices/devices_service.dart';
 import 'package:licoup/src/composition/features/devices/devices_feature_composition.dart';
+import 'package:licoup/src/contracts/agent_command_runner.dart';
+import 'package:licoup/src/frontend/features/devices/ui/devices_cards.dart';
 import 'package:licoup/src/frontend/features/devices/ui/devices_panel.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
@@ -17,13 +19,16 @@ void main() {
   late FakeDevicesNoticeRepository notice;
   late List<String> clipboard;
 
-  Future<DevicesController> pumpPanel(WidgetTester tester) async {
+  Future<DevicesController> pumpPanel(
+    WidgetTester tester, {
+    AgentCommandRunner? runner,
+  }) async {
     tester.view.physicalSize = const Size(1100, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final controller = DevicesController(
-      service: DevicesService(runner: cli),
+      service: DevicesService(runner: runner ?? cli),
       noticeRepository: notice,
       writeClipboard: (text) async {
         clipboard.add(text);
@@ -266,6 +271,54 @@ void main() {
     expect(cli.callsOf('unpair'), 1);
     expect(find.byKey(const Key('devices-peers-empty')), findsOneWidget);
   });
+
+  testWidgets(
+    'subsequent refresh keeps enrollment card mounted without blanking',
+    (tester) async {
+      final gated = _GatedStatusDevicesCli();
+      await pumpPanel(tester, runner: gated);
+      expect(find.byType(DevicesEnrollCard), findsOneWidget);
+
+      final gate = Completer<void>();
+      gated.statusGate = gate;
+      await tester.tap(find.byKey(const Key('devices-refresh')));
+      await tester.pump();
+      expect(find.byType(DevicesEnrollCard), findsOneWidget);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(DevicesEnrollCard), findsOneWidget);
+    },
+  );
+}
+
+final class _GatedStatusDevicesCli implements AgentCommandRunner {
+  final FakeDevicesCli _inner = FakeDevicesCli();
+  Completer<void>? statusGate;
+
+  @override
+  Future<Map<String, dynamic>> runCli(List<String> args) async {
+    if (args.contains('status') && statusGate != null) {
+      await statusGate!.future;
+    }
+    return _inner.runCli(args);
+  }
+
+  @override
+  Future<Map<String, dynamic>> runCliWithStdin(
+    List<String> args,
+    String stdinText,
+  ) => _inner.runCliWithStdin(args, stdinText);
+
+  @override
+  Stream<Map<String, dynamic>> streamCliJsonLines(List<String> args) =>
+      _inner.streamCliJsonLines(args);
+
+  @override
+  Stream<Map<String, dynamic>> streamCliJsonLinesWithStdin(
+    List<String> args,
+    String stdinText,
+  ) => _inner.streamCliJsonLinesWithStdin(args, stdinText);
 }
 
 final class _InertTimer implements Timer {

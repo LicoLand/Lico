@@ -35,6 +35,9 @@ class MessagingConversationHeader extends StatelessWidget {
     this.onSelectHistorySession,
     this.onNewHistoryConversation,
     this.historyRunningFor,
+    this.historyHasMore = false,
+    this.onLoadMoreHistorySessions,
+    this.detailsBuilder,
     this.onBackToGroup,
   });
 
@@ -42,6 +45,8 @@ class MessagingConversationHeader extends StatelessWidget {
   final AgentConversationSession? session;
   final AgentConversationPaneState detailsState;
   final AgentConversationPaneActions detailsActions;
+  final Widget Function(BuildContext context, VoidCallback onClose)?
+  detailsBuilder;
   final AgentConversationServeState? opencodeServeState;
 
   /// Sessions for the header History button. When null the button is hidden
@@ -52,6 +57,8 @@ class MessagingConversationHeader extends StatelessWidget {
   final ValueChanged<String>? onSelectHistorySession;
   final VoidCallback? onNewHistoryConversation;
   final bool Function(AgentConversationSession session)? historyRunningFor;
+  final bool historyHasMore;
+  final VoidCallback? onLoadMoreHistorySessions;
 
   /// Member-session view inside a group: returns to the group conversation.
   final VoidCallback? onBackToGroup;
@@ -64,12 +71,17 @@ class MessagingConversationHeader extends StatelessWidget {
         builder: (sheetContext) => SafeArea(
           child: SizedBox(
             height: MediaQuery.of(sheetContext).size.height * 0.66,
-            child: MessagingDetailsPanel(
-              state: detailsState,
-              actions: detailsActions,
-              opencodeServeState: opencodeServeState,
-              onClose: () => Navigator.of(sheetContext).pop(),
-            ),
+            child:
+                detailsBuilder?.call(
+                  sheetContext,
+                  () => Navigator.of(sheetContext).pop(),
+                ) ??
+                MessagingDetailsPanel(
+                  state: detailsState,
+                  actions: detailsActions,
+                  opencodeServeState: opencodeServeState,
+                  onClose: () => Navigator.of(sheetContext).pop(),
+                ),
           ),
         ),
       ),
@@ -274,12 +286,17 @@ class MessagingConversationHeader extends StatelessWidget {
                   child: SizedBox(
                     width: 340,
                     height: MediaQuery.sizeOf(dialogContext).height * 0.7,
-                    child: MessagingDetailsPanel(
-                      state: detailsState,
-                      actions: detailsActions,
-                      opencodeServeState: opencodeServeState,
-                      onClose: () => Navigator.of(dialogContext).pop(),
-                    ),
+                    child:
+                        detailsBuilder?.call(
+                          dialogContext,
+                          () => Navigator.of(dialogContext).pop(),
+                        ) ??
+                        MessagingDetailsPanel(
+                          state: detailsState,
+                          actions: detailsActions,
+                          opencodeServeState: opencodeServeState,
+                          onClose: () => Navigator.of(dialogContext).pop(),
+                        ),
                   ),
                 ),
               ),
@@ -311,6 +328,8 @@ class MessagingConversationHeader extends StatelessWidget {
         onSelect: select,
         onNewConversation: onNewHistoryConversation,
         runningFor: historyRunningFor,
+        hasMore: historyHasMore,
+        onLoadMore: onLoadMoreHistorySessions,
       ),
     );
   }

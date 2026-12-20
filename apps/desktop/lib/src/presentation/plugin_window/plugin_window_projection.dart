@@ -20,6 +20,7 @@ final class PluginWindowSessionProjection {
     this.permissionCapability = '',
     this.permissionDetail = '',
     this.errorCode = '',
+    this.badgeCount,
   });
 
   final String pluginId;
@@ -39,6 +40,9 @@ final class PluginWindowSessionProjection {
   /// Stable machine code while [status] is error.
   final String errorCode;
 
+  /// Optional live badge count reported by a declarative page resource.
+  final int? badgeCount;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -49,7 +53,8 @@ final class PluginWindowSessionProjection {
           identical(other.content, content) &&
           other.permissionCapability == permissionCapability &&
           other.permissionDetail == permissionDetail &&
-          other.errorCode == errorCode;
+          other.errorCode == errorCode &&
+          other.badgeCount == badgeCount;
 
   @override
   int get hashCode => Object.hash(
@@ -60,6 +65,7 @@ final class PluginWindowSessionProjection {
     permissionCapability,
     permissionDetail,
     errorCode,
+    badgeCount,
   );
 }
 

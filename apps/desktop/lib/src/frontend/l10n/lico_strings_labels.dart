@@ -607,6 +607,98 @@ extension LicoStringsLabels on LicoStrings {
       isChinese ? '@ $agent' : 'Mention $agent';
   String get automaticAdaptation => isChinese ? '自动适配' : 'Automatic adaptation';
   String get acativa => 'Acativa';
+  String get prismStrategyTooltip => isChinese
+      ? 'Prism 编排策略（Acativa）'
+      : 'Prism orchestration strategy (Acativa)';
+  String get dynamicRoomSidebarSubtitle =>
+      isChinese ? 'Prism 动态房间' : 'Prism dynamic room';
+  String get dynamicRoomAssistantReadySubtitle => isChinese
+      ? '主理人在线 · 按需传唤专员'
+      : 'Assistant online · Summons specialists on demand';
+  String dynamicRoomActiveStage(int count) =>
+      isChinese ? '正在执勤 · $count' : 'On stage · $count';
+  String dynamicRoomRecentCast(int count) =>
+      isChinese ? '曾参与 · $count' : 'Recent Cast · $count';
+  String get dynamicRoomRecentCastTooltip =>
+      isChinese ? '查看参与过的专员' : 'View participating specialists';
+  String dynamicRoomSummonedSpeech(String name) =>
+      isChinese ? '主理人传唤了 $name 入席发言' : 'Assistant summoned $name to speak';
+  String dynamicRoomSummonedWorkcard(String name) =>
+      isChinese ? '主理人传唤了 $name 进场执勤' : 'Assistant summoned $name to work';
+  String get dynamicRoomSpecialist =>
+      isChinese ? '受邀专员' : 'Summoned specialist';
+  String get dynamicRoomWorkcard => isChinese ? '驻场工位卡' : 'Stage Workcard';
+  String get dynamicRoomWorking => isChinese ? '执勤中' : 'Working';
+  String get selectScannedModel =>
+      isChinese ? '选择已扫描的模型（未指定）' : 'Select a scanned model (unspecified)';
+  String get sharedBlackboard => isChinese ? '共享黑板' : 'Shared blackboard';
+  String get emptyBlackboard => isChinese ? '暂无共享内容' : 'Nothing shared yet';
+  String get clearBlackboard => isChinese ? '清空黑板' : 'Clear board';
+  String boardRevision(int revision, bool assistant) => isChinese
+      ? '版本 $revision${assistant ? ' · 主理人已更新' : ''}'
+      : 'Revision $revision${assistant ? ' · Updated by Assistant' : ''}';
+  String get boardChanged => isChinese
+      ? '黑板已有更新。刷新将舍弃本地编辑。'
+      : 'The board changed. Refresh to discard your draft and load the latest revision.';
+  String get boardTooLarge => isChinese
+      ? '内容不能超过 32 KiB 或包含空字符。'
+      : 'Use at most 32 KiB of text without null characters.';
+  String get boardFailed =>
+      isChinese ? '黑板暂不可用，请重试。' : 'Board unavailable. Try again.';
+  String get roomModelHint =>
+      isChinese ? '选择或输入模型 ID' : 'Choose or enter a model ID';
+  String get roomDefault => isChinese ? '未指定' : 'Unspecified';
+  String get dynamicRoomEscalated =>
+      isChinese ? '已请示主理人' : 'Escalated to Assistant';
+  String dynamicRoomChangedFiles(int count) => isChinese
+      ? '改动 $count 个文件'
+      : '$count ${count == 1 ? 'file' : 'files'} changed';
+  String dynamicRoomSandboxPromoted(int count) => isChinese
+      ? '主理人已合并沙箱变更（$count 个文件）'
+      : 'Assistant promoted sandbox changes ($count ${count == 1 ? 'file' : 'files'})';
+  String get dynamicRoomNativeActivity =>
+      isChinese ? '原生活动' : 'Native activity';
+  String get dynamicRoomActivityLoading =>
+      isChinese ? '正在加载原生活动…' : 'Loading native activity…';
+  String get dynamicRoomActivityEmpty =>
+      isChinese ? '暂无原生活动' : 'No native activity yet';
+  String get dynamicRoomActivityUnavailable =>
+      isChinese ? '原生活动不可用' : 'Native activity unavailable';
+  String get dynamicRoomActivityUnavailableDetail => isChinese
+      ? '当前宿主无法提供该次运行的原生活动树。'
+      : 'This host cannot provide the native activity tree for this run.';
+  String get dynamicRoomActivityFailed => isChinese
+      ? '无法加载原生活动，请重试。'
+      : 'Could not load native activity. Try again.';
+  String get dynamicRoomActivityLoadMoreFailed =>
+      isChinese ? '无法加载更多活动，请重试。' : 'Could not load more activity. Try again.';
+  String get dynamicRoomActivityLoadMore => isChinese ? '加载更多' : 'Load more';
+  String get dynamicRoomUsageUnknown => isChinese ? '用量未知' : 'Usage unknown';
+  String dynamicRoomCoverageLabel(String coverage) =>
+      switch (coverage.trim().toLowerCase()) {
+        'observed' => isChinese ? '已观测' : 'Observed',
+        'partial' => isChinese ? '部分覆盖' : 'Partial coverage',
+        'unverified' => isChinese ? '未验证' : 'Unverified',
+        'unsupported' => isChinese ? '不支持覆盖' : 'Coverage unsupported',
+        'unavailable' => isChinese ? '不可用' : 'Unavailable',
+        _ => isChinese ? '未知' : 'Unknown',
+      };
+  String dynamicRoomNodeStateLabel(String state) =>
+      switch (state.trim().toLowerCase()) {
+        'running' => isChinese ? '运行中' : 'Running',
+        'completed' => isChinese ? '已完成' : 'Completed',
+        'failed' => isChinese ? '失败' : 'Failed',
+        'cancelled' => isChinese ? '已取消' : 'Cancelled',
+        'interrupted' => isChinese ? '已中断' : 'Interrupted',
+        _ => isChinese ? '未知' : 'Unknown',
+      };
+  String dynamicRoomUsageField(String field, int count) => switch (field) {
+    'input' => isChinese ? '输入 $count' : 'Input $count',
+    'output' => isChinese ? '输出 $count' : 'Output $count',
+    'cacheRead' => isChinese ? '缓存读取 $count' : 'Cache read $count',
+    'cacheWrite' => isChinese ? '缓存写入 $count' : 'Cache write $count',
+    _ => '$field $count',
+  };
   String get noAuthorizedStrategies =>
       isChinese ? '没有已授权的策略' : 'No authorized strategies';
   String get exitStrategyMode => isChinese ? '退出策略模式' : 'Exit strategy mode';
@@ -620,7 +712,7 @@ extension LicoStringsLabels on LicoStrings {
       : 'At least one available Agent is required.';
   String get noGroupConversationsYet => isChinese ? '还没有群聊' : 'No groups yet';
   String groupConversationMemberCount(int count) =>
-      isChinese ? '$count 位成员' : '$count members';
+      isChinese ? '$count 位成员' : '$count ${count == 1 ? 'member' : 'members'}';
   String groupConversationMemberTag(int count) =>
       isChinese ? '$count 人' : '$count';
   String memberPresenceStatus(String name, String status) =>

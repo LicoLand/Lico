@@ -15,6 +15,7 @@ import 'package:licoup/src/frontend/shared/ui/messaging_desktop_tokens.dart';
 import 'package:licoup/src/frontend/shared/ui/agent_brand_icon.dart';
 import 'package:licoup/src/frontend/shared/ui/apple_control_metrics.dart';
 import 'package:licoup/src/frontend/shared/ui/apple_glass.dart';
+import 'package:licoup/src/frontend/shared/ui/apple_popup_select.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/conversation_visual_tokens.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
@@ -46,6 +47,7 @@ final class AcativaMultiCapsuleSection extends StatefulWidget {
     this.modelDisplayNames = const {},
     this.isRefreshingAgentCatalog,
     this.onAgentCatalogRequested,
+    this.onSourceCatalogRequested,
     this.onRenameRole,
     this.onDeleteRole,
   });
@@ -64,6 +66,11 @@ final class AcativaMultiCapsuleSection extends StatefulWidget {
   final ValueChanged<List<DailyConversationAgentAssignment>> onChanged;
   final bool Function(String agentId)? isRefreshingAgentCatalog;
   final ValueChanged<String>? onAgentCatalogRequested;
+
+  /// One declared runtime source's catalog was requested; forwarded to the
+  /// cascade so a source switch refreshes that source's live model list.
+  final void Function(String agentId, String sourceId)?
+  onSourceCatalogRequested;
 
   /// Role-level lifecycle actions. When either is present a compact overflow
   /// menu renders right beside the section title: renaming edits the role's
@@ -183,29 +190,6 @@ final class _AcativaMultiCapsuleSectionState
     _syncDraftLabelIntoField();
   }
 
-  DailyConversationAgentAssignment _draftWithConfirmDefaults(
-    DailyConversationAgentAssignment draft,
-  ) {
-    final agentId = draft.agentId.trim();
-    if (agentId.isEmpty) return draft;
-    final target = _targetById(agentId);
-    if (target == null) return draft;
-    var next = draft;
-    if (next.modelName.trim().isEmpty) {
-      final models = _modelCatalogs.forTarget(target).models;
-      next = next.copyWith(modelName: models.isEmpty ? '' : models.first);
-    }
-    if (next.reasoningEffort.trim().isEmpty) {
-      final efforts = _modelCatalogs
-          .forTarget(target)
-          .reasoningEfforts(next.modelName);
-      next = next.copyWith(
-        reasoningEffort: efforts.isEmpty ? '' : efforts.first,
-      );
-    }
-    return next;
-  }
-
   void _openPicker() {
     if (_expanded) return;
     setState(() {
@@ -213,9 +197,6 @@ final class _AcativaMultiCapsuleSectionState
       _draft = const DailyConversationAgentAssignment();
       _queryController.clear();
     });
-    if (widget.targets.isNotEmpty) {
-      widget.onAgentCatalogRequested?.call(widget.targets.first.target);
-    }
     _cascadePortalController.show();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
@@ -277,8 +258,7 @@ final class _AcativaMultiCapsuleSectionState
   void _confirmDraft() {
     final agentId = _draft.agentId.trim();
     if (agentId.isEmpty) return;
-    final resolved = _draftWithConfirmDefaults(_draft);
-    final entry = resolved.copyWith(id: _newAssignmentId(agentId));
+    final entry = _draft.copyWith(id: _newAssignmentId(agentId));
     widget.onChanged(List.unmodifiable([...widget.assignments, entry]));
     _closePicker();
   }
@@ -381,6 +361,7 @@ final class _AcativaMultiCapsuleSectionState
                 onDraftChanged: _setDraft,
                 isRefreshingAgentCatalog: widget.isRefreshingAgentCatalog,
                 onAgentCatalogRequested: widget.onAgentCatalogRequested,
+                onSourceCatalogRequested: widget.onSourceCatalogRequested,
               ),
             ),
           ),
@@ -678,6 +659,7 @@ final class AgentRuntimeAssignmentCascadeCards extends StatefulWidget {
     this.revealSelectionOnOpen = false,
     this.isRefreshingAgentCatalog,
     this.onAgentCatalogRequested,
+    this.onSourceCatalogRequested,
   });
 
   final String keyPrefix;
@@ -698,6 +680,11 @@ final class AgentRuntimeAssignmentCascadeCards extends StatefulWidget {
   final bool Function(String agentId)? isRefreshingAgentCatalog;
   final ValueChanged<String>? onAgentCatalogRequested;
 
+  /// One declared runtime source's catalog was requested (`desktop-app`,
+  /// `cli`, …); the host routes it to the native per-source probe.
+  final void Function(String agentId, String sourceId)?
+  onSourceCatalogRequested;
+
   @override
   State<AgentRuntimeAssignmentCascadeCards> createState() =>
       _AgentRuntimeAssignmentCascadeCardsState();
@@ -717,6 +704,7 @@ final class _AgentRuntimeAssignmentCascadeCardsState
   String? _fusionSidekick;
   final _modelCatalogs = AgentOrchestrationModelCatalogCache();
   final Set<String> _catalogRequestedAgentIds = <String>{};
+  final Set<String> _catalogRequestedSourceIds = <String>{};
   Timer? _dismissTimer;
   final TextEditingController _modelQueryController = TextEditingController();
   String _modelQuery = '';
@@ -746,14 +734,8 @@ final class _AgentRuntimeAssignmentCascadeCardsState
 
   void _onAgentEnter(String agentId) {
     _dismissTimer?.cancel();
-    // Hover must not spawn a fresh native catalog probe every pass: request
-    // only while the agent still lacks a natively-discovered model catalog,
-    // and only once per open cascade.
     if (_catalogRequestedAgentIds.add(agentId)) {
-      final target = _targetById(agentId);
-      if (target != null && !target.hasSelectedAgentModelCatalog) {
-        widget.onAgentCatalogRequested?.call(agentId);
-      }
+      widget.onAgentCatalogRequested?.call(agentId);
     }
     setState(() {
       _previewAgentId = agentId;
@@ -789,28 +771,89 @@ final class _AgentRuntimeAssignmentCascadeCardsState
 
   TargetCandidate? get _activeTarget => _targetById(_activeAgentId ?? '');
 
-  List<String> _modelsFor(TargetCandidate target) =>
-      _modelCatalogs.forTarget(target).models;
+  /// The runtime source the active draft binds to: the persisted id while the
+  /// scan still declares it, otherwise empty — the default highest-priority
+  /// healthy source. An unknown id never renders as a selectable source.
+  String _effectiveSourceId(
+    TargetCandidate target,
+    DailyConversationAgentAssignment draft,
+  ) {
+    final bound = draft.sourceId.trim();
+    if (bound.isNotEmpty &&
+        target.availableSources.any((source) => source.sourceId == bound)) {
+      return bound;
+    }
+    return '';
+  }
+
+  void _requestSourceCatalog(String agentId, String sourceId) {
+    if (!_catalogRequestedSourceIds.add('$agentId\u{0}$sourceId')) {
+      return;
+    }
+    widget.onSourceCatalogRequested?.call(agentId, sourceId);
+  }
+
+  /// Switching sources keeps a model the new catalog still offers and clears
+  /// the selection cleanly otherwise — never a silent fallback to the first
+  /// model. The check re-runs whenever the scanned candidate changes.
+  void _retainModelAcrossSources(TargetCandidate target) {
+    if (widget.draft.agentId != target.target) return;
+    final sourceId = _effectiveSourceId(target, widget.draft);
+    final model = widget.draft.modelName.trim();
+    if (model.isEmpty) return;
+    if (_modelCatalogs.forTarget(target, sourceId: sourceId).contains(model)) {
+      return;
+    }
+    widget.onDraftChanged(
+      widget.draft.copyWith(modelName: '', reasoningEffort: ''),
+    );
+  }
+
+  @override
+  void didUpdateWidget(AgentRuntimeAssignmentCascadeCards oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final target = _activeTarget;
+    if (target == null) return;
+    final had = oldWidget.targets
+        .where((candidate) => candidate.target == target.target)
+        .firstOrNull;
+    // A refreshed candidate lands with its own catalog object; only then is
+    // the retention rule re-evaluated, never on unrelated rebuilds.
+    if (had == null || !identical(had.modelCatalog, target.modelCatalog)) {
+      _retainModelAcrossSources(target);
+    }
+  }
+
+  List<String> _modelsFor(TargetCandidate target) => _modelCatalogs
+      .forTarget(target, sourceId: _effectiveSourceId(target, widget.draft))
+      .models;
 
   DailyConversationAgentAssignment _draftSeed(TargetCandidate target) {
     return DailyConversationAgentAssignment(agentId: target.target);
   }
 
   String _effectiveModel(TargetCandidate target) {
-    final models = _modelsFor(target);
+    final sourceId = _effectiveSourceId(target, widget.draft);
+    final models = _modelCatalogs.forTarget(target, sourceId: sourceId).models;
     if (models.isEmpty) return '';
     // A confirmed model (persisted or tapped) owns the reasoning-effort card;
     // hovering other models must not re-point it. Hover previews efforts only
     // while no model has been confirmed for the active agent yet.
     if (widget.draft.agentId == target.target) {
       final selected = widget.draft.modelName.trim();
-      if (_modelCatalogs.forTarget(target).contains(selected)) return selected;
+      if (_modelCatalogs
+          .forTarget(target, sourceId: sourceId)
+          .contains(selected)) {
+        return selected;
+      }
     }
     if (_hoveredModel != null &&
-        _modelCatalogs.forTarget(target).contains(_hoveredModel!)) {
+        _modelCatalogs
+            .forTarget(target, sourceId: sourceId)
+            .contains(_hoveredModel!)) {
       return _hoveredModel!;
     }
-    return models.first;
+    return '';
   }
 
   @override
@@ -818,18 +861,19 @@ final class _AgentRuntimeAssignmentCascadeCardsState
     final colors = context.licoColors;
     final strings = LicoStrings.of(context);
     final active = _activeTarget;
+    final activeSourceId = active == null
+        ? ''
+        : _effectiveSourceId(active, widget.draft);
     final modelCatalog = active == null
         ? null
-        : _modelCatalogs.forTarget(active);
+        : _modelCatalogs.forTarget(active, sourceId: activeSourceId);
     final refreshing =
         active != null &&
         widget.isRefreshingAgentCatalog?.call(active.target) == true;
     // Opening the cascade already shows the active agent's model column;
     // an undiscovered catalog must start loading immediately rather than
     // after the first hover pass.
-    if (active != null &&
-        !active.hasSelectedAgentModelCatalog &&
-        _catalogRequestedAgentIds.add(active.target)) {
+    if (active != null && _catalogRequestedAgentIds.add(active.target)) {
       final requestedId = active.target;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -837,10 +881,29 @@ final class _AgentRuntimeAssignmentCascadeCardsState
         }
       });
     }
+    // A source the draft binds but whose catalog was never probed loads now,
+    // the same way an undiscovered default catalog does.
+    if (active != null &&
+        activeSourceId.isNotEmpty &&
+        _catalogRequestedSourceIds.add(
+          '${active.target}\u{0}$activeSourceId',
+        )) {
+      final requestedId = active.target;
+      final requestedSource = activeSourceId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          widget.onSourceCatalogRequested?.call(requestedId, requestedSource);
+        }
+      });
+    }
     final effectiveModel = active == null ? '' : _effectiveModel(active);
-    final efforts = active == null || effectiveModel.isEmpty
+    // Reserve the effort column before selection so hovering a model cannot
+    // shift the cascade under the pointer. Previewing never binds a model.
+    final efforts = modelCatalog == null || modelCatalog.models.isEmpty
         ? const <String>[]
-        : modelCatalog!.reasoningEfforts(effectiveModel);
+        : effectiveModel.isEmpty
+        ? modelCatalog.allEfforts
+        : modelCatalog.reasoningEfforts(effectiveModel);
     final draftForActive = active == null
         ? const DailyConversationAgentAssignment()
         : (widget.draft.agentId == active.target
@@ -940,77 +1003,98 @@ final class _AgentRuntimeAssignmentCascadeCardsState
                 readabilityVeil: true,
                 child: SizedBox(
                   width: widget.modelCardWidth,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _modelSearchField(
-                        colors,
-                        strings,
-                        refreshing: refreshing,
-                      ),
-                      if (active.supportsFusion)
-                        _buildFusionSection(colors, active, draftForActive),
-                      // A refresh in flight never reads as a finished empty
-                      // discovery: the column spins until the native catalog
-                      // settles. Cached models stay visible and usable, with
-                      // only the compact spinner beside the search field.
-                      if (refreshing && modelCatalog!.models.isEmpty)
-                        Padding(
-                          key: Key('${widget.keyPrefix}-model-loading'),
-                          padding: const EdgeInsets.fromLTRB(12, 18, 12, 20),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Center(
-                                child: LicoLoadingIndicator(
-                                  size: 18,
-                                  strokeWidth: 2,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                strings.loadingModels,
-                                style: TextStyle(
-                                  color: colors.textMuted,
-                                  fontSize: 12.5,
-                                ),
-                              ),
-                            ],
+                  // The source switcher (pill or popup) takes its height from
+                  // the model list, so all three columns end at maxHeight.
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: widget.maxHeight),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Progressive disclosure: one install source renders no
+                        // control at all, two render a compact segmented pill,
+                        // three or more degrade to a popup select.
+                        if (active.availableSources.length > 1)
+                          _sourceSwitcher(
+                            colors,
+                            active,
+                            draftForActive,
+                            activeSourceId,
                           ),
-                        )
-                      else if (!(active.supportsFusion && _fusionMode))
-                        AgentRuntimeModelList(
-                          key: ValueKey(active.target),
-                          keyPrefix: widget.keyPrefix,
-                          agentId: active.target,
-                          catalog: modelCatalog!,
-                          query: _modelQuery,
-                          selectedModel: draftForActive.modelName,
-                          maxHeight: widget.maxHeight - 42,
-                          revealSelectionOnOpen: widget.revealSelectionOnOpen,
-                          emptyLabel: strings.noModelsFound,
-                          onModelEnter: (model) {
-                            _dismissTimer?.cancel();
-                            if (modelCatalog.contains(
-                                  draftForActive.modelName,
-                                ) ||
-                                _hoveredModel == model) {
-                              return;
-                            }
-                            setState(() => _hoveredModel = model);
-                          },
-                          onModelSelected: (model) {
-                            widget.onDraftChanged(
-                              draftForActive.copyWith(
-                                agentId: active.target,
-                                modelName: model,
-                                reasoningEffort: '',
-                              ),
-                            );
-                          },
+                        _modelSearchField(
+                          colors,
+                          strings,
+                          refreshing: refreshing,
                         ),
-                    ],
+                        if (active.supportsFusion)
+                          _buildFusionSection(colors, active, draftForActive),
+                        // A refresh in flight never reads as a finished empty
+                        // discovery: the column spins until the native catalog
+                        // settles. Cached models stay visible and usable, with
+                        // only the compact spinner beside the search field.
+                        if (refreshing && modelCatalog!.models.isEmpty)
+                          Padding(
+                            key: Key('${widget.keyPrefix}-model-loading'),
+                            padding: const EdgeInsets.fromLTRB(12, 18, 12, 20),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Center(
+                                  child: LicoLoadingIndicator(
+                                    size: 18,
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  strings.loadingModels,
+                                  style: TextStyle(
+                                    color: colors.textMuted,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (!(active.supportsFusion && _fusionMode))
+                          Flexible(
+                            child: AgentRuntimeModelList(
+                              key: ValueKey(active.target),
+                              keyPrefix: widget.keyPrefix,
+                              agentId: active.target,
+                              catalog: modelCatalog!,
+                              query: _modelQuery,
+                              selectedModel: draftForActive.modelName,
+                              maxHeight: widget.maxHeight - 42,
+                              revealSelectionOnOpen:
+                                  widget.revealSelectionOnOpen,
+                              emptyLabel: strings.noModelsFound,
+                              onModelEnter: (model) {
+                                _dismissTimer?.cancel();
+                                if (modelCatalog.contains(
+                                      draftForActive.modelName,
+                                    ) ||
+                                    _hoveredModel == model) {
+                                  return;
+                                }
+                                setState(() => _hoveredModel = model);
+                              },
+                              onModelSelected: (model) {
+                                widget.onDraftChanged(
+                                  draftForActive.copyWith(
+                                    agentId: active.target,
+                                    modelName: model,
+                                    reasoningEffort:
+                                        model == draftForActive.modelName
+                                        ? draftForActive.reasoningEffort
+                                        : '',
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1022,12 +1106,7 @@ final class _AgentRuntimeAssignmentCascadeCardsState
                   header: sectionHeader(strings.reasoningEffort),
                   children: [
                     for (final effort in efforts)
-                      _effortRow(
-                        active,
-                        effort,
-                        draftForActive,
-                        effectiveModel,
-                      ),
+                      _effortRow(active, effort, draftForActive),
                     if (widget.showFast)
                       _FastSwitchRow(
                         keyPrefix: widget.keyPrefix,
@@ -1036,9 +1115,6 @@ final class _AgentRuntimeAssignmentCascadeCardsState
                           widget.onDraftChanged(
                             draftForActive.copyWith(
                               agentId: active.target,
-                              modelName: draftForActive.modelName.isEmpty
-                                  ? effectiveModel
-                                  : draftForActive.modelName,
                               fast: fast,
                             ),
                           );
@@ -1068,7 +1144,9 @@ final class _AgentRuntimeAssignmentCascadeCardsState
       rowExtent: _rowExtent,
       onEnter: () => _onAgentEnter(target.target),
       onTap: () {
-        widget.onAgentCatalogRequested?.call(target.target);
+        if (_catalogRequestedAgentIds.add(target.target)) {
+          widget.onAgentCatalogRequested?.call(target.target);
+        }
         setState(_clearModelQuery);
         widget.onDraftChanged(_draftSeed(target));
       },
@@ -1081,7 +1159,6 @@ final class _AgentRuntimeAssignmentCascadeCardsState
     TargetCandidate active,
     String effort,
     DailyConversationAgentAssignment draftForActive,
-    String effectiveModel,
   ) {
     final strings = LicoStrings.of(context);
     final row = _CascadeOptionRow(
@@ -1093,14 +1170,17 @@ final class _AgentRuntimeAssignmentCascadeCardsState
         widget.onDraftChanged(
           draftForActive.copyWith(
             agentId: active.target,
-            modelName: draftForActive.modelName.isEmpty
-                ? effectiveModel
-                : draftForActive.modelName,
             reasoningEffort: effort,
           ),
         );
       },
     );
+    if (draftForActive.modelName.trim().isEmpty) {
+      return Tooltip(
+        message: strings.selectScannedModel,
+        child: IgnorePointer(child: Opacity(opacity: .65, child: row)),
+      );
+    }
     if (widget.revealSelectionOnOpen &&
         effort == draftForActive.reasoningEffort) {
       return KeyedSubtree(key: _revealKey('effort'), child: row);
@@ -1273,6 +1353,81 @@ final class _AgentRuntimeAssignmentCascadeCardsState
         ],
       ],
     );
+  }
+
+  /// The runtime-source switcher at the top of the model column: a segmented
+  /// pill for two sources, a compact popup for three or more. Labels carry
+  /// the declared name and the probed version, never a host path.
+  Widget _sourceSwitcher(
+    LicoThemeColors colors,
+    TargetCandidate active,
+    DailyConversationAgentAssignment draft,
+    String activeSourceId,
+  ) {
+    final sources = active.availableSources;
+    final selectedId = activeSourceId.isEmpty
+        ? sources.firstOrNull?.sourceId ?? ''
+        : activeSourceId;
+    String labelOf(TargetRuntimeSource source) {
+      final base = source.displayLabel;
+      final isBound = source.sourceId == selectedId;
+      return isBound ? base : base;
+    }
+
+    if (sources.length == 2) {
+      return Padding(
+        key: Key('${widget.keyPrefix}-source-switcher'),
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
+        child: SizedBox(
+          height: 24,
+          child: _SourceSegmentedPill(
+            keyPrefix: widget.keyPrefix,
+            sources: sources,
+            selectedId: selectedId,
+            onSelected: (source) => _switchSource(active, draft, source),
+          ),
+        ),
+      );
+    }
+    return Padding(
+      key: Key('${widget.keyPrefix}-source-switcher'),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
+      child: ApplePopupSelect<String>(
+        key: Key('${widget.keyPrefix}-source-select'),
+        value: selectedId,
+        dense: true,
+        options: [
+          for (final source in sources)
+            ApplePopupSelectOption<String>(
+              value: source.sourceId,
+              label: labelOf(source),
+            ),
+        ],
+        onChanged: (sourceId) {
+          final source = sources
+              .where((entry) => entry.sourceId == sourceId)
+              .firstOrNull;
+          if (source != null) _switchSource(active, draft, source);
+        },
+      ),
+    );
+  }
+
+  void _switchSource(
+    TargetCandidate active,
+    DailyConversationAgentAssignment draft,
+    TargetRuntimeSource source,
+  ) {
+    if (source.sourceId == _effectiveSourceId(active, draft)) return;
+    _dismissTimer?.cancel();
+    _clearModelQuery();
+    _hoveredModel = null;
+    // Bind the source first; the model either survives the refreshed catalog
+    // or the retention rule clears it once the probe lands.
+    widget.onDraftChanged(
+      draft.copyWith(agentId: active.target, sourceId: source.sourceId),
+    );
+    _requestSourceCatalog(active.target, source.sourceId);
   }
 
   Widget _modelSearchField(
@@ -1997,6 +2152,76 @@ final class _RenameRoleDialogState extends State<_RenameRoleDialog> {
           child: Text(strings.isChinese ? '存储' : 'Save'),
         ),
       ],
+    );
+  }
+}
+
+/// The two-source runtime switcher: one rounded container, equal flex
+/// segments, the selected one filled with the accent. Compact enough to sit
+/// between the column top and the model search field.
+final class _SourceSegmentedPill extends StatelessWidget {
+  const _SourceSegmentedPill({
+    required this.keyPrefix,
+    required this.sources,
+    required this.selectedId,
+    required this.onSelected,
+  });
+
+  final String keyPrefix;
+  final List<TargetRuntimeSource> sources;
+  final String selectedId;
+  final ValueChanged<TargetRuntimeSource> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.licoColors;
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: colors.line),
+      ),
+      child: Row(
+        children: [
+          for (final source in sources)
+            Expanded(
+              child: InkWell(
+                key: Key('$keyPrefix-source-${source.sourceId}'),
+                borderRadius: BorderRadius.circular(5),
+                onTap: () => onSelected(source),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 3,
+                    horizontal: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: source.sourceId == selectedId
+                        ? colors.accent
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(
+                    source.displayLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: source.sourceId == selectedId
+                          ? colors.textOnAccent
+                          : colors.textSecondary,
+                      fontSize: 11,
+                      fontWeight: source.sourceId == selectedId
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                      height: 1.0,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

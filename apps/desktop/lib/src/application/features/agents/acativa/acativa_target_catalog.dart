@@ -28,10 +28,7 @@ List<TargetCandidate> agentOrchestrationCommanderTargets(
 }
 
 List<String> agentOrchestrationCommanderModels(TargetCandidate target) {
-  final catalogModels = _modelNamesFromModelCatalog(target.modelCatalog);
-  return catalogModels.isNotEmpty
-      ? catalogModels
-      : _dedupe(_modelNamesFromMap(target.adapterCapabilities));
+  return _modelNamesFromModelCatalog(target.modelCatalog);
 }
 
 List<AgentOrchestrationModelGroup> agentOrchestrationCommanderModelGroups(
@@ -41,7 +38,7 @@ List<AgentOrchestrationModelGroup> agentOrchestrationCommanderModelGroups(
   if (models.isEmpty) return const [];
 
   final catalogEntryByModel = <String, Map<String, dynamic>>{};
-  for (final entry in _modelCatalogEntries(target.modelCatalog)) {
+  for (final entry in scannedCatalogModels(target.modelCatalog)) {
     for (final modelName in _modelNamesFromValue(entry)) {
       catalogEntryByModel.putIfAbsent(modelName, () => entry);
     }
@@ -91,7 +88,7 @@ String agentOrchestrationModelDisplayName(
 ) {
   final normalized = modelName.trim();
   if (normalized.isEmpty) return '';
-  for (final model in _modelCatalogEntries(target.modelCatalog)) {
+  for (final model in scannedCatalogModels(target.modelCatalog)) {
     if (_modelCatalogEntryMatchesName(model, normalized)) {
       final displayName = _modelDisplayNameFromValue(model);
       if (displayName.isNotEmpty) return displayName;
@@ -101,7 +98,7 @@ String agentOrchestrationModelDisplayName(
 }
 
 List<String> agentOrchestrationReasoningEffortsFor(TargetCandidate target) {
-  final catalogModels = _modelCatalogEntries(target.modelCatalog);
+  final catalogModels = scannedCatalogModels(target.modelCatalog);
   if (catalogModels.isNotEmpty) {
     return _dedupe(_reasoningEffortsFromModelCatalog(target.modelCatalog));
   }
@@ -112,7 +109,7 @@ List<String> agentOrchestrationReasoningEffortsForModel(
   TargetCandidate target,
   String modelName,
 ) {
-  final catalogModels = _modelCatalogEntries(target.modelCatalog);
+  final catalogModels = scannedCatalogModels(target.modelCatalog);
   if (catalogModels.isNotEmpty) {
     return _dedupe(
       _reasoningEffortsFromModelCatalog(
@@ -124,12 +121,12 @@ List<String> agentOrchestrationReasoningEffortsForModel(
   return agentOrchestrationReasoningEffortsFor(target);
 }
 
-/// Catalog-declared default reasoning effort for [modelName], or the first
-/// supported effort when the catalog omits an explicit default.
+/// A native display hint, not a user preference. Option order has no meaning.
 String agentOrchestrationDefaultReasoningEffortForModel(
   TargetCandidate target,
   String modelName,
 ) {
+  if (modelName.trim().isEmpty) return '';
   final efforts = agentOrchestrationReasoningEffortsForModel(target, modelName);
   if (efforts.isEmpty) return '';
   final fromCatalog = _defaultReasoningEffortFromModelCatalog(
@@ -139,7 +136,7 @@ String agentOrchestrationDefaultReasoningEffortForModel(
   if (fromCatalog.isNotEmpty && efforts.contains(fromCatalog)) {
     return fromCatalog;
   }
-  return efforts.first;
+  return '';
 }
 
 String _defaultReasoningEffortFromModelCatalog(
@@ -147,7 +144,7 @@ String _defaultReasoningEffortFromModelCatalog(
   required String modelName,
 }) {
   final normalizedModel = modelName.trim();
-  for (final map in _modelCatalogEntries(catalog)) {
+  for (final map in scannedCatalogModels(catalog)) {
     if (normalizedModel.isNotEmpty &&
         !_modelCatalogEntryMatchesName(map, normalizedModel)) {
       continue;
@@ -170,27 +167,9 @@ String defaultAgentOrchestrationCommanderAgentId(
   return commanders.isEmpty ? '' : commanders.first.target;
 }
 
-List<String> _modelNamesFromMap(Map<String, dynamic> source) {
-  final names = <String>[];
-  for (final key in const [
-    'models',
-    'supportedModels',
-    'supported_models',
-    'availableModels',
-    'available_models',
-    'modelOptions',
-    'model_options',
-    'modelProfiles',
-    'model_profiles',
-  ]) {
-    names.addAll(_modelNamesFromValue(source[key]));
-  }
-  return names;
-}
-
 List<String> _modelNamesFromModelCatalog(Map<String, dynamic> catalog) {
   return _dedupe([
-    for (final model in _modelCatalogEntries(catalog))
+    for (final model in scannedCatalogModels(catalog))
       ..._modelNamesFromValue(model),
   ]);
 }
@@ -201,7 +180,7 @@ List<String> _reasoningEffortsFromModelCatalog(
 }) {
   final normalizedModel = modelName.trim();
   final names = <String>[];
-  for (final map in _modelCatalogEntries(catalog)) {
+  for (final map in scannedCatalogModels(catalog)) {
     if (normalizedModel.isNotEmpty &&
         !_modelCatalogEntryMatchesName(map, normalizedModel)) {
       continue;
@@ -209,15 +188,6 @@ List<String> _reasoningEffortsFromModelCatalog(
     names.addAll(_reasoningEffortsFromMap(map));
   }
   return _dedupe(names);
-}
-
-List<Map<String, dynamic>> _modelCatalogEntries(Map<String, dynamic> catalog) {
-  final models = catalog['models'];
-  if (models is! Iterable) return const [];
-  return List.unmodifiable([
-    for (final model in models)
-      if (model is Map) Map<String, dynamic>.from(model),
-  ]);
 }
 
 List<String> _reasoningEffortsFromMap(Map<String, dynamic> source) {

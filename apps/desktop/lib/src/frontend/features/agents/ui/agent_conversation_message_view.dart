@@ -206,6 +206,8 @@ class AgentConversationMessageListState
     final timelineItems = buildConversationTimelineItems(
       messages,
       sessionIdentity,
+      historyTruncated: session?.historyTruncated ?? false,
+      messageTreeTruncated: session?.messageTreeTruncated ?? false,
     ).reversed.toList(growable: false);
     final artifacts = session?.artifacts ?? const <AgentSemanticArtifactRef>[];
     final hasDiagnostics = session?.hasDiagnostics ?? false;
@@ -578,6 +580,9 @@ class AgentConversationMessageListState
         ConversationFailureNotice(message: message, target: widget.target),
       ConversationNoticeTimelineItem(:final message) => ConversationNotice(
         message: message,
+        conversationId: widget.session == null
+            ? ''
+            : messagingDetailsConversationId(widget.session!),
       ),
       ConversationTruncationTimelineItem(
         :final historyTruncated,
@@ -903,6 +908,8 @@ List<AgentConversationMessage> _convergeTurnReadbackOperations(
       cardType: message.cardType,
       cardTitle: message.cardTitle,
       cardSubtitle: message.cardSubtitle,
+      workcard: message.workcard,
+      prismRunId: message.prismRunId,
       collapsed: message.collapsed,
       providerSummary: message.providerSummary,
       stableIdentity: '$turnKey-process-$operationIndex',

@@ -321,6 +321,7 @@ final class _FixtureAgentService extends AgentService {
   Future<TargetScanBatch> scanTargetsBatch(
     List<String> targetIds, {
     bool enableAgentCliModelLookup = false,
+    String modelCatalogSourceId = '',
   }) async => TargetScanBatch([
     for (final targetId in targetIds)
       TargetScanSlot(

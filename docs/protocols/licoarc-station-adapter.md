@@ -4,7 +4,7 @@ English (normative) ·
 [简体中文](licoarc-station-adapter.zh-CN.md) ·
 [Protocol index](README.md)
 
-The [current Devices preview](../STATUS.md) uses `licoarc-client` and the
+The current Devices preview uses `licoarc-client` and the
 candidate `licoarc.mailbox.v1` subprotocol with an explicitly configured
 `BadTower.js` station. This document records the *earlier* `licoarc.relay.v1`
 adapter and its bounded local exchange with a BadTower candidate. Its five-field

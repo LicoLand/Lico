@@ -6,14 +6,7 @@
 | **架构主文档** | [docs/architecture/README.zh-CN.md](README.zh-CN.md) | 四层顶层客户端架构与总览 |
 | **Rust 基础设施层** | [RUST-INFRASTRUCTURE-LAYER.zh-CN.md](RUST-INFRASTRUCTURE-LAYER.zh-CN.md) | 数据库、动态配置、密钥管理、网络与 PTY 规范 |
 | **智能体适配器** | [AGENT-ADAPTERS-ARCHITECTURE.zh-CN.md](AGENT-ADAPTERS-ARCHITECTURE.zh-CN.md) | 12 驱动分类、标准与私有协议归一化 |
-| **桥接协议规范** | [CLIENT-NATIVE-INTERACTION.md](CLIENT-NATIVE-INTERACTION.md) | 前后端 RPC / FFI 协议格式与帧规范 |
-| **产品定义** | [PRODUCT.zh-CN.md](../../PRODUCT.zh-CN.md) | 长期「一个 Conversation」产品目标与理念 |
-
-在 LicoUp 中，**Conversation（智能体对话）被正式确立为一个端到端的垂直业务架构（End-to-End Vertical Architecture Slice）**，而非仅仅局限于 Rust 内部的一个孤立模块。它自上而下纵向贯穿四个水平架构层级，连接用户交互、通信协议、领域状态机、基础设施与底层操作系统。
-
-本文档完整定义智能体对话的**垂直四层分解、前后端双向绑定模型、单聊基石与群聊协同封装、Profile 抽象、严格状态机驱动、进度同步反射及端到端生命周期时序**。
-
----
+| **桥接协议规范** | [CLIENT-NATIVE-INTERACTION.md](CLIENT-NATIVE-INTERACTION.md) | 前后端 JSON-RPC 协议格式与帧规范 |
 
 ## 1. 垂直切片全景架构
 
@@ -48,7 +41,6 @@ flowchart TB
     subgraph TIER2["【第 2 层】Bridging Contract 桥接协议层 (Contract Layer)"]
         direction LR
         RPC_DESK["桌面端 JSON-RPC<br/>(2.0，经 stdio 传输)"]:::box
-        RPC_MOBILE["移动端 C-ABI FFI<br/>(Platform Bridges 命令)"]:::box
         RPC_OBSERVER["双向 Observer 事件流<br/>(实时 Parts · 状态机步进)"]:::box
     end
 
@@ -92,9 +84,7 @@ flowchart TB
 
     %% 层与层之间的连接
     UI_CTRL ==>|"① 下行用户行为"| RPC_DESK
-    UI_CTRL ==>|"① 移动端调用"| RPC_MOBILE
     RPC_DESK ==>|"② 传递 (Principal+Profile+Event)"| D_INGEST
-    RPC_MOBILE ==>|"② 传递 (Principal+Profile+Event)"| D_INGEST
 
     I_PTY ==>|"③ 系统 PTY 挂接"| N_PTY
     I_PTY ==>|"③ 进程监督"| N_PROC
@@ -110,121 +100,29 @@ flowchart TB
     class TIER4 t4;
 ```
 
----
+## 2. 房间操作
 
-## 2. L1-L5 五层目标架构 (Target Architecture)
+桌面端通过已有原生连接调用 `client.conversation.execute`。
+`conversation.room.roster` 返回 `specialists`，包含 `agentId`、`displayName`、`status` 和模型 ID。
+Prism 沿用保留 ID `lico-group-default`。输入框合并已发现的本机目标和房间名册。
+后台刷新原生模型目录时仍可使用缓存，但不会自动选中首个模型。
 
-当多个独立合成器争夺同一状态（如回合是否结束、当前进度前缀、是否正在等待用户交互）的写权限时，**权威分裂**会导致对话流程中断。目标架构引入 5 个专属层，每层独占特定产物的生产权威：
+在输入框选择 `@` 专员后，`conversation.message.post` 携带 `mentions` 条目，
+包含 `agentId`、`displayName` 和可选的 `model`、`reasoningEffort`。客户端只对已保存事件调用一次
+`conversation.dispatch.after-post`，不会再调用独立的程序化接口 `conversation.room.summon`。
 
-```mermaid
-flowchart TB
-    classDef l5 fill:#e7f5ff,stroke:#1971c2,stroke-width:2px,color:#0c4a6e;
-    classDef l4 fill:#fff4e6,stroke:#e8590c,stroke-width:2px,color:#7c2d12;
-    classDef l3 fill:#f3f0ff,stroke:#6741d9,stroke-width:2px,color:#3b0764;
-    classDef l2 fill:#ebfbee,stroke:#2b8a3e,stroke-width:2px,color:#1e3a1f;
-    classDef l1 fill:#fff5f5,stroke:#c92a2a,stroke-width:2px,color:#7c2d12;
-    classDef box fill:#ffffff,stroke:#adb5bd,stroke-width:1.5px,color:#212529;
+`conversation.room.blackboard.read` 返回房间黑板内容、版本和作者。房主通过
+`conversation.room.blackboard.write` 提交 `expectedRevision`、`authorMembershipId` 和
+`content`（最多 32 KiB UTF-8）或 `clear: true`。发生版本冲突时先保留草稿，由用户选择刷新。
 
-    subgraph L5_LAYER["L5: Flutter 证据消费归一层"]
-        direction LR
-        L5_P1["消除双枚举<br/>(单一 ConversationTurnProcessState)"]:::box
-        L5_P2["单一 terminalTransition<br/>消费点"]:::box
-        L5_P3["严禁：Dart 不得<br/>自造 Dispatch 事件"]:::box
-    end
+## 3. 席位与事件投影
 
-    subgraph L4_LAYER["L4: 连续性与会话身份层"]
-        direction LR
-        L4_P1["Exact Resume 校验<br/>(不匹配则 fail-closed)"]:::box
-        L4_P2["AwaitSession 协商隔离<br/>(禁止提前活动注册)"]:::box
-        L4_P3["诚实 In-flight 声明<br/>(崩溃 = interrupted 非 running)"]:::box
-    end
-
-    subgraph L3_LAYER["L3: 传输与进程监督层"]
-        direction LR
-        L3_P1["统一 ControlDisposition<br/>(Accepted / NoActiveTurn /<br/>SessionUnavailable / Unsupported)"]:::box
-        L3_P2["DispatchDeadlinePolicy<br/>(替代硬编码 120s)"]:::box
-        L3_P3["统一行/帧读取器<br/>与进程监督阶梯"]:::box
-    end
-
-    subgraph L2_LAYER["L2: 交互路由与终态结算层"]
-        direction LR
-        L2_P1["统一 Park-and-Wait<br/>(替代 4 份分散的等待循环)"]:::box
-        L2_P2["终态 Fail-closed<br/>结算未决交互"]:::box
-        L2_P3["激活 WaitingForHuman<br/>SQLite 写入路径"]:::box
-    end
-
-    subgraph L1_LAYER["L1: 报文解析与终态仲裁层"]
-        direction LR
-        L1_P1["TurnSettlementArbiter<br/>(唯一完成权威)"]:::box
-        L1_P2["扩展 Transition 词汇表<br/>(ApprovalRequest / Usage / Progress)"]:::box
-        L1_P3["Cancelled 与 Failed<br/>终态彻底分离"]:::box
-    end
-
-    L5_LAYER ==>|"消费规范证据"| L4_LAYER
-    L4_LAYER ==>|"会话绑定证明"| L3_LAYER
-    L3_LAYER ==>|"原始帧 (唯一边界)"| L1_LAYER
-    L1_LAYER ==>|"InteractionRequested"| L2_LAYER
-    L2_LAYER -.->|"审批响应回注"| L3_LAYER
-
-    class L5_LAYER l5;
-    class L4_LAYER l4;
-    class L3_LAYER l3;
-    class L2_LAYER l2;
-    class L1_LAYER l1;
-```
-
-| 层 | 独占产物 | 设计原则 |
-|:---|:---|:---|
-| **L5** Flutter 证据消费归一 | 单一 `terminalTransition` 消费；统一状态枚举 | 前端仅消费后端产出的规范证据，严禁自行推导或合成任何生命周期事实 |
-| **L4** 连续性与会话身份 | `RuntimeBinding` 真值；未校验时返回 `UnverifiedBinding` | 会话恢复必须经过真实原生身份校验，未经校验的绑定严禁报告为已绑定 |
-| **L3** 传输与进程监督 | `ControlDisposition`; `DeadlinePolicy`; 监督阶梯 | 传输层仅负责帧边界与进程生命周期，严禁在传输层内嵌入业务语义判定 |
-| **L2** 交互路由与终态结算 | `WaitingForHuman` + 一次性 Token；fail-closed 结算 | 轮次终结时必须以 fail-closed 方式结算所有未决交互，严禁遗弃挂起状态 |
-| **L1** 报文解析与终态仲裁 | `TurnOutcome`；扩展 `Transition` 词汇表 | 轮次完成判定必须基于协议显式终结信号，严禁以静默推断或缺省超时替代 |
-
----
-
-## 3. 九个独占合成器规范 (One Product, One Authority)
-
-核心设计不变量：**对话管道中的每一个可观测产物，必须且只能由一个合成器独占生产**。任何两条代码路径都不允许竞争判定同一真值。
-
-```mermaid
-flowchart TD
-    classDef synth fill:#ffffff,stroke:#1971c2,stroke-width:2px,color:#0c4a6e;
-    classDef input fill:#f8f9fa,stroke:#868e96,stroke-width:1px,color:#495057;
-    classDef output fill:#ebfbee,stroke:#2b8a3e,stroke-width:2px,color:#1e3a1f,font-weight:bold;
-
-    HE["Human Event<br/>(已定稿事实)"]:::input
-    DOOR["调度门<br/>(准入计划)"]:::input
-
-    HE --> DOOR
-    DOOR --> S4["④ 身份登记<br/>RuntimeBinding 真值"]:::synth
-    S4 --> S6["⑥ 准入投影<br/>Composer 交互状态"]:::synth
-    S4 --> S7["⑦ 帧传输层<br/>标准帧 + EOF"]:::synth
-    S7 --> S2["② 流式解析入口<br/>直播 Transition 流"]:::synth
-    S2 -->|"Transition::Control"| S3["③ 交互门<br/>WaitingForHuman + Token"]:::synth
-    S2 --> PT["PersistentTurn<br/>游标 EventParts"]:::input
-    S2 --> S1["① 回合完成权威<br/>TurnOutcome"]:::synth
-    S7 --> S1
-    S1 --> CANON["Canonical 定稿<br/>Dispatch 终态 + Event 完成"]:::output
-
-    S5["⑤ 活动回合控制面<br/>ControlDisposition"]:::synth -.->|"Cancel / Steer"| S4
-    S8["⑧ 跟进策略<br/>忙时输入处理"]:::synth -.->|"Steer vs 排队 vs 拒绝"| DOOR
-    S9["⑨ 能力真值<br/>动态能力矩阵"]:::synth -.->|"实测能力"| S6
-```
-
-| # | 合成器 | 独占产物 | 合成规则 | 设计原则 |
-|:---|:---|:---|:---|:---|
-| **①** | 回合完成权威 | `TurnOutcome ∈ {still-open, completed, failed, cancelled}` | 协议终结 × 传输 EOF × 取消确认 × 显式 deadline | 完成判定必须基于协议显式终结信号合成，不得以静默推断或缺省策略替代 |
-| **②** | 流式解析入口 | 直播 `Transition` 流 + 游标 `EventPart` | Driver 字节 → Adapter Parser → 唯一发射器 → `PersistentTurn` | 直播与终态必须共享同一条 Transition 流，不得存在分裂的两套解析故事 |
-| **③** | 交互门 | `TurnState::WaitingForHuman` + 一次性不透明 Token（无时钟过期） | 拦截 `Control` 动作，挂起回合保持 `still-open`；凭合法 Token 应答后恢复 | 未决交互不得被任何外部超时强行关闭，必须等待用户显式响应或轮次终结时 fail-closed 结算 |
-| **④** | 身份登记 | `RuntimeBinding`（conversationId × membershipId × dispatchId ↔ adapter-private session） | 全键精确比对 control/steer/attach | 会话身份不得折叠或部分匹配，所有控制操作必须经过完整键校验 |
-| **⑤** | 活动回合控制面 | `ControlDisposition ∈ {accepted, no-active-turn, unknown-session, unsupported, transport-unavailable}` | 接收 Cancel → 写入 `cancel-requested` → 等待完成权威收口 | 控制操作结果必须返回精确的处置类型，不得将不同失败原因折叠为同一错误 |
-| **⑥** | 准入投影 | Composer 交互状态（`CanSend \| ReadOnlyLoading \| CanSteer`） | `open` 仅产生 `Prepared`（未绑定）；`send` 校验身份后产出 `Bound` | 准入状态必须反映真实绑定进度，不得将未校验的准备态报告为已绑定 |
-| **⑦** | 帧传输层 | 标准帧 + EOF + 超限信号 | 从 Stdio/HTTP 字节流解出帧 | 传输层仅负责帧边界提取，不得混入有状态的业务语义解析 |
-| **⑧** | 跟进策略 | 忙时输入处理（原生 Steer vs DirectTurn 排队 vs 拒绝） | 由适配器能力真值 + 当前 turn 状态决定 | 用户在轮次执行期间的输入必须有明确的处置路径，不得静默丢弃 |
-| **⑨** | 能力真值 | 动态能力矩阵 | 依据控制面、解析器、Resume 实测生成 | 能力声明必须基于运行时实测结果，不得依赖静态配置猜测 |
-
----
+规范事件的 `metadata` 分片区分 `dynamic-room.summon`、`dynamic-room.specialist-turn`
+和 `dynamic-room.sandbox.promoted`。按专员和传唤 ID 匹配任务。正在运行、等待确认的回合或
+未结束的传唤保留席位，空闲的参与者归入「曾参与」。幕后输出不进入时间线。
+发言只产生一轮署名答复，下一条未点名的普通消息默认由已启用的主理人接收。
+工位卡收起执行输出，显示状态、请示和改动摘要。回合失败时显示结构化错误消息或代码。
+合并通知按 `promotedFiles` 统计文件数。客户端根据事件字段生成本地化文案。
 
 ## 4. 垂直四层逐层架构分解
 
@@ -246,7 +144,6 @@ Conversation 作为一个垂直业务切片，在水平四层中均有明确的�
 ### ② 第 2 层：Bridging Contract 桥接协议层（Contract Layer）
 - **通信通道**：
   - 桌面端：经 stdio 传输的 JSON-RPC 2.0 方法调用；
-  - 移动端：C-ABI 跨语言内存安全 FFI 命令。
 - **数据穿透保证**：
   - 完整透传 `(Principal + Profile + Event)` 强类型数据载荷；
   - 建立双向 Observer 事件流通道，实时回传后端状态机步进、增量文本与终态证据。
@@ -266,7 +163,6 @@ Conversation 作为一个垂直业务切片，在水平四层中均有明确的�
   - 管理工具调用审批 Token 挂起与 Fail-Closed 结算。
 - **Rust 基础设施底层支持**：
   - `ConversationStore`（SQLite WAL）：唯一持久化读写规范 Conversation 历史与 EventPart；
-  - `ProviderHistoryAccess`（服务商中立核心边界）：仅通过服务商授权读取服务商管理的保留历史，并投影到客户端，不替代规范存储；
   - `DynamicConfig`：动态加载 Agent 扫描路径与自定义运行时环境；
   - `SecretCustody`：统一会话密钥管理；
   - `NetworkTransport` & `PTY/TTY`：流式 HTTP 接收与虚拟终端交互。
@@ -293,14 +189,13 @@ Conversation 作为一个垂直业务切片，在水平四层中均有明确的�
 | 架构分层 | 核心职责 | 数据与控制边界原则 |
 |:---|:---|:---|
 | **前端外观与应用层**<br>(Presentation Layer) | 1. 捕获用户键盘、手势与表单输入；<br>2. 前端交互状态防抖与锁（如发送期间锁住输入框、清空草稿）；<br>3. 将用户行为打包为 Dart 强类型请求；<br>4. 监听后端 Observer 事件流并响应式更新过程黑板与气泡；<br>5. 渲染安全摘要与一次性交互审批卡片。 | **状态镜像原则**：作为后端状态机的呈现镜像，完全基于后端推流的规范证据更新 UI；不持有本地 SQLite 副本，不自行推导或伪造生命周期事实。 |
-| **桥接协议层**<br>(Contract Layer) | 1. 结构化 JSON-RPC 方法帧双向编码与解码；<br>2. 跨进程（stdio）与跨语言（FFI）边界内存安全传递；<br>3. 方法调用超时与通道断开的类型化错误保护。 | **无状态通道原则**：作为纯净的数据传输通道，透传类型化请求与事件流，不承载有状态业务逻辑。 |
-| **Rust 领域与基础设施层**<br>(Functional Core & Infra) | 1. 规范 Conversation 事实的独占持久化权威（SQLite/WAL 唯一读写方）；<br>2. 独占调度门准入权（解析 `@mention`、群策略与 Membership）；<br>3. 独占生命周期裁决权（L1 统一完成谓词与终态仲裁）；<br>4. 独占进程生命周期管理（启动、输入管道、Grace Period 监督、SIGTERM/KILL）；<br>5. 维护交互路由（一次性 Token 挂起与 Fail-Closed 结算）。 | **事实权威原则**：作为规范 Conversation 事实的唯一权威源。服务商管理的历史仍是经授权的外部来源，不能静默合并进该权威；所有向前端暴露的规范事件均具备不可变持久化事实依据，并严格保证 Exact Resume 会话身份一致性。 |
+| **桥接协议层**<br>(Contract Layer) | 1. 结构化 JSON-RPC 方法帧双向编码与解码；<br>2. 管理 stdio 分帧及请求关联；<br>3. 方法调用超时与通道断开的类型化错误保护。 | **无状态通道原则**：作为纯净的数据传输通道，透传类型化请求与事件流，不承载有状态业务逻辑。 |
+| **Rust 领域与基础设施层**<br>(Functional Core & Infra) | 1. 规范 Conversation 事实的独占持久化权威（SQLite/WAL 唯一读写方）；<br>2. 独占调度门准入权（解析 `@mention`、群策略与 Membership）；<br>3. 独占生命周期裁决权（L1 统一完成谓词与终态仲裁）；<br>4. 独占进程生命周期管理（启动、输入管道、Grace Period 监督、SIGTERM/KILL）；<br>5. 维护交互路由（一次性 Token 挂起与 Fail-Closed 结算）。 | **事实权威原则**：作为规范 Conversation 事实的唯一权威源。所有向前端暴露的规范事件均具备不可变持久化事实依据，并严格保证 Exact Resume 会话身份一致性。 |
 
 ---
 
 ## 6. 单聊独立入口与群聊协同编排架构 (Direct Chat & Group Orchestration)
 
-在产品与领域架构设计上：
 1. **单聊（Direct Chat）直接面向用户开放**：提供沉浸式的一对一智能体交互工作区（独立模型参数、单 Agent 提示词与直连会话状态机）；
 2. **群聊（Group Chat）同样直接面向用户开放**：提供多人与多智能体协作工作区（成员列表、@补全、策略图绑定与 Assistant 卡片）；
 3. **架构底层复用关系**：**单聊是底层执行引擎的核心原子基石，群聊是在多个底层单聊执行管道之上的「多方协同与编排封装层」**。
@@ -425,7 +320,7 @@ sequenceDiagram
 
 - **全链路贯穿能力**：
   - **前端**：具备完整的展示、编辑与回显能力（支持头像、显示名、上下文偏好、安全级别）；
-  - **协议层**：作为结构化字段无损穿透 RPC / FFI 边界；
+  - **协议层**：作为结构化字段无损穿透 JSON-RPC 边界；
   - **后端**：由 Rust 领域承接层接纳，作为状态机驱动底层 Agent 执行的输入依据。
 
 ---
@@ -619,32 +514,6 @@ Conversation、导出及 MCP/协议契约均不变，结果不包含运行路径
 最新 20 条事件，向前滚动时每次读取更早 20 条；精确任务卡片锚点读取与这个连续分页
 窗口独立。
 
-规范 Conversation 历史仍由 LicoUp 本地的 `ConversationStore` 持有。服务商管理的
-云端历史是另一条保留对象来源，只有在取得服务商授权后，才可以投影到会话体验中。
-
-边界固定如下：
-
-1. 服务商授权后，服务商管理的保留历史默认可读。默认历史读取不会调用恢复密钥。
-2. 服务商管理历史的客户端加密必须显式选择，不会静默改变默认可读路径。
-3. 历史恢复会还原在授权范围内仍然可用的全部保留对象。服务商访问规则继续生效；恢复
-   不能绕过访问控制，也不能重新创建缺失、删除、过期或其他不可用的对象。
-4. 身份恢复材料单独认证，且永远不会锁住默认读取。替换设备恢复会准备身份权威与完整
-   可用历史，并交给调用方一次性原子提交；仅有身份材料不能重新创建缺失历史。
-5. LicoUp 不会通过通讯站路由或存储这些历史。恶意通讯站始终位于历史路径之外；这条
-   路径不作强制公证或端点证据承诺。
-
-```mermaid
-flowchart LR
-    U["用户"] --> A["服务商授权"]
-    A --> H["服务商管理的保留历史"]
-    H --> L["LicoUp 本地投影"]
-    R["历史恢复"] --> H
-    E["显式客户端加密"] -.-> H
-    I["身份恢复"] -.-> K["端点身份与密钥"]
-    S["恶意通讯站<br/>仅运输"]
-```
-
-
 ## 13. 本地执行过程查看
 
 `agent.conversation.execution` 是单次执行的本地只读流，要求精确的
@@ -698,14 +567,3 @@ host 重启或 registry 淘汰后仍可读取。若保留的非终态 dispatch �
 assistant 消息，也不是第二套生命周期权威。思考或工具记录不算首段回复正文。
 真实回复文字或终态结束等待。视觉与搜索交互由
 [设计系统](../functionality/DESIGN-SYSTEM.md#conversation-loading-and-hierarchy) 定义。
-
-## Peer 消息身份边界
-
-已接受的端点会话目标区分原始消息身份、作者、代表主体、来源端点、转发者和本地顺序。
-传输收讫、端点收讫、应用接纳、已读及约定验收不能互换。编辑/删除引用因果来源及修订，
-同步和恢复不得复活删除内容，也不能使转发者取得原作者权限。
-
-通信历史可合并，不代表执行权限、预算准入和撤权可最终一致；它们仍由既有属主裁决。
-[工作流控制](ASSISTANT-WORKFLOW-CONTROL.zh-CN.md) 拥有效果接纳，
-[安全边界](SECURITY-AND-DATA-BOUNDARY.zh-CN.md) 拥有撤权后的结果结算。
-端点集成须验证这些区分，本地消息可用不能代替其证明。

@@ -21,6 +21,7 @@ class CanonicalGroupConversationSidebar extends StatelessWidget {
     required this.selectedConversationId,
     required this.onSelect,
     required this.onCreate,
+    this.activeGroupSeats = 0,
     this.highlightedChildConversationId = '',
     this.targets = const <TargetCandidate>[],
   });
@@ -29,6 +30,7 @@ class CanonicalGroupConversationSidebar extends StatelessWidget {
   final String selectedConversationId;
   final ValueChanged<String> onSelect;
   final VoidCallback onCreate;
+  final int activeGroupSeats;
   final String highlightedChildConversationId;
   final List<TargetCandidate> targets;
 
@@ -82,6 +84,9 @@ class CanonicalGroupConversationSidebar extends StatelessWidget {
           for (final conversation in conversations.take(3)) ...[
             _CanonicalGroupSidebarRow(
               conversation: conversation,
+              activeSeats: conversation.id == selectedConversationId
+                  ? activeGroupSeats
+                  : 0,
               selected: conversation.id == selectedConversationId,
               targets: targets,
               onTap: () => onSelect(conversation.id),
@@ -219,12 +224,14 @@ ContinuousAssistantTaskView _childTaskView(
 class _CanonicalGroupSidebarRow extends StatelessWidget {
   const _CanonicalGroupSidebarRow({
     required this.conversation,
+    required this.activeSeats,
     required this.selected,
     required this.onTap,
     this.targets = const <TargetCandidate>[],
   });
 
   final ClientConversationSummary conversation;
+  final int activeSeats;
   final bool selected;
   final VoidCallback onTap;
   final List<TargetCandidate> targets;
@@ -234,6 +241,10 @@ class _CanonicalGroupSidebarRow extends StatelessWidget {
     final strings = LicoStrings.of(context);
     final colors = context.licoColors;
     final ramp = LicoListTypeRamp.of(context);
+    final count = resolveCanonicalGroupSummaryMemberCount(
+      conversation,
+      targets,
+    );
     final title = conversation.title.trim().isEmpty
         ? strings.groupConversation
         : conversation.title.trim();
@@ -292,12 +303,13 @@ class _CanonicalGroupSidebarRow extends StatelessWidget {
                                   ),
                         ),
                         Text(
-                          strings.groupConversationMemberCount(
-                            resolveCanonicalGroupSummaryMemberCount(
-                              conversation,
-                              targets,
-                            ),
-                          ),
+                          activeSeats > 0
+                              ? strings.dynamicRoomActiveStage(activeSeats)
+                              : count > 2
+                              ? strings.groupConversationMemberCount(count)
+                              : strings.dynamicRoomSidebarSubtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style:
                               (selected &&
                                           !LicoSelectionLight.isStarlight(

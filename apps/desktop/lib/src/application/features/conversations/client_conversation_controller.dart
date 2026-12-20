@@ -11,9 +11,12 @@ import 'package:licoup/src/contracts/client_memory_diagnostics.dart';
 import 'package:licoup/src/contracts/agent_conversation_attachment.dart';
 import 'package:licoup/src/contracts/client_conversation_models.dart';
 import 'package:licoup/src/contracts/generated/conversation.g.dart';
+import 'package:licoup/src/contracts/prism_tree.dart';
 import 'package:licoup/src/contracts/problem_codes/problem_codes.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
 import 'package:licoup/src/platform/native_client/native_rpc_priority.dart';
+
+enum _Startup { pending, unavailable, listed, ready }
 
 final class ClientConversationController extends ApplicationStateOwner {
   ClientConversationController({
@@ -21,6 +24,7 @@ final class ClientConversationController extends ApplicationStateOwner {
     ClientConversationService? service,
     void Function(String conversationId)? onSelectionChanged,
     void Function(ClientConversation conversation)? onSnapshotApplied,
+    void Function(String conversationId, int count)? onUserPost,
     bool Function(Map<String, dynamic> notice)? completionNoticePublisher,
     ClientMemoryDiagnosticJournal? memoryJournal,
     Duration? pendingNoticePollInterval,
@@ -28,6 +32,7 @@ final class ClientConversationController extends ApplicationStateOwner {
   }) : _service = service ?? ClientConversationService(native: native),
        _onSelectionChanged = onSelectionChanged,
        _onSnapshotApplied = onSnapshotApplied,
+       _onUserPost = onUserPost,
        _completionNoticePublisher = completionNoticePublisher,
        _memoryJournal = memoryJournal,
        _pendingNoticePollInterval =
@@ -48,6 +53,7 @@ final class ClientConversationController extends ApplicationStateOwner {
   final ClientConversationService _service;
   final void Function(String conversationId)? _onSelectionChanged;
   final void Function(ClientConversation conversation)? _onSnapshotApplied;
+  final void Function(String conversationId, int count)? _onUserPost;
   final bool Function(Map<String, dynamic> notice)? _completionNoticePublisher;
   final ClientMemoryDiagnosticJournal? _memoryJournal;
   final Duration _pendingNoticePollInterval;
@@ -59,7 +65,7 @@ final class ClientConversationController extends ApplicationStateOwner {
   bool _flushingCompletionNoticeAcks = false;
   final Set<String> _pendingAckNotificationIds = <String>{};
 
-  bool _initialized = false;
+  _Startup _startup = _Startup.pending;
   bool _disposed = false;
   Future<void>? _initialization;
   bool _loading = false;
@@ -378,10 +384,13 @@ final class ClientConversationController extends ApplicationStateOwner {
   void _startActivityEchoPoll() {
     _activityEchoTimer?.cancel();
     if (_disposed) return;
-    _activityEchoTimer = Timer.periodic(_activityEchoInterval, (_) {
-      unawaited(pollSelectedConversationActivity());
+    _activityEchoTimer = Timer.periodic(_activityEchoInterval, (timer) {
+      // A full list includes archived rooms. For an unchanged selection,
+      // run that heavier read half as often as the cheap revision check.
+      unawaited(
+        pollSelectedConversationActivity(refreshCatalog: timer.tick.isEven),
+      );
     });
-    unawaited(pollSelectedConversationActivity());
   }
 
   /// Picks up events another actor appended to the selected conversation.
@@ -391,9 +400,11 @@ final class ClientConversationController extends ApplicationStateOwner {
   /// reload path is otherwise user-driven, so such events stayed invisible
   /// until the next interaction — the conversation looked stalled while an
   /// Agent was in fact working in it.
-  Future<void> pollSelectedConversationActivity() async {
+  Future<void> pollSelectedConversationActivity({
+    bool refreshCatalog = true,
+  }) async {
     if (_disposed || _selectedActivityPoll != null) return;
-    final future = _pollSelectedConversationPassOnce();
+    final future = _pollSelectedConversationPassOnce(refreshCatalog);
     _selectedActivityPoll = future;
     try {
       await future;
@@ -404,9 +415,31 @@ final class ClientConversationController extends ApplicationStateOwner {
     }
   }
 
-  Future<void> _pollSelectedConversationPassOnce() async {
+  Future<void> _pollSelectedConversationPassOnce(bool refreshCatalog) async {
     final id = _selectedConversationId;
-    if (_loading || id.isEmpty) return;
+    if (_loading || _sending) return;
+    if (id.isNotEmpty) {
+      final cached = _conversationCache[id];
+      await _pollSelectedRecord(id);
+      if (_disposed || _loading || _sending || _selectedConversationId != id) {
+        return;
+      }
+      if (!refreshCatalog && identical(cached, _conversationCache[id])) return;
+    }
+    // A CLI-created room has no selected transcript to trigger a refresh.
+    final previous = _summaries;
+    try {
+      await _refreshCatalogWithoutGuard(background: true);
+    } on ClientConversationServiceFailure {
+      return;
+    }
+    if (_disposed || _loading || _sending || _selectedConversationId != id) {
+      return;
+    }
+    if (!identical(previous, _summaries)) _publishChange();
+  }
+
+  Future<void> _pollSelectedRecord(String id) async {
     final cached = _conversationCache[id];
     if (cached == null) return;
     final Map<String, dynamic> latest;
@@ -524,10 +557,19 @@ final class ClientConversationController extends ApplicationStateOwner {
     }
   }
 
-  Future<void> initialize() {
-    if (_disposed || _initialized) return Future<void>.value();
+  bool get catalogAvailable =>
+      _startup == _Startup.listed || _startup == _Startup.ready;
+  bool get catalogLoadFailed => _startup == _Startup.unavailable;
+
+  Future<void> initialize({bool retry = true}) {
     final active = _initialization;
     if (active != null) return active;
+    // Navigation joins startup, but only an explicit retry owns another read.
+    if (_disposed ||
+        _startup == _Startup.ready ||
+        (!retry && _startup != _Startup.pending)) {
+      return Future<void>.value();
+    }
     final future = _initializeOnce();
     _initialization = future;
     return future;
@@ -535,53 +577,54 @@ final class ClientConversationController extends ApplicationStateOwner {
 
   Future<void> _initializeOnce() async {
     try {
-      final succeeded = await _refresh(preloadLocal: true);
-      if (!_disposed && succeeded) {
-        _initialized = true;
+      if (_loading) await _waitUntilIdle();
+      if (_disposed) return;
+      if (!catalogAvailable) {
+        final listed = await _guard(
+          'list',
+          _refreshCatalogWithoutGuard,
+          conversationId: '',
+        );
+        if (_disposed) return;
+        if (!listed) {
+          _startup = _Startup.unavailable;
+          return;
+        }
+        _startup = _Startup.listed;
+      }
+      const local = ClientConversation.defaultLocalAgentGroupId;
+      if (_summaries.any((item) => item.id == local) &&
+          !_conversationCache.containsKey(local)) {
+        final warmed = await _guard(
+          'preload',
+          () => _loadConversation(local),
+          conversationId: local,
+        );
+        if (_disposed || !warmed) return;
+      }
+      _startup = _Startup.ready;
+    } finally {
+      _initialization = null;
+      if (!_disposed && catalogAvailable && _pendingNoticeTimer == null) {
         _startPendingNoticePoll();
         _startActivityEchoPoll();
       }
-    } finally {
-      _initialization = null;
     }
   }
 
   Future<void> refresh() async {
-    await _refresh();
-  }
-
-  Future<bool> _refresh({bool preloadLocal = false}) => _guard(
-    'list',
-    conversationId: '',
-    () async {
+    await _guard('list', conversationId: '', () async {
       await _refreshCatalogWithoutGuard();
       if (_disposed) return;
-      var warmedLocal = false;
-      // Local owns the first cold-start transcript read. Warm the same cache
-      // used by selection before any Agent discovery/history lane can start;
-      // preloading must never change the user's current conversation selection.
-      if (preloadLocal &&
-          _summaries.any(
-            (item) => item.id == ClientConversation.defaultLocalAgentGroupId,
-          ) &&
-          !_conversationCache.containsKey(
-            ClientConversation.defaultLocalAgentGroupId,
-          )) {
-        await _loadConversation(ClientConversation.defaultLocalAgentGroupId);
-        warmedLocal = true;
-      }
       if (_selectedConversationId.isNotEmpty &&
           !_isListedConversation(_selectedConversationId)) {
         _clearSelection();
       }
-      if (_selectedConversationId.isNotEmpty &&
-          !(warmedLocal &&
-              _selectedConversationId ==
-                  ClientConversation.defaultLocalAgentGroupId)) {
+      if (_selectedConversationId.isNotEmpty) {
         await _loadSelected();
       }
-    },
-  );
+    });
+  }
 
   Future<void> selectConversation(String conversationId) async {
     final normalized = conversationId.trim();
@@ -617,6 +660,11 @@ final class ClientConversationController extends ApplicationStateOwner {
     if (cached == null) {
       try {
         await _loadSelected();
+        if ((_failureStage == 'preload' || _failureStage == 'view-restore') &&
+            _failureConversationId == normalized &&
+            _conversationCache.containsKey(normalized)) {
+          _clearFailure();
+        }
       } finally {
         _publishChange();
       }
@@ -637,7 +685,7 @@ final class ClientConversationController extends ApplicationStateOwner {
   }
 
   /// Reconciles background Agent discovery without changing group membership.
-  /// Newly discovered Agents join the Local roster at the queue tail.
+  /// Newly discovered Agents join the Prism roster at the queue tail.
   void syncAvailableConversationAgents(Iterable<TargetCandidate> targets) {
     final next = <String>[];
     final seen = <String>{};
@@ -661,7 +709,102 @@ final class ClientConversationController extends ApplicationStateOwner {
     if (changed) _publishChange();
   }
 
-  /// A Local-roster Agent discovered after group creation becomes a durable
+  Future<List<RoomSpecialist>> roomRoster(
+    String conversationId, {
+    bool refreshModels = true,
+  }) async {
+    final request = {
+      'action': 'conversation.room.roster',
+      'conversationId': conversationId,
+    };
+    Object? result;
+    try {
+      result = await _service.execute({
+        ...request,
+        if (refreshModels) 'refreshModels': true,
+      });
+    } on ClientConversationServiceFailure catch (failure) {
+      // Older closed schemas reject refreshModels before performing the read.
+      if (!refreshModels ||
+          !const {
+            'invalid_request',
+            'invalid_params',
+            'unknown_field',
+            'invalid_room_request',
+          }.contains(failure.code)) {
+        rethrow;
+      }
+      result = await _service.execute(request);
+    }
+    return RoomSpecialist.fromRoster(result);
+  }
+
+  Future<RoomBlackboard> readRoomBlackboard(String conversationId) async {
+    final result = await _service.execute({
+      'action': 'conversation.room.blackboard.read',
+      'conversationId': conversationId,
+    });
+    return RoomBlackboard.fromResponse(conversationId, result);
+  }
+
+  Future<RoomBlackboard> writeRoomBlackboard(
+    String conversationId, {
+    required int expectedRevision,
+    required String content,
+    required bool clear,
+  }) async {
+    final room = _selectedConversation;
+    final author = room?.localOwnerMembership;
+    if (_disposed ||
+        room == null ||
+        !room.group ||
+        room.id != conversationId ||
+        author == null) {
+      throw const ClientConversationServiceFailure('invalid_request');
+    }
+    if (!clear &&
+        (content.contains('\x00') ||
+            utf8.encode(content).length > RoomBlackboard.maxBytes)) {
+      throw const ClientConversationServiceFailure('invalid_blackboard');
+    }
+    final result = await _service.execute({
+      'action': 'conversation.room.blackboard.write',
+      'conversationId': conversationId,
+      'authorMembershipId': author.id,
+      'expectedRevision': expectedRevision,
+      if (clear) 'clear': true else 'content': content,
+    });
+    return RoomBlackboard.fromResponse(conversationId, result);
+  }
+
+  Future<PrismTreePage> readPrismTree(
+    String conversationId,
+    String runId, {
+    String? cursor,
+  }) async {
+    final room = conversationId.trim();
+    final run = runId.trim();
+    final selected = _selectedConversation;
+    if (_disposed ||
+        room.isEmpty ||
+        run.isEmpty ||
+        selected == null ||
+        !selected.group ||
+        selected.id != room) {
+      throw const ClientConversationServiceFailure('invalid_request');
+    }
+    final normalizedCursor = cursor?.trim() ?? '';
+    final result = await _service.execute({
+      'action': 'conversation.room.run.status',
+      'conversationId': room,
+      'runId': run,
+      'includeTree': true,
+      if (normalizedCursor.isNotEmpty) 'cursor': normalizedCursor,
+    });
+    return parsePrismTreeResponse(run, result);
+  }
+
+  /// A Prism-roster Agent discovered after group creation becomes a durable
   /// member only after the user's explicit @ action.
   Future<bool> ensureSelectedAgentMembership({
     required String agentId,
@@ -809,6 +952,8 @@ final class ClientConversationController extends ApplicationStateOwner {
 
   Future<bool> postMessage(
     String text, {
+    void Function()? onAccepted,
+    List<RoomMention> mentions = const [],
     bool dispatch = true,
     bool suppressAssistant = false,
     List<ConversationAttachment> attachments = const [],
@@ -831,6 +976,8 @@ final class ClientConversationController extends ApplicationStateOwner {
         'conversationId': conversation.id,
         'authorMembershipId': author.id,
         'content': content,
+        if (mentions.isNotEmpty)
+          'mentions': [for (final mention in mentions) mention.toJson()],
         if (attachments.isNotEmpty)
           'attachments': [
             for (final attachment in attachments)
@@ -846,8 +993,25 @@ final class ClientConversationController extends ApplicationStateOwner {
         throw const ClientConversationServiceFailure('invalid_response');
       }
       _draft = '';
+      _onUserPost?.call(conversation.id, conversation.eventCount + 1);
+      onAccepted?.call();
       try {
-        await _loadSelected();
+        await _loadConversation(conversation.id);
+        // Admitting a mentioned specialist can insert events before the
+        // prompt. Anchor at the actual post, not a later assistant reply.
+        final snapshot = _conversationCache[conversation.id];
+        if (snapshot != null) {
+          final index = snapshot.events.indexWhere(
+            (event) => event.id == eventId,
+          );
+          if (index >= 0) {
+            final after = snapshot.events.length - index - 1;
+            final count = snapshot.conversation.eventCount - after;
+            if (count > conversation.eventCount + 1) {
+              _onUserPost?.call(conversation.id, count);
+            }
+          }
+        }
         _publishChange();
       } catch (_) {
         // The Message Event is already durable. A readback failure must not
@@ -1510,16 +1674,47 @@ final class ClientConversationController extends ApplicationStateOwner {
     });
   }
 
-  Future<void> _refreshCatalogWithoutGuard() async {
+  Future<void> _refreshCatalogWithoutGuard({bool background = false}) async {
+    final previous = _summaries;
     // One native snapshot includes both partitions and their lineage. Reading
     // the active catalog separately repeats the same store scan and counts.
-    final summaries = _summaryList(
-      await _service.execute({
-        'action': 'conversation.list',
-        'includeArchived': true,
-      }),
-    );
+    final result = await _service.execute({
+      'action': 'conversation.list',
+      'includeArchived': true,
+    });
+    if (result is! List ||
+        result.any(
+          (item) =>
+              item is! Map ||
+              item['id'] is! String ||
+              (item['id'] as String).trim().isEmpty,
+        )) {
+      throw const ClientConversationServiceFailure('invalid_response');
+    }
+    final summaries = _summaryList(result);
     if (_disposed) return;
+    if (background) {
+      if (_loading || _sending || !identical(previous, _summaries)) return;
+      final current = [..._summaries, ..._archivedSummaries];
+      final next = [
+        ...summaries.where((item) => !item.archived),
+        ...summaries.where((item) => item.archived),
+      ];
+      if (current.length == next.length &&
+          current.asMap().entries.every((entry) {
+            final old = entry.value;
+            final fresh = next[entry.key];
+            return old.id == fresh.id &&
+                old.revision == fresh.revision &&
+                old.eventCount == fresh.eventCount &&
+                old.updatedAtUnixMs == fresh.updatedAtUnixMs &&
+                old.archived == fresh.archived &&
+                old.title == fresh.title &&
+                old.pinned == fresh.pinned;
+          })) {
+        return;
+      }
+    }
     _summaries = summaries
         .where((item) => !item.archived)
         .toList(growable: false);
@@ -1863,6 +2058,9 @@ final class ClientConversationController extends ApplicationStateOwner {
       _recordFailure(stage, failure.code, conversationId: originId);
       return false;
     } catch (_) {
+      if (stage == 'list' || stage == 'preload') {
+        _recordFailure(stage, 'invalid_response', conversationId: originId);
+      }
       return false;
     } finally {
       _loading = false;

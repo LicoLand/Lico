@@ -413,6 +413,39 @@ void registerClientConversationDispatchScenarios() {
   );
 
   test(
+    'native effort hint is not sent when starting or resuming without an override',
+    () async {
+      final service = FakeAgentService();
+      service.scanTargetsResult = [
+        service.scanTargetsResult.single.withModelCatalog(const {
+          'defaultModel': 'model-canary',
+          'models': [
+            {
+              'name': 'model-canary',
+              'reasoningEfforts': ['low', 'medium', 'high'],
+              'defaultReasoningEffort': 'medium',
+            },
+          ],
+        }),
+      ];
+      final controller = ClientController(agentService: service);
+      addTearDown(controller.dispose);
+      await controller.scanTargets();
+      await controller.selectConversationAgent('codex');
+      controller.startNewConversationSession();
+      expect(controller.selectedConversationDefaultReasoningEffort, 'medium');
+      expect(controller.selectedConversationReasoningEffort, isEmpty);
+      await controller.sendConversationMessage('start');
+      await controller.sendConversationMessage('resume');
+      expect(service.runtimeMessageRequests, hasLength(2));
+      expect(service.runtimeMessageRequests.last['sessionId'], isNotEmpty);
+      for (final request in service.runtimeMessageRequests) {
+        expect(request.containsKey('reasoningEffort'), isFalse);
+      }
+    },
+  );
+
+  test(
     'conversation composer forwards selected native model settings',
     () async {
       final service = FakeAgentService()

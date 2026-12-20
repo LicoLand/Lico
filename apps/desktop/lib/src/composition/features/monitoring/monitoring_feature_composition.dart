@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:presentation_contract/presentation_contract.dart';
 import 'package:presentation_runtime/presentation_runtime.dart';
 
 import 'package:licoup/src/application/controller/client_controller.dart';
 import 'package:licoup/src/composition/renderer_intent_trace.dart';
+import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
 import 'package:licoup/src/presentation/monitoring/monitoring_binding.dart';
 import 'package:licoup/src/presentation/monitoring/monitoring_effect.dart';
 import 'package:licoup/src/presentation/monitoring/monitoring_intent.dart';
@@ -50,6 +52,7 @@ final class MonitoringFeatureComposition {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _intents.dispose();
     await _usageSource.dispose();
     await _projection.close();
     await _effects.close();
@@ -77,6 +80,28 @@ final class _MonitoringIntents implements IntentSink<MonitoringIntent> {
   final ClientController _controller;
   final RendererIntentTraceFactory? _beginRendererIntent;
   late _MonitoringEffects effects;
+  final Object _panelOwner = Object();
+  AppLifecycleListener? _lifecycle;
+
+  void _observeLifecycle() {
+    if (_lifecycle != null) return;
+    // Navigation can still own polling after the panel unmounts. Observe
+    // through the composition lifetime so it never misses a later resume.
+    void update(AppLifecycleState? state) {
+      _controller.agentUsageController.setAppLifecycleActive(
+        state == null || state == AppLifecycleState.resumed,
+      );
+    }
+
+    _lifecycle = AppLifecycleListener(onStateChange: update);
+    update(WidgetsBinding.instance.lifecycleState);
+  }
+
+  void dispose() {
+    _lifecycle?.dispose();
+    _controller.agentUsageController.releasePollingOwner(_panelOwner);
+    _controller.agentUsageController.setAppLifecycleActive(true);
+  }
 
   @override
   void send(MonitoringIntent intent) {
@@ -84,8 +109,13 @@ final class _MonitoringIntents implements IntentSink<MonitoringIntent> {
       intent.trace,
       _beginRendererIntent,
     );
+    final usage = _controller.agentUsageController;
     switch (intent) {
       case RefreshMonitoring():
+        if (usage.loadFailed && usage.report == null) {
+          _run(() => usage.ensureLoadedAndFresh(limit: 20), trace);
+          return;
+        }
         _run(() async {
           await Future.wait<void>([
             _controller.agentUsageController.refreshModelDirectoryAndScan(),
@@ -93,13 +123,14 @@ final class _MonitoringIntents implements IntentSink<MonitoringIntent> {
           ]);
         }, trace);
       case StartAutomaticMonitoring():
-        _controller.startAgentUsagePolling();
-        _run(
-          () => _controller.ensureAgentUsageLoadedAndFresh(limit: 20),
-          trace,
-        );
+        _observeLifecycle();
+        // The restored destination can mount before its foreground hook.
+        if (_controller.currentSection != ClientSection.monitoring) {
+          usage.acquirePollingOwner(_panelOwner);
+          _run(() => usage.ensureLoadedAndFresh(limit: 20), trace);
+        }
       case StopAutomaticMonitoring():
-        _controller.stopAgentUsagePolling();
+        usage.releasePollingOwner(_panelOwner);
       case SetMonitoringHistoryDays(:final days):
         _run(
           () => _controller.agentUsageController.setHistoryDays(days),

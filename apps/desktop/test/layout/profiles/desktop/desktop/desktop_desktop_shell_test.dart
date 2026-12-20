@@ -527,6 +527,29 @@ void main() {
       );
     });
 
+    testWidgets('plugin dock icons show unread badgeCount when > 0', (
+      tester,
+    ) async {
+      dockModel.debugSeed(const [], pinnedPlugins: const ['sketch']);
+      harness.features.pluginState.value = const [
+        LayoutPluginWindowSummary(
+          id: 'sketch',
+          name: 'Sketch Board',
+          official: true,
+          open: false,
+          badgeCount: 4,
+        ),
+      ];
+      await pumpShell(tester);
+
+      final pluginEntry = _key('desktop-dock-plugin-sketch');
+      expect(pluginEntry, findsOneWidget);
+      expect(
+        find.descendant(of: pluginEntry, matching: find.text('4')),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('dragging an icon onto a gap reorders the dock', (
       tester,
     ) async {

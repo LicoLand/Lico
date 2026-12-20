@@ -12,16 +12,21 @@ import 'package:licoup/src/presentation/settings/settings_effect.dart';
 import 'package:licoup/src/presentation/settings/settings_intent.dart';
 import 'package:licoup/src/platform/native_client/agent_service.dart';
 import 'package:licoup/src/platform/native_client/data_home_executor.dart';
+import 'package:licoup/src/platform/presentation/composer_draft_store.dart';
 import 'package:licoup/src/platform/presentation/file_presentation_preferences_repository.dart';
 import 'package:licoup/src/platform/storage/portable_data_root.dart';
 
 import 'fixtures/client_controller/support/fake_agent_service.dart';
 
 void main() {
-  for (final failAfterDrain in [false, true]) {
+  for (final (failAfterDrain, withDraft) in const [
+    (false, false),
+    (true, false),
+    (false, true),
+  ]) {
     test(
       'settings relocation drains accepted root writes before helper and rebuilds; '
-      'failure=$failAfterDrain',
+      'failure=$failAfterDrain${withDraft ? '; pending draft' : ''}',
       () async {
         final parent = await Directory.systemTemp.createTemp(
           'data-home-lifecycle-',
@@ -50,6 +55,7 @@ void main() {
         var selectedRoot = source;
         final roots = <PortableDataRoot>[];
         final agents = <_RelocationAgentService>[];
+        late ClientController controller;
         ClientAppComposition createComposition() {
           final root = roots.isEmpty
               ? sourceRoot
@@ -61,12 +67,11 @@ void main() {
             onPublished: (destination) => selectedRoot = destination,
           );
           agents.add(agent);
-          return ClientAppComposition(
-            controller: ClientController(
-              portableData: root,
-              agentService: agent,
-            ),
+          controller = ClientController(
+            portableData: root,
+            agentService: agent,
           );
+          return ClientAppComposition(controller: controller);
         }
 
         final composition = createComposition();
@@ -97,14 +102,28 @@ void main() {
         final acceptedWrite = preferences.setAppearancePreset('fixture-preset');
         await writeStarted.future;
 
+        const scope = 'group:conversation:local';
+        final signals = controller.conversationPresentationSignals;
+        if (withDraft) {
+          await controller.loadComposerDrafts();
+          signals.replaceComposerDraft(scope, 'sent');
+          signals.replaceComposerDraft(scope, '');
+          signals.replaceComposerDraft('session:other', 'unsent');
+        }
         composition.settings.intents.send(RelocateDataHome(targetParent.path));
         final lateWrite = preferences.setLocalePreference('en');
+        if (withDraft) signals.replaceComposerDraft(scope, 'late');
         await expectLater(lateWrite, throwsA(isA<StateError>()));
         expect(agents.single.relocationStarted.isCompleted, isFalse);
 
         releaseWrite.complete();
         await acceptedWrite;
         await relocationDone.future;
+        if (withDraft) {
+          expect(await const PlatformComposerDraftStore().load(sourceRoot), {
+            'session:other': 'unsent',
+          });
+        }
 
         final destination = Directory('${targetParent.path}/LicoUp');
         final preferencePath =

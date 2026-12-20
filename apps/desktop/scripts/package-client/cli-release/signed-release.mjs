@@ -2,7 +2,11 @@ import { createHash, createPublicKey, verify } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { validateUpdateKeys } from "../../../../../tools/scripts/client-update-manifest.mjs";
+import {
+  requiredUpdateKeyRoles,
+  updateKeyRole,
+  validateUpdateKeys,
+} from "../../../../../tools/scripts/client-update-manifest.mjs";
 import { canonicalJson } from "../../../../../tools/scripts/lib/client-release-artifact-digest/helpers.mjs";
 import { packageClientRuntime, packageFailure } from "../cli-policy.mjs";
 import { writeArtifact } from "./release-archive.mjs";
@@ -11,7 +15,6 @@ import { cliReleaseArchiveName, isCliReleaseTarget } from "./targets.mjs";
 const REPO = "LicoLand/LicoUp-CLI";
 const MANIFEST = "licoup-update-manifest.json";
 const MANIFEST_SCHEMA = "licoup-cli-update-1";
-const REQUIRED_KEYS = ["offline-root-2026-08-r2", "online-channel-stable-2026-08-r2"];
 const DIGEST = /^[a-f0-9]{64}$/iu;
 const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
 const ASSET_HOSTS = new Set([
@@ -76,20 +79,20 @@ function verifyManifest(manifest, version, keys, now) {
     packageFailure("cli_release_manifest_invalid");
   }
   const { signatures, ...unsigned } = manifest;
-  if (!Array.isArray(signatures) || signatures.length !== REQUIRED_KEYS.length) {
+  if (!Array.isArray(signatures) || signatures.length !== requiredUpdateKeyRoles.length) {
     packageFailure("cli_release_signature_invalid");
   }
   const payload = Buffer.from(canonicalJson(unsigned), "utf8");
-  for (const keyId of REQUIRED_KEYS) {
-    const matches = signatures.filter((entry) => entry?.keyId === keyId);
-    const entry = matches[0];
+  const remainingRoles = new Set(requiredUpdateKeyRoles);
+  for (const entry of signatures) {
+    const keyId = entry?.keyId;
     const raw = keys.get(keyId);
     if (
-      matches.length !== 1 ||
+      !raw ||
+      !remainingRoles.delete(updateKeyRole(keyId)) ||
       entry.algorithm !== "Ed25519" ||
       Object.keys(entry).length !== 3 ||
-      typeof entry.signature !== "string" ||
-      !raw
+      typeof entry.signature !== "string"
     ) {
       packageFailure("cli_release_signature_invalid");
     }
@@ -111,10 +114,12 @@ function verifyManifest(manifest, version, keys, now) {
 
 export function loadCliReleaseKeys(repositoryRoot = packageClientRuntime.workspaceRoot) {
   const file = path.join(repositoryRoot, "tools/client-update-public-keys.json");
-  const trusted = validateUpdateKeys(JSON.parse(readFileSync(file, "utf8")));
-  const keys = new Map([...trusted].map(([raw, id]) => [id, raw]));
-  if (!REQUIRED_KEYS.every((id) => keys.has(id))) packageFailure("cli_release_keys_invalid");
-  return keys;
+  try {
+    const trusted = validateUpdateKeys(JSON.parse(readFileSync(file, "utf8")));
+    return new Map([...trusted].map(([raw, id]) => [id, raw]));
+  } catch {
+    packageFailure("cli_release_keys_invalid");
+  }
 }
 
 function targetArtifact(manifest, target) {

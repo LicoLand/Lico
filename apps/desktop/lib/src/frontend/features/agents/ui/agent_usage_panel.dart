@@ -25,14 +25,12 @@ class AgentUsagePanel extends StatefulWidget {
   State<AgentUsagePanel> createState() => _AgentUsagePanelState();
 }
 
-class _AgentUsagePanelState extends State<AgentUsagePanel>
-    with WidgetsBindingObserver {
+class _AgentUsagePanelState extends State<AgentUsagePanel> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     if (widget.autoLoad) {
-      _startAutomaticRefresh();
+      widget.binding.intents.send(const StartAutomaticMonitoring());
     }
   }
 
@@ -49,43 +47,19 @@ class _AgentUsagePanelState extends State<AgentUsagePanel>
       oldWidget.binding.intents.send(const StopAutomaticMonitoring());
     }
     if (widget.autoLoad) {
-      _startAutomaticRefresh();
-    }
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!widget.autoLoad) {
-      return;
-    }
-    if (state == AppLifecycleState.resumed) {
-      _startAutomaticRefresh();
-    } else {
-      widget.binding.intents.send(const StopAutomaticMonitoring());
+      widget.binding.intents.send(const StartAutomaticMonitoring());
     }
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     if (widget.autoLoad) {
       widget.binding.intents.send(const StopAutomaticMonitoring());
     }
     super.dispose();
   }
 
-  void _startAutomaticRefresh() {
-    if (!_appIsActive) {
-      return;
-    }
-    widget.binding.intents.send(const StartAutomaticMonitoring());
-  }
-
-  bool get _appIsActive {
-    final lifecycleState = WidgetsBinding.instance.lifecycleState;
-    return lifecycleState == null ||
-        lifecycleState == AppLifecycleState.resumed;
-  }
+  void _refresh() => widget.binding.intents.send(const RefreshMonitoring());
 
   @override
   Widget build(BuildContext context) {
@@ -95,38 +69,52 @@ class _AgentUsagePanelState extends State<AgentUsagePanel>
       select: _UsageView.new,
       // The standard feature-page structure: pane title bar (统计面板 +
       // refresh) above, usage charts as the content body below.
-      builder: (context, projection) => LicoPaneScaffold(
-        title: strings.statsPanel,
-        refreshTooltip: strings.refreshUsage,
-        onRefresh: projection.refreshing
-            ? null
-            : () => widget.binding.intents.send(const RefreshMonitoring()),
-        refreshing: projection.refreshing,
-        refreshButtonKey: const Key('agent-usage-refresh'),
-        // Frame-first: the chart grid, axes, controls and bar skeleton render
-        // on frame one; real data populates the same mounted frame when it
-        // arrives, and a cold failure layers onto the frame instead of
-        // replacing the pane.
-        body: SingleChildScrollView(
-          primary: false,
-          padding: EdgeInsets.zero,
-          child: AgentUsageCharts(
-            report: projection.report,
-            detectedAgentIds: projection.detectedAgentIds,
-            windowDays: projection.historyDays,
-            windowBusy: projection.refreshing,
-            onWindowChanged: (days) =>
-                widget.binding.intents.send(SetMonitoringHistoryDays(days)),
-            loading:
-                !projection.hasUsage &&
-                (projection.phase == PresentationPhase.loading ||
-                    projection.phase == PresentationPhase.idle),
-            failed:
-                !projection.hasUsage &&
-                projection.phase == PresentationPhase.failed,
+      builder: (context, projection) {
+        final noReport = projection.report == null;
+        final failed = noReport && projection.phase == PresentationPhase.failed;
+        return LicoPaneScaffold(
+          title: strings.statsPanel,
+          refreshTooltip: strings.refreshUsage,
+          onRefresh: projection.refreshing ? null : _refresh,
+          refreshing: projection.refreshing,
+          refreshButtonKey: const Key('agent-usage-refresh'),
+          // Frame-first: the chart grid, axes, controls and bar skeleton render
+          // on frame one; real data populates the same mounted frame when it
+          // arrives, and a cold failure layers onto the frame instead of
+          // replacing the pane.
+          body: SingleChildScrollView(
+            primary: false,
+            padding: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (failed && !projection.refreshing)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      key: const Key('agent-usage-retry'),
+                      onPressed: _refresh,
+                      icon: const Icon(Icons.refresh, size: 16),
+                      label: Text(strings.retry),
+                    ),
+                  ),
+                AgentUsageCharts(
+                  report: projection.report,
+                  detectedAgentIds: projection.detectedAgentIds,
+                  windowDays: projection.historyDays,
+                  windowBusy: projection.refreshing && noReport,
+                  onWindowChanged: (days) => widget.binding.intents.send(
+                    SetMonitoringHistoryDays(days),
+                  ),
+                  loading:
+                      noReport && projection.phase == PresentationPhase.loading,
+                  failed: failed,
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -148,13 +136,6 @@ final class _UsageView {
   final bool refreshing;
   final PresentationPhase phase;
   final Set<String> detectedAgentIds;
-
-  bool get hasUsage =>
-      (report?.totalTokens ?? 0) > 0 ||
-      (report?.agents.any(
-            (agent) => agent.sessionCount > 0 || agent.messageCount > 0,
-          ) ??
-          false);
 
   @override
   bool operator ==(Object other) =>

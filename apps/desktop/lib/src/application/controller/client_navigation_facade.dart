@@ -19,6 +19,7 @@ import 'package:licoup/src/application/features/plugin_management/controller/ada
 import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
 import 'package:licoup/src/contracts/presentation/client_current_view.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
+import 'package:licoup/src/contracts/client_conversation_models.dart';
 
 mixin ClientNavigationFacade
     on
@@ -46,10 +47,14 @@ mixin ClientNavigationFacade
   ClientSection get currentSection => navigationController.currentSection;
   set currentSection(ClientSection value) {
     navigationController.replaceCurrentSection(value);
+    conversationPresentationSignals.unread.visible =
+        currentSection == ClientSection.agents;
   }
 
   void selectSection(ClientSection section, {ApplicationCause? cause}) {
     navigationController.select(section, cause: cause);
+    conversationPresentationSignals.unread.visible =
+        currentSection == ClientSection.agents;
     if (!mobileClientRuntimePlatform) {
       interfaceEntryHookController.requestEntry(section);
     }
@@ -89,19 +94,47 @@ mixin ClientNavigationFacade
     ClientSection.agents: ClientInterfaceEntryHookTask(
       section: ClientSection.agents,
       action: () async {
-        // Canonical groups, with Local's first page already warmed on startup,
+        // Canonical groups, with Prism's first page already warmed on startup,
         // must become usable before Agent discovery. A shared Future.wait
         // would make a restored group wait for the slowest Agent scan again.
-        await clientConversationController.initialize();
         try {
+          await clientConversationController.initialize(retry: false);
           await applyCurrentConversationViewRestore();
         } finally {
           // A failed group read must still allow independent target discovery.
-          await scanTargets(showProgress: false, surfaceErrors: true);
+          if (!interfaceEntryHookController.disposed) {
+            // Native history is local. Warm it after Prism's first page, without waiting on discovery.
+            unawaited(
+              ensureConversationAgentBrowseCatalogs(
+                additionalAgentIds: targetController.packagedTargetIds,
+              ),
+            );
+            await scanTargets(showProgress: false, surfaceErrors: true);
+            if (!interfaceEntryHookController.disposed) {
+              unawaited(targetController.warmConversationModelCatalogs());
+            }
+          }
         }
         selectDefaultConversationAgent();
         await applyCurrentConversationViewRestore();
         ensureConversationInterfaceModelCatalogEntry(forceEntry: true);
+      },
+    ),
+    ClientSection.monitoring: ClientInterfaceEntryHookTask(
+      section: ClientSection.monitoring,
+      action: () async {
+        clientEnterMonitoringSection();
+        if (mobileClientRuntimePlatform ||
+            currentSection != ClientSection.monitoring) {
+          return;
+        }
+        try {
+          await agentUsageController.ensureLoadedAndFresh(limit: 20);
+        } finally {
+          if (currentSection != ClientSection.monitoring) {
+            clientExitMonitoringSection();
+          }
+        }
       },
     ),
     ClientSection.models: ClientInterfaceEntryHookTask(
@@ -154,10 +187,12 @@ mixin ClientNavigationFacade
   }
 
   void clientEnterMonitoringSection() {
-    if (!mobileClientRuntimePlatform) {
-      agentUsageController.acquirePollingOwner(_navigationUsagePollingOwner);
-      unawaited(agentUsageController.ensureLoadedAndFresh(limit: 20));
+    if (mobileClientRuntimePlatform ||
+        currentSection != ClientSection.monitoring) {
+      clientExitMonitoringSection();
+      return;
     }
+    agentUsageController.acquirePollingOwner(_navigationUsagePollingOwner);
   }
 
   void clientExitMonitoringSection() {
@@ -281,26 +316,49 @@ mixin ClientNavigationFacade
       return _tryRestoreCurrentAgentView();
     }
 
-    await clientConversationController.initialize();
+    await clientConversationController.initialize(retry: false);
+    if (!clientConversationController.catalogAvailable) return false;
     if (_currentConversationViewRestoreApplied ||
         currentViewTracker.current != restored) {
       return false;
     }
-    final conversationId = restored.groupConversationId;
-    if (!clientConversationController.groupConversations.any(
-      (conversation) => conversation.id == conversationId,
-    )) {
+    final requestedId = restored.groupConversationId;
+    final groups = clientConversationController.groupConversations;
+    final conversationId = groups.any((group) => group.id == requestedId)
+        ? requestedId
+        : ClientConversation.defaultLocalAgentGroupId;
+    if (!groups.any((conversation) => conversation.id == conversationId)) {
       _currentConversationViewRestoreApplied = true;
       return false;
     }
+    // Selection publishes synchronously. A later user choice during the
+    // transcript read must be recorded and must win over this restore.
+    _currentConversationViewRestoreApplied = true;
     _applyingCurrentConversationViewRestore = true;
+    final Future<void> read;
     try {
       selectedConversationAgentId = '';
-      await clientConversationController.selectConversation(conversationId);
+      read = clientConversationController.selectConversation(conversationId);
     } finally {
       _applyingCurrentConversationViewRestore = false;
     }
-    _currentConversationViewRestoreApplied = true;
+    try {
+      await read;
+    } on Object {
+      if (clientConversationController.selectedConversationId !=
+          conversationId) {
+        return false;
+      }
+      clientConversationController.surfaceFailure(
+        'view-restore',
+        'conversation_operation_failed',
+        conversationId: conversationId,
+      );
+      return false;
+    }
+    if (clientConversationController.selectedConversationId != conversationId) {
+      return false;
+    }
     notifyConversationStructureChanged();
     notifyClientStateChanged();
     return true;

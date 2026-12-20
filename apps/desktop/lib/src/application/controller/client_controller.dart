@@ -300,8 +300,14 @@ class ClientController extends AgentConversationController
         selectGroupConversationHistory(conversationId);
         recordCurrentGroupConversationView(conversationId);
       },
-      onSnapshotApplied: (conversation) =>
-          unawaited(hydrateGroupConversationSessions(conversation)),
+      onUserPost: conversationPresentationSignals.unread.engage,
+      onSnapshotApplied: (conversation) {
+        final unread = conversationPresentationSignals.unread;
+        if (unread.visible && !viewingGroupMemberNativeSession) {
+          unread.markSeen(conversation.id, conversation.eventCount);
+        }
+        unawaited(hydrateGroupConversationSessions(conversation));
+      },
       completionNoticePublisher: _publishContinuityCompletionNotice,
       memoryJournal: clientMemoryDiagnosticJournal,
       pendingNoticePollInterval: pendingNoticePollInterval,

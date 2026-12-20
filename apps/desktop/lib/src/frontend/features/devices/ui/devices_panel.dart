@@ -26,6 +26,7 @@ class DevicesPanel extends StatefulWidget {
 
 class _DevicesPanelState extends State<DevicesPanel> {
   String _selectedPeerId = '';
+  bool _hasLoadedOnce = false;
 
   @override
   void initState() {
@@ -54,6 +55,12 @@ class _DevicesPanelState extends State<DevicesPanel> {
   Widget _buildPanel(BuildContext context, DevicesProjection projection) {
     final strings = LicoStrings.of(context);
     final intents = widget.binding.intents;
+    if (projection.phase != PresentationPhase.idle &&
+        projection.phase != PresentationPhase.loading) {
+      _hasLoadedOnce = true;
+    } else if (projection.enrolled || projection.errorCode.isNotEmpty) {
+      _hasLoadedOnce = true;
+    }
     final busy =
         projection.busy || projection.phase == PresentationPhase.loading;
     final selectedPeer = _selectedPeer(projection);
@@ -75,8 +82,9 @@ class _DevicesPanelState extends State<DevicesPanel> {
             _DevicesFailureLine(code: projection.errorCode),
             const SizedBox(height: 12),
           ],
-          if (projection.phase == PresentationPhase.idle ||
-              projection.phase == PresentationPhase.loading)
+          if (!_hasLoadedOnce &&
+              (projection.phase == PresentationPhase.idle ||
+                  projection.phase == PresentationPhase.loading))
             const SizedBox.shrink()
           else if (!projection.enrolled)
             DevicesEnrollCard(busy: busy, intents: intents)

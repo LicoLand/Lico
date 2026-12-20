@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/application/controller/client_controller.dart';
 import 'package:licoup/src/composition/features/agents/agents_feature_composition.dart';
@@ -8,6 +10,49 @@ import 'package:licoup/src/platform/native_client/agent_service.dart';
 import 'package:licoup/src/presentation/agents/agents_intent.dart';
 
 void main() {
+  for (final intent in const [
+    StartAgentConversation('codex'),
+    OpenAgentConversation('codex'),
+  ]) {
+    for (final switchAgent in [false, true]) {
+      test(
+        '${intent.runtimeType} keeps edits during binding (switch: $switchAgent)',
+        () async {
+          final gate = Completer<bool>();
+          final controller = _Controller()
+            ..bindingGate = gate
+            ..seedCatalog('codex');
+          addTearDown(controller.dispose);
+          final composition = AgentsFeatureComposition(controller);
+          addTearDown(composition.close);
+          composition.binding.intents.send(intent);
+          await Future<void>.delayed(Duration.zero);
+          final scope = controller.conversationComposerScopeKey;
+          expect(scope, startsWith('draft:codex:'));
+          controller.updateConversationComposerDraft('typed while binding');
+          if (switchAgent) {
+            controller.selectedConversationAgentId = 'other';
+            controller.beginNewConversationDraft('other');
+            controller.updateConversationComposerDraft('next');
+          }
+          final current = controller.conversationComposerScopeKey;
+          gate.complete(true);
+          await Future<void>.delayed(Duration.zero);
+          expect(controller.calls, ['selectAgent:codex']);
+          expect(controller.conversationComposerScopeKey, current);
+          expect(
+            controller.conversationPresentationSignals.composerDraftFor(scope),
+            'typed while binding',
+          );
+          expect(
+            controller.conversationComposerDraft,
+            switchAgent ? 'next' : 'typed while binding',
+          );
+        },
+      );
+    }
+  }
+
   test('OpenAgentConversation selects the newest parent session', () async {
     final controller = _Controller()..seedCatalog('codex');
     addTearDown(controller.dispose);
@@ -101,6 +146,7 @@ final class _Controller extends ClientController {
       );
 
   final calls = <String>[];
+  Completer<bool>? bindingGate;
   bool catalogOnLoad = false;
 
   void seedCatalog(
@@ -136,8 +182,13 @@ final class _Controller extends ClientController {
   @override
   Future<void> selectConversationAgent(String agentId) async {
     calls.add('selectAgent:$agentId');
+    if (bindingGate != null) return super.selectConversationAgent(agentId);
     selectedConversationAgentId = agentId;
   }
+
+  @override
+  Future<bool> agentWorkspaceEnsureConversationRuntimeBinding(String agentId) =>
+      bindingGate!.future;
 
   @override
   Future<void> loadConversationSessions(String agentId) async {

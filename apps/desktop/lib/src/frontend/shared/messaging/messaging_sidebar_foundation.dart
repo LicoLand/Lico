@@ -126,9 +126,11 @@ final class MessagingSidebarFoundation extends StatelessWidget {
               // avatar's top and height: one compact gap under the top row.
               Padding(
                 padding: const EdgeInsets.only(top: LicoContentSpacing.compact),
-                child: SizedBox(
+                child: ConstrainedBox(
                   key: const Key('messaging-sidebar-filters'),
-                  height: MessagingDesktopMetrics.sidebarIndexRowExtent,
+                  constraints: const BoxConstraints(
+                    minHeight: MessagingDesktopMetrics.sidebarIndexRowExtent,
+                  ),
                   child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: inset),
                     child: Align(

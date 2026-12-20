@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:licoup/src/application/features/agents/conversation/conversation_presentation_signals.dart';
 import 'package:licoup/src/application/controller/client_controller.dart';
+import 'package:licoup/src/composition/client_app_composition.dart';
 import 'package:licoup/src/composition/features/conversation/conversation_feature_composition.dart';
 import 'package:licoup/src/contracts/presentation/composer_drafts.dart';
 import 'package:licoup/src/platform/presentation/composer_draft_store.dart';
@@ -130,6 +131,43 @@ void main() {
       isEmpty,
     );
   });
+
+  for (final nextDraft in ['', 'next message']) {
+    test(
+      'shutdown drains an accepted clear and later edits (next: "$nextDraft")',
+      () async {
+        const scope = 'group:conversation:local';
+        const other = 'session:codex:one';
+        final controller = newController();
+        await controller.loadComposerDrafts();
+        final app = ClientAppComposition(
+          controller: controller,
+          systemReduceMotionChanges: const Stream<bool>.empty(),
+        );
+        final signals = controller.conversationPresentationSignals;
+        signals.replaceComposerDraft(other, 'unchanged');
+        await signals.flushComposerDrafts();
+
+        // The first disk write has started, but its replacement is still queued
+        // in the composer owner when the host closes.
+        signals.replaceComposerDraft(scope, 'sent');
+        signals.replaceComposerDraft(scope, '');
+        if (nextDraft.isNotEmpty) {
+          signals.replaceComposerDraft(scope, nextDraft);
+        }
+        await app.dispose();
+
+        final reopened = PortableDataRoot(dataDirectoryOverride: directory);
+        final restored = await const PlatformComposerDraftStore().load(
+          reopened,
+        );
+        expect(restored, {
+          other: 'unchanged',
+          if (nextDraft.isNotEmpty) scope: nextDraft,
+        });
+      },
+    );
+  }
 
   test('a sent draft stays cleared after a relaunch', () async {
     const scope = 'conversation:lico-group-default';

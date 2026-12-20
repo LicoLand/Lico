@@ -216,6 +216,7 @@ class NativeCommandActions {
   Future<TargetScanBatch> scanTargetsBatch(
     List<String> targetIds, {
     bool enableAgentCliModelLookup = false,
+    String modelCatalogSourceId = '',
   }) async {
     final normalizedTargetIds = <String>[];
     final seen = <String>{};
@@ -249,6 +250,8 @@ class NativeCommandActions {
         'modelCatalogTargetIds': enableAgentCliModelLookup
             ? normalizedTargetIds
             : const <String>[],
+        if (modelCatalogSourceId.trim().isNotEmpty)
+          'modelCatalogSourceId': modelCatalogSourceId.trim(),
       }),
     );
     if (output['ok'] != true || output['results'] is! List) {

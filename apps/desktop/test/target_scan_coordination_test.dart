@@ -11,6 +11,54 @@ import 'package:licoup/src/contracts/target_management.dart';
 
 void main() {
   test(
+    'startup probes all eligible models in bounded slots and joins concurrent picker requests',
+    () async {
+      final gateway = _ControlledGateway();
+      const ids = ['codex', 'opencode', 'devin', 'claude-code', 'pi'];
+      final controller = TargetController(
+        gateway: gateway,
+        snapshotRepository: _SnapshotRepository(),
+        tabOrderRepository: _TabOrderRepository(),
+        portableData: Object(),
+        packagedTargetIds: [...ids, 'code'],
+        isMobileRuntime: () => false,
+        onTargetsSettled: () {},
+        loadSelectedConversation: () async {},
+        shouldLoadSelectedConversation: () => false,
+        onStatus: (_) {},
+      );
+      addTearDown(controller.dispose);
+      controller.beginInitialDiscovery();
+      final scan = controller.scan(showProgress: false);
+      await Future<void>.delayed(Duration.zero);
+      gateway.calls.single.complete(
+        TargetScanBatch([
+          for (final id in [...ids, 'code']) _slot(id),
+        ]),
+      );
+      await scan;
+      expect(gateway.calls, hasLength(4));
+      expect(controller.hasRefreshedModelCatalogInSession('codex'), isFalse);
+      final picker = controller.refreshAgentModelCatalogs([
+        'codex',
+        'pi',
+      ], onlyIfNeeded: true);
+      expect(gateway.calls, hasLength(4));
+      for (var i = 1; i <= ids.length; i++) {
+        final call = gateway.calls[i];
+        expect(call.enableAgentCliModelLookup, isTrue);
+        expect(call.targetIds, [ids[i - 1]]);
+        call.complete(TargetScanBatch([_slot(call.targetIds.single)]));
+        await Future<void>.delayed(Duration.zero);
+      }
+      await picker;
+      expect(ids.every(controller.hasRefreshedModelCatalogInSession), isTrue);
+      expect(controller.isRefreshingNativeModelCatalog('pi'), isFalse);
+      await controller.warmConversationModelCatalogs();
+      expect(gateway.calls, hasLength(6));
+    },
+  );
+  test(
     'equivalent target scan requests share one in-flight execution',
     () async {
       final gateway = _ControlledGateway();
@@ -309,6 +357,7 @@ final class _ControlledGateway implements TargetManagementGateway {
   Future<TargetScanBatch> scanTargetsBatch(
     List<String> targetIds, {
     bool enableAgentCliModelLookup = false,
+    String modelCatalogSourceId = '',
   }) {
     final call = _ScanCall(
       targetIds: List.unmodifiable(targetIds),

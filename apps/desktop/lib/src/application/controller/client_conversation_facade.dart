@@ -4,19 +4,22 @@ import 'package:licoup/src/application/features/agents/conversation/conversation
 import 'package:licoup/src/application/features/agents/workspace/agent_workspace_coordinator.dart';
 import 'package:licoup/src/application/features/conversations/client_conversation_controller.dart';
 import 'package:licoup/src/contracts/presentation/composer_drafts.dart';
+import 'package:licoup/src/platform/storage/portable_data_root.dart';
 
 mixin ClientConversationFacade on AgentWorkspaceCoordinator {
   ClientConversationController get clientConversationController;
   @override
   ConversationPresentationSignals get conversationPresentationSignals;
   ComposerDraftStore get composerDraftStore;
+  PortableDataRoot get portableData;
 
   /// Restores unsent composer text from the client data root. Optional state:
   /// an unreadable document keeps its bytes and leaves drafts in memory.
   Future<void> loadComposerDrafts() =>
       conversationPresentationSignals.loadComposerDrafts(
         store: composerDraftStore,
-        portableData: agentWorkspacePortableData,
+        portableData: portableData,
+        admitWrite: portableData.withAppManagedWriter<void>,
       );
 
   Stream<ApplicationChange> get conversationStructureChanges =>

@@ -71,6 +71,13 @@ mixin ClientTargetFacade on AgentWorkspaceCoordinator {
   Future<void> refreshAgentModelCatalogs(Iterable<String> targetIds) =>
       targetController.refreshAgentModelCatalogs(targetIds);
 
+  /// One declared runtime source's live model catalog; the merged candidate
+  /// or null when the probe failed (the switcher keeps the current one).
+  Future<TargetCandidate?> refreshAgentModelCatalogForSource(
+    String targetId,
+    String sourceId,
+  ) => targetController.refreshAgentModelCatalogForSource(targetId, sourceId);
+
   Future<void> addManualTarget({
     required String target,
     String configPath = '',

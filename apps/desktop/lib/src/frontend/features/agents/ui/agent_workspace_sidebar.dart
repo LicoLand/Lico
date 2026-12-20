@@ -10,6 +10,7 @@ import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_sessio
 import 'package:licoup/src/frontend/features/agents/ui/conversation_session_ordering.dart';
 import 'package:licoup/src/frontend/features/agents/ui/history_session_panel.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shell/panel_recovery.dart';
 import 'package:licoup/src/frontend/shared/messaging/messaging_list_refresh.dart';
 import 'package:licoup/src/frontend/shared/ui/agent_brand_icon.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_activity_animations.dart';
@@ -210,7 +211,7 @@ class _AgentsWorkspaceSidebarState extends State<AgentsWorkspaceSidebar> {
               ),
             ),
           Expanded(
-            child: widget.targets.isEmpty
+            child: widget.targets.isEmpty && entries.isEmpty
                 ? MessagingListRefresh(
                     onRefresh: widget.onRefresh,
                     refreshing: widget.refreshing,
@@ -300,6 +301,7 @@ List<SidebarConversationEntry> flattenSidebarConversations({
   final entries = <SidebarConversationEntry>[];
   final seenSessionIds = <String>{};
   final seenNativeSessionIds = <String>{};
+  final coveredAgentIds = <String>{};
   for (final members in mergeSidebarTargetGroups(targets)) {
     final activity = members
         .map((member) => activityFor(member.id))
@@ -311,6 +313,9 @@ List<SidebarConversationEntry> flattenSidebarConversations({
       (member) => member.status == 'detected' || member.configured,
     );
     for (final member in members) {
+      coveredAgentIds
+        ..add(member.id)
+        ..add(member.target);
       final memberSessions =
           sessionsByAgent[member.id] ??
           sessionsByAgent[member.target] ??
@@ -334,6 +339,41 @@ List<SidebarConversationEntry> flattenSidebarConversations({
           ),
         );
       }
+    }
+  }
+  // Sessions whose Agent has no discovered target still render: native
+  // history lives in the adapter's local store and never waits for the
+  // discovery scan. These rows carry a synthesized owner marked
+  // history-unverified, so the list shows them with a dimmed brand until
+  // the scan resolves the real target identity.
+  for (final catalogEntry in sessionsByAgent.entries) {
+    final agentId = catalogEntry.key.trim();
+    if (agentId.isEmpty ||
+        coveredAgentIds.contains(agentId) ||
+        catalogEntry.value.isEmpty) {
+      continue;
+    }
+    final owner = TargetCandidate.synthesizedHistory(agentId);
+    if (!owner.visibleInClient) continue;
+    final activity = activityFor(agentId);
+    for (final session in catalogEntry.value) {
+      if (!seenSessionIds.add(session.id)) {
+        continue;
+      }
+      final nativeSessionId = session.nativeSessionId.trim();
+      if (nativeSessionId.isNotEmpty &&
+          !seenNativeSessionIds.add(nativeSessionId)) {
+        continue;
+      }
+      entries.add(
+        SidebarConversationEntry(
+          session: session,
+          owner: owner,
+          brandTarget: owner,
+          brandDetected: false,
+          activity: activity,
+        ),
+      );
     }
   }
   // Precompute one sort key per entry: parsing timestamps inside the
@@ -368,7 +408,11 @@ final class SidebarConversationFlattenMemo {
     required Map<String, List<AgentConversationSession>> sessionsByAgent,
     required AgentConversationTabActivity Function(String agentId) activityFor,
   }) {
-    final activitySignature = sidebarActivitySignature(targets, activityFor);
+    final activitySignature = sidebarActivitySignature(
+      targets,
+      sessionsByAgent,
+      activityFor,
+    );
     final cachedTargets = _targets;
     final cachedSessions = _sessionsByAgent;
     if (cachedTargets != null &&
@@ -393,20 +437,34 @@ final class SidebarConversationFlattenMemo {
 
 /// The per-agent activity values [flattenSidebarConversations] would observe,
 /// serialized so a rebuild with fresh closures but unchanged signals still
-/// hits the memo.
+/// hits the memo. Session-bearing Agents without a target contribute their
+/// own signal because the flatten reads them through the fallback owner.
 String sidebarActivitySignature(
   List<TargetCandidate> targets,
+  Map<String, List<AgentConversationSession>> sessionsByAgent,
   AgentConversationTabActivity Function(String agentId) activityFor,
 ) {
   final signature = StringBuffer();
+  final seenIds = <String>{};
   for (final target in targets) {
-    if (!target.isConversationAgent) {
+    if (!target.isConversationAgent || !seenIds.add(target.id)) {
       continue;
     }
     signature
       ..write(target.id)
       ..write('=')
       ..write(activityFor(target.id).name)
+      ..write(';');
+  }
+  for (final agentId in sessionsByAgent.keys) {
+    final normalized = agentId.trim();
+    if (normalized.isEmpty || !seenIds.add(normalized)) {
+      continue;
+    }
+    signature
+      ..write(normalized)
+      ..write('=')
+      ..write(activityFor(normalized).name)
       ..write(';');
   }
   return signature.toString();
@@ -1271,7 +1329,10 @@ class _SidebarEmptyAgents extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            scanning ? strings.scanningLocalAgents : strings.noLocalAgentsFound,
+            PanelRecovery.maybeOf(context)?.emptyPlaceholder(context) ??
+                (scanning
+                    ? strings.scanningLocalAgents
+                    : strings.noLocalAgentsFound),
             style: TextStyle(color: colors.textMuted, fontSize: 12),
           ),
           if (allowManualTargetActions && onAddTarget != null) ...[

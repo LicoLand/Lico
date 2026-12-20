@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:licoup/src/frontend/shared/ui/lico_activity_animations.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_window_drag_region.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_content_spacing.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_icon_button.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
@@ -115,23 +116,30 @@ final class LicoPaneTitleBar extends StatelessWidget {
     ];
     return SizedBox(
       width: double.infinity,
-      child: Padding(
-        padding: padding,
-        child: actionsOnSeparateLine
-            ? Column(
-                children: [
-                  Row(children: heading),
-                  const SizedBox(height: LicoContentSpacing.compact),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: actions,
+      child: Stack(
+        children: [
+          const Positioned.fill(
+            child: LicoWindowDragRegion(child: SizedBox.expand()),
+          ),
+          Padding(
+            padding: padding,
+            child: actionsOnSeparateLine
+                ? Column(
+                    children: [
+                      Row(children: heading),
+                      const SizedBox(height: LicoContentSpacing.compact),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: actions,
+                      ),
+                    ],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [...heading, ...actions],
                   ),
-                ],
-              )
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [...heading, ...actions],
-              ),
+          ),
+        ],
       ),
     );
   }

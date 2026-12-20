@@ -22,5 +22,10 @@ export 'agent_usage_timeline/agent_usage_timeline_models.dart'
         agentUsageWaveSeriesLimit;
 export 'agent_usage_timeline/agent_usage_token_breakdown.dart'
     show AgentUsageTokenBreakdown;
+export 'agent_usage_timeline/agent_usage_variant_shares.dart'
+    show
+        AgentUsageVariantShare,
+        agentUsageModelVariantShares,
+        agentUsageUnspecifiedVariantKey;
 export 'agent_usage_timeline/agent_usage_visibility_policy.dart'
     show shouldShowAgentUsage;

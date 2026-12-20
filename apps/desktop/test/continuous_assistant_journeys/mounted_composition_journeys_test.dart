@@ -11,6 +11,35 @@ import 'support/journey_oracle.dart';
 void main() {
   setUp(JourneyOracle.reset);
 
+  for (final edit in [false, true]) {
+    testWidgets(
+      'same-frame submission reconciles the composer (new edit: $edit)',
+      (tester) async {
+        final session = JourneySession(bridge: JourneyBridge.admission());
+        await session.start();
+        await session.select(parentId);
+        await session.mount(tester);
+        await session.settle(tester);
+        await tester.showKeyboard(composerField());
+        tester.testTextInput.updateEditingValue(
+          const TextEditingValue(text: postedOrdinaryBeforeA),
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        if (edit) {
+          tester.testTextInput.updateEditingValue(
+            const TextEditingValue(text: 'next message'),
+          );
+        }
+        await session.settle(tester);
+        expect(JourneyOracle.postedMessageCount(session.bridge), 1);
+        expect(paneOf(tester).composer.draft, edit ? 'next message' : '');
+        expect(_editorText(tester), edit ? 'next message' : '');
+        expect(find.text(postedOrdinaryBeforeA), findsOneWidget);
+        await session.close(tester);
+      },
+    );
+  }
+
   testWidgets(
     'REQ-04-007 AC-04-004 A/B cards stay after original messages when B completes first',
     (tester) async {
@@ -565,6 +594,7 @@ void main() {
 
       expect(JourneyOracle.postedMessageCount(session.bridge), 5);
       expect(JourneyOracle.afterPostCount(session.bridge), 5);
+      expect(_editorText(tester), isEmpty);
       expect(find.text(postedOrdinaryBeforeA), findsOneWidget);
       expect(find.text(postedOrdinaryBetween), findsOneWidget);
       expect(find.text(postedOrdinaryAfterB), findsOneWidget);
@@ -656,6 +686,7 @@ void main() {
       await _expectChildAAuthors(tester, session, extraTexts: const []);
 
       await submitComposer(tester, session, retryAttemptA);
+      expect(_editorText(tester), isEmpty);
       final failedEventId = 'event:$childAId:4';
       await reveal(tester, find.text(retryAttemptA));
       await waitUntil(
@@ -750,6 +781,13 @@ void main() {
     },
   );
 }
+
+String _editorText(WidgetTester tester) => tester
+    .widget<EditableText>(
+      find.descendant(of: composerField(), matching: find.byType(EditableText)),
+    )
+    .controller
+    .text;
 
 void _expectCardOrder(WidgetTester tester) {
   expect(

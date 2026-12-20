@@ -14,21 +14,28 @@ import 'package:licoup/src/frontend/shared/ui/lico_icon_button.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 
+import 'dynamic_room_stage_bar.dart';
+import 'projection.dart';
+
 class CanonicalGroupConversationHeader extends StatelessWidget {
   const CanonicalGroupConversationHeader({
     super.key,
     required this.conversation,
     required this.rosterVisible,
     required this.onToggleRoster,
+    this.onOpenBoard,
     this.memberCount = 0,
     this.rosterTargets = const [],
     this.selfMascotId,
     this.presenceLabel,
+    this.stage = const DynamicRoomStageProjection(),
+    this.assistantActive = true,
   });
 
   final ClientConversation conversation;
   final bool rosterVisible;
   final VoidCallback onToggleRoster;
+  final VoidCallback? onOpenBoard;
 
   /// Members listed by the roster, the local user included. The flat header
   /// bar shows it under the title.
@@ -43,20 +50,58 @@ class CanonicalGroupConversationHeader extends StatelessWidget {
 
   /// Trailing presence segment under the title, e.g. "Lico 助手在线".
   final String? presenceLabel;
+  final DynamicRoomStageProjection stage;
+  final bool assistantActive;
+
+  String _subtitle(LicoStrings strings) {
+    if (stage.hasExternalSpecialists) return presenceLabel ?? '';
+    final assistantId = conversation.assistantMembership?.principal.agentId;
+    if (conversation.group &&
+        rosterTargets.every(
+          (target) => target.target == assistantId || target.id == assistantId,
+        )) {
+      if (assistantId == null) return strings.assistantNeedsConfigurationStatus;
+      return assistantActive
+          ? strings.dynamicRoomAssistantReadySubtitle
+          : strings.assistantPausedStatus;
+    }
+    return [
+      if (memberCount > 0) strings.groupConversationMemberCount(memberCount),
+      ?presenceLabel,
+    ].join(' · ');
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) =>
+        _buildHeader(context, constraints.maxWidth),
+  );
+
+  Widget _buildHeader(BuildContext context, double width) {
     final strings = LicoStrings.of(context);
     final colors = context.licoColors;
     final title = conversation.title.trim().isEmpty
         ? strings.groupConversation
         : conversation.title.trim();
-    final subtitle = memberCount > 0
-        ? presenceLabel == null
-              ? strings.groupConversationMemberCount(memberCount)
-              : '${strings.groupConversationMemberCount(memberCount)}'
-                    ' · $presenceLabel'
-        : (presenceLabel ?? '');
+    final subtitle = _subtitle(strings);
+    final boardButton = onOpenBoard == null
+        ? null
+        : LicoIconButton(
+            key: const Key('canonical-group-blackboard'),
+            tooltip: strings.sharedBlackboard,
+            onPressed: onOpenBoard,
+            size: LicoIconButtonSize.compact,
+            icon: const Icon(Icons.dashboard_customize_outlined),
+          );
+    final stageBar = ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: (width * 0.27).clamp(40.0, 208.0)),
+      child: DynamicRoomStageBar(
+        activeTargets: stage.activeTargets,
+        turnPhases: stage.turnPhases,
+        recentCastCount: stage.recentCastCount,
+        onTapRecentCast: onToggleRoster,
+      ),
+    );
     final avatar = KeyedSubtree(
       key: const Key('canonical-group-header-avatar'),
       child: MessagingGroupMosaicAvatar(
@@ -75,6 +120,8 @@ class CanonicalGroupConversationHeader extends StatelessWidget {
         subtitle: subtitle,
         switcherTriggerKey: const Key('canonical-group-switcher-trigger'),
         actions: [
+          if (stage.hasExternalSpecialists) stageBar,
+          ?boardButton,
           LicoIconButton(
             key: const Key('canonical-group-members-toggle'),
             tooltip: rosterVisible
@@ -134,6 +181,8 @@ class CanonicalGroupConversationHeader extends StatelessWidget {
         child: Row(
           children: [
             Expanded(child: identity),
+            if (stage.hasExternalSpecialists) stageBar,
+            ?boardButton,
             rosterToggle,
           ],
         ),
@@ -175,6 +224,8 @@ class CanonicalGroupConversationHeader extends StatelessWidget {
               ),
             ),
           ),
+          if (stage.hasExternalSpecialists) stageBar,
+          ?boardButton,
           const SizedBox(
             width: MessagingDesktopMetrics.conversationHeaderCapsuleButtonGap,
           ),

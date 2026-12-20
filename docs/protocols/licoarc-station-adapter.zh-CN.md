@@ -3,7 +3,7 @@
 [English（规范版本）](licoarc-station-adapter.md) ·
 简体中文（本地化） · [协议索引](README.md)
 
-[当前 Devices 预览](../STATUS.zh-CN.md)通过 `licoarc-client` 和候选子协议
+当前 Devices 预览通过 `licoarc-client` 和候选子协议
 `licoarc.mailbox.v1` 连接到显式配置的 `BadTower.js` 通讯站。本文记录的是早期
 `licoarc.relay.v1` 适配器及其与 BadTower 候选通讯站的本机交换。五字段信封和当时的
 验证结果均不适用于当前的传输实现。

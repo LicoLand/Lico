@@ -2,8 +2,7 @@
 
 [English (normative)](README.md) · 简体中文本地化
 
-LicoUp 是本地优先的开源桌面客户端。产品范围以
-[`PRODUCT.md`](../../PRODUCT.md) 和
+桌面端功能以
 [`CLIENT-DESKTOP.md`](../../docs/functionality/CLIENT-DESKTOP.md) 为准。
 本目录包含面向 macOS、Windows 和 Ubuntu 的桌面客户端外壳。
 

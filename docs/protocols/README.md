@@ -14,5 +14,5 @@ LicoUp schemas and implementations named inside each document are authoritative
 only for client-internal contracts and current implementation facts. Lico Arc
 Protocol owns stable wire-observable Pairwise Protection, Generic Message,
 Reliable Exchange, negotiation, Transport Profile, and station-facing
-semantics. See [Status](../STATUS.md) for the active Devices transport. The
+semantics. See [the station adapter](licoarc-station-adapter.md) for the active Devices transport. The
 earlier client-specific preview was not a Lico Arc Profile.

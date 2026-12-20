@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:licoup/src/frontend/features/agents/ui/conversation_execution_entry.dart';
 
 import 'package:licoup/src/contracts/agent_conversation_models.dart';
+import 'package:licoup/src/contracts/client_conversation_models.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
 import 'package:licoup/src/frontend/features/agents/data/plan_document_loader.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_participant_runtime_profile.dart';
@@ -46,6 +47,9 @@ final class AgentConversationPaneState {
     this.permissionRetryTool = '',
     List<TargetCandidate> participantTargets = const [],
     Map<String, String> composerMentionLabels = const {},
+    this.composerMentionTargets,
+    this.mentionRosterLoading = false,
+    this.refreshingMentions = const {},
     this.showLicoProfileCapsule = false,
     this.selectedLicoProfile = 'base',
     this.planDocumentPath = '',
@@ -116,6 +120,9 @@ final class AgentConversationPaneState {
   final String permissionRetryTool;
   final List<TargetCandidate> participantTargets;
   final Map<String, String> composerMentionLabels;
+  final List<TargetCandidate>? composerMentionTargets;
+  final bool mentionRosterLoading;
+  final Set<String> refreshingMentions;
   final bool showLicoProfileCapsule;
   final String selectedLicoProfile;
   final String planDocumentPath;
@@ -152,6 +159,8 @@ final class AgentConversationPaneActions {
     this.onPermissionModeChanged,
     required this.onDraftChanged,
     required this.onSend,
+    this.onMentionOpen,
+    this.onMentionSelected,
     this.onCancel,
     required this.onSelectSession,
     this.onNewConversation,
@@ -175,7 +184,9 @@ final class AgentConversationPaneActions {
   final ValueChanged<String> onReasoningEffortChanged;
   final ValueChanged<String>? onPermissionModeChanged;
   final ValueChanged<String> onDraftChanged;
-  final Future<bool> Function(String) onSend;
+  final Future<bool?> Function(String) onSend;
+  final VoidCallback? onMentionOpen;
+  final void Function(String draft, RoomMention mention)? onMentionSelected;
   final Future<void> Function()? onCancel;
   final ValueChanged<String> onSelectSession;
   final VoidCallback? onNewConversation;

@@ -89,6 +89,7 @@ class _AgentConversationWorkspaceFixtureState
           effects: _agents.binding.effects,
         ),
         conversation: ConversationBinding(
+          unread: conversation.unread,
           projection: conversation.projection,
           nativeCatalog: conversation.nativeCatalog,
           canonicalEvents: conversation.canonicalEvents,

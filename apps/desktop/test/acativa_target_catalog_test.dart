@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/application/features/agents/acativa/acativa_target_catalog.dart';
+import 'package:licoup/src/application/features/agents/conversation/conversation_runtime_options.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
+import 'package:licoup/src/frontend/features/agents/ui/acativa_renderer_models.dart'
+    show AgentOrchestrationModelCatalog;
 
 TargetCandidate _target({
   required String id,
@@ -21,6 +24,76 @@ TargetCandidate _target({
 }
 
 void main() {
+  for (final hint in [
+    '',
+    'defaultReasoningEffort',
+    'default_reasoning_effort',
+  ]) {
+    test('effort hints require an explicit native default: $hint', () {
+      final target = _target(
+        id: 'codex',
+        models: [
+          {
+            'name': 'model-a',
+            'reasoningEfforts': ['low', 'medium', 'high'],
+            if (hint.isNotEmpty) hint: 'high',
+          },
+          {
+            'name': 'model-b',
+            'reasoningEfforts': ['off', 'high'],
+          },
+        ],
+      );
+      final renderer = AgentOrchestrationModelCatalog(target);
+      for (final model in ['model-a', 'model-b', '']) {
+        final expected = hint.isNotEmpty && model == 'model-a' ? 'high' : '';
+        expect(
+          agentOrchestrationDefaultReasoningEffortForModel(target, model),
+          expected,
+        );
+        expect(
+          conversationDefaultReasoningEffortForModel(target, model),
+          expected,
+        );
+        expect(renderer.defaultReasoningEffort(model), expected);
+      }
+    });
+  }
+  test(
+    'adapter capability defaults and builtin-only snapshots are not scanned options',
+    () {
+      final target = TargetCandidate(
+        target: 'codex',
+        label: 'Codex',
+        kind: 'cli',
+        status: 'detected',
+        configured: true,
+        confidence: 1,
+        adapterStatus: 'implemented',
+        adapterCapabilities: const {
+          'models': ['synthetic-fallback'],
+        },
+        modelCatalog: const {
+          'sources': ['builtin-fallback'],
+          'models': [
+            {'name': 'stale'},
+          ],
+        },
+      );
+      expect(agentOrchestrationCommanderModels(target), isEmpty);
+      expect(
+        agentOrchestrationCommanderModels(
+          target.withModelCatalog({
+            'models': [
+              {'id': 'stale', 'source': 'builtin-fallback'},
+              {'id': 'scanned'},
+            ],
+          }),
+        ),
+        ['scanned'],
+      );
+    },
+  );
   test('Assistant catalog includes detected Codex and DeepSeek Harness', () {
     final targets = agentOrchestrationCommanderTargets([
       _target(id: 'codex', models: const []),

@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:presentation_contract/presentation_contract.dart';
 
 import 'package:licoup/src/contracts/conversation_profile.dart';
+import 'package:licoup/src/frontend/binding/projection_builder.dart';
+import 'package:licoup/src/presentation/agents/agents_projection.dart';
 import 'package:licoup/src/frontend/shared/ui/apple_popup_select.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
@@ -37,17 +39,40 @@ Future<void> showConversationProfileCreateDialog({
   required IntentSink<AgentsIntent> agentsIntents,
   required List<TargetCandidate> targets,
   bool Function(String agentId)? isRefreshingAgentCatalog,
+  ProjectionSource<AgentsProjection>? agentsProjection,
 }) async {
-  final candidates = agentOrchestrationCommanderTargets(targets);
+  final initialCandidates = agentOrchestrationCommanderTargets(targets);
+  final refreshCheck = isRefreshingAgentCatalog ?? (_) => false;
   await showDialog<void>(
     context: context,
-    builder: (context) => _ConversationProfileCreateDialog(
-      intents: intents,
-      effects: effects,
-      agentsIntents: agentsIntents,
-      candidates: candidates,
-      isRefreshingAgentCatalog: isRefreshingAgentCatalog ?? (_) => false,
-    ),
+    builder: (context) => agentsProjection == null
+        ? _ConversationProfileCreateDialog(
+            intents: intents,
+            effects: effects,
+            agentsIntents: agentsIntents,
+            candidates: initialCandidates,
+            isRefreshingAgentCatalog: refreshCheck,
+          )
+        : ProjectionBuilder<AgentsProjection, AgentsProjection>(
+            source: agentsProjection,
+            select: (projection) => projection,
+            builder: (context, projection) {
+              final liveCandidates = agentOrchestrationCommanderTargets(
+                projection.targetDetails,
+              );
+              return _ConversationProfileCreateDialog(
+                intents: intents,
+                effects: effects,
+                agentsIntents: agentsIntents,
+                candidates: liveCandidates.isEmpty
+                    ? initialCandidates
+                    : liveCandidates,
+                isRefreshingAgentCatalog: (agentId) =>
+                    projection.acativa.agent(agentId)?.refreshingModelCatalog ??
+                    refreshCheck(agentId),
+              );
+            },
+          ),
   );
 }
 
@@ -160,6 +185,7 @@ class _ConversationProfileCreateDialogState
           modelId: _draft.modelName.trim(),
           reasoningEffort: _draft.reasoningEffort.trim(),
           permissionMode: _draft.permissionMode.trim(),
+          sourceId: _draft.sourceId.trim(),
           environment: _environment.text.trim(),
           contextWindowTokens: _contextWindowTokens,
           instructions: _instructions.text.trim(),
@@ -347,6 +373,14 @@ class _ConversationProfileCreateDialogState
                   },
                   isRefreshingAgentCatalog: widget.isRefreshingAgentCatalog,
                   onAgentCatalogRequested: _requestModelCatalog,
+                  onSourceCatalogRequested: (agentId, sourceId) {
+                    widget.agentsIntents.send(
+                      RefreshAcativaModelCatalogs(
+                        agentIds: [agentId],
+                        sourceId: sourceId,
+                      ),
+                    );
+                  },
                 ),
               Theme(
                 data: Theme.of(

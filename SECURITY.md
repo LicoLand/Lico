@@ -65,7 +65,7 @@ Provider configuration, plaintext, conversation history, backups, user trust,
 approvals, and local effects. A Station receives none of those authorities.
 
 The former client-specific endpoint-protection preview is
-[retired and removed](docs/STATUS.md); it never became a Lico Arc Profile or
+retired and removed; it never became a Lico Arc Profile or
 a stable compatibility surface. The active `devices` module executes on the
 client-owned `licoarc-client` protocol line over the candidate
 `licoarc.mailbox.v1` subprotocol with `BadTower.js` as the candidate station.

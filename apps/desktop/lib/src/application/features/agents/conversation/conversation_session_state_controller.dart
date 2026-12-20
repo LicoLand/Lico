@@ -7,6 +7,7 @@ import 'package:licoup/src/application/features/agents/workspace/agent_workspace
 import 'package:licoup/src/contracts/agent_conversation_models.dart';
 import 'package:licoup/src/contracts/agent_conversation_context_projection.dart';
 import 'package:licoup/src/contracts/generated/conversation.g.dart';
+import 'package:licoup/src/contracts/presentation/messaging_unread_cursors.dart';
 
 const int conversationSessionPageSize = 10;
 const int conversationRecentCatalogPageSize = 20;
@@ -131,6 +132,7 @@ mixin AgentConversationSessionStateController
     final hasMoreChanged =
         (conversationSessionsHasMoreByAgent[agentId] ?? false) != page.hasMore;
     if (sessionsChanged || catalogWasMissing) {
+      conversationPresentationSignals.unread.reconcileSessions(previous, next);
       conversationSessionsByAgent = {
         ...conversationSessionsByAgent,
         agentId: next,
@@ -152,8 +154,9 @@ mixin AgentConversationSessionStateController
     // steal that selection when the same Agent is also the group assistant.
     if (selectedConversationAgentId == agentId &&
         groupNativeSessions.conversationId.isEmpty) {
-      conversationReconcileSelectedSession(agentId, next, previous: previous);
       if (clearLiveProjectionFromProviderReadback) {
+        // A local turn commit, unlike provider readback, selects only its own scope.
+        conversationReconcileSelectedSession(agentId, next, previous: previous);
         conversationClearLiveProjectionWhenReadBack(
           agentId,
           providerReadback: providerReadback,
@@ -163,6 +166,15 @@ mixin AgentConversationSessionStateController
         previousSelected,
         selectedConversationSession,
       );
+      final unread = conversationPresentationSignals.unread;
+      final selected = selectedConversationSession;
+      if (unread.visible &&
+          !preparingNewConversation &&
+          selected != null &&
+          selected.id == selectedConversationSessionId &&
+          unread.seen(selected.id) != null) {
+        unread.markSeen(selected.id, selected.unreadMessageTotal);
+      }
       if (notifyChanges && catalogChanged) {
         if (hasMoreChanged ||
             catalogWasMissing ||
@@ -644,6 +656,9 @@ mixin AgentConversationSessionStateController
     required String nativeSessionId,
     required List<AgentConversationMessage> messages,
     required bool mergeWithSelectedSession,
+    String? originatingScope,
+    String? originatingGroupId,
+    AgentConversationSession? originatingSession,
     String workingDirectory = '',
     String sourcePath = '',
   }) {
@@ -652,12 +667,33 @@ mixin AgentConversationSessionStateController
     if (normalizedAgent.isEmpty || normalizedSession.isEmpty) {
       return Future<bool>.value(false);
     }
-    conversationClearNativeSessionPending(normalizedAgent);
-    final previous =
-        mergeWithSelectedSession &&
-            selectedConversationAgentId == normalizedAgent
-        ? selectedConversationSession
-        : null;
+    final groupId = originatingGroupId ?? groupNativeSessions.conversationId;
+    final sameGroup = groupId == groupNativeSessions.conversationId;
+    if (groupId.isNotEmpty && !sameGroup) return Future<bool>.value(false);
+    final ownsSelection =
+        sameGroup &&
+        (originatingScope == null ||
+            conversationComposerScopeKey == originatingScope);
+    if (ownsSelection) conversationClearNativeSessionPending(normalizedAgent);
+    AgentConversationSession? previous;
+    if (mergeWithSelectedSession) {
+      final selected = selectedConversationSession;
+      if (sameGroup &&
+          selectedConversationAgentId == normalizedAgent &&
+          selected?.nativeSessionId.trim() == normalizedSession) {
+        previous = selected;
+      } else {
+        previous =
+            (conversationSessionsByAgent[normalizedAgent] ??
+                    const <AgentConversationSession>[])
+                .where(
+                  (session) =>
+                      session.nativeSessionId.trim() == normalizedSession,
+                )
+                .firstOrNull ??
+            originatingSession;
+      }
+    }
     // Waiting rows are a live view only, never committed transcript messages.
     final committedMessages = messages
         .where(
@@ -682,11 +718,12 @@ mixin AgentConversationSessionStateController
         ? sourcePath.trim()
         : previous?.sourcePath.trim() ?? '';
     final groupPage =
-        groupNativeSessions.conversationId.isNotEmpty &&
-            previous?.nativeSessionId == normalizedSession
+        groupId.isNotEmpty && previous?.nativeSessionId == normalizedSession
         ? previous?.messagePage
         : null;
-    final pageStart = groupPage?.start ?? 0;
+    // Resuming a paged session must not shrink its total to the loaded tail.
+    final previousPage = groupId.isEmpty ? previous?.messagePage : groupPage;
+    final pageStart = previousPage?.start ?? 0;
     final session = AgentConversationSession(
       id: projectedSessionId,
       agentId: normalizedAgent,
@@ -703,14 +740,14 @@ mixin AgentConversationSessionStateController
       readOnly: true,
       messages: List<AgentConversationMessage>.unmodifiable(mergedMessages),
       messageCount: mergedMessages.length,
-      sourceMessageCount: mergedMessages.length,
+      sourceMessageCount: pageStart + mergedMessages.length,
       messagePage: AgentConversationMessagePage(
         start: pageStart,
         endExclusive: pageStart + mergedMessages.length,
         returned: mergedMessages.length,
         total: pageStart + mergedMessages.length,
-        hasEarlier: groupPage?.hasEarlier ?? false,
-        nextBefore: groupPage?.nextBefore ?? '',
+        hasEarlier: previousPage?.hasEarlier ?? false,
+        nextBefore: previousPage?.nextBefore ?? '',
       ),
       workingDirectory: _conversationTurnWorkingDirectory(
         requested: workingDirectory,
@@ -718,7 +755,7 @@ mixin AgentConversationSessionStateController
         dataHome: agentWorkspaceDataRoot,
       ),
     );
-    if (groupNativeSessions.conversationId.isNotEmpty) {
+    if (groupId.isNotEmpty) {
       final applied = groupNativeSessions.put(groupNativeSessions.generation, (
         agentId: normalizedAgent,
         nativeSessionId: normalizedSession,
@@ -726,7 +763,9 @@ mixin AgentConversationSessionStateController
       if (!applied) {
         return Future<bool>.value(false);
       }
-      setSelectedConversationSessionId(normalizedAgent, projectedSessionId);
+      if (ownsSelection) {
+        setSelectedConversationSessionId(normalizedAgent, projectedSessionId);
+      }
       agentWorkspaceNotifyConversationStructureChanged();
       agentWorkspaceNotifyStateChanged();
       return _conversationPersistProjection(session);
@@ -748,8 +787,10 @@ mixin AgentConversationSessionStateController
       updateStatus: false,
       clearLiveProjectionFromProviderReadback: false,
     );
-    setSelectedConversationSessionId(normalizedAgent, projectedSessionId);
-    agentWorkspaceRecordCurrentAgentView();
+    if (ownsSelection) {
+      setSelectedConversationSessionId(normalizedAgent, projectedSessionId);
+      agentWorkspaceRecordCurrentAgentView();
+    }
     return _conversationPersistProjection(session);
   }
 

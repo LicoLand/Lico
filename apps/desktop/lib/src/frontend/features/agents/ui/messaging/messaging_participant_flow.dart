@@ -785,7 +785,10 @@ class _MessagingParticipantFlowState extends State<MessagingParticipantFlow> {
       ),
       MessagingFlowNotice(:final item) => Padding(
         padding: LicoContentSpacing.peerItem,
-        child: ConversationNotice(message: item.message),
+        child: ConversationNotice(
+          message: item.message,
+          conversationId: widget.primaryConversationId,
+        ),
       ),
       MessagingFlowSubagent(:final item) => Padding(
         padding: LicoContentSpacing.peerItem,

@@ -6,6 +6,7 @@ import 'package:presentation_contract/presentation_contract.dart';
 import 'package:licoup/src/application/features/agents/contracts/acativa_gateway.dart';
 import 'package:licoup/src/application/features/agents/contracts/agent_conversation_gateway.dart';
 import 'package:licoup/src/application/features/agents/conversation/conversation_state_holder.dart';
+import 'package:licoup/src/application/features/agents/conversation/conversation_presentation_signals.dart';
 import 'package:licoup/src/application/features/agents/conversation/persistent_turn_process_observer.dart';
 import 'package:licoup/src/application/features/conversations/client_conversation_controller.dart';
 import 'package:licoup/src/application/state/application_signal.dart';
@@ -53,6 +54,9 @@ final class CanonicalGroupBindingFixture {
   }
 
   final ClientConversationController controller;
+  final _drafts = ConversationPresentationSignals();
+  PostConversationMessage? lastPost;
+  final agentIntents = <AgentsIntent>[];
   List<TargetCandidate> targets;
   PersistentAgentConversationGateway? _persistentGateway;
   VoidCallback? onPickComposerImages;
@@ -95,7 +99,7 @@ final class CanonicalGroupBindingFixture {
 
   AgentsBinding get agents => AgentsBinding(
     projection: _ProjectionSource<AgentsProjection>(_agentsProjection),
-    intents: const _IgnoredAgentsIntents(),
+    intents: _RecordedAgentsIntents(agentIntents),
     effects: const _EmptyEffects<AgentsEffect>(),
   );
 
@@ -112,7 +116,7 @@ final class CanonicalGroupBindingFixture {
       canonical,
     ),
     persistentTurns: _ProjectionSource<PersistentTurnProjection>(turns),
-    composer: _ProjectionSource<ComposerProjection>(composer),
+    composer: _ComposerSource(this),
     attachments: _ProjectionSource<ConversationAttachmentsProjection>(
       attachments,
     ),
@@ -309,6 +313,7 @@ final class CanonicalGroupBindingFixture {
     return ComposerProjection(
       conversationId: conversationId.isEmpty ? '' : 'group:$conversationId',
       draft: controller.draft,
+      mentions: _drafts.composerMentionsFor('group:$conversationId'),
       inputEnabled:
           controller.selectedConversation?.localOwnerMembership != null &&
           !controller.sending,
@@ -723,6 +728,7 @@ final class CanonicalGroupBindingFixture {
       await subscription.cancel();
     }
     await _detachAllTurns();
+    _drafts.dispose();
     _turnStates.dispose();
     if (!_changes.hasListener) _changes.stream.listen(null);
     await _changes.close();
@@ -1021,6 +1027,30 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
   void send(ConversationIntent intent) {
     final controller = fixture.controller;
     switch (intent) {
+      case LoadRoomRoster(:final conversationId, :final result):
+        result.complete(
+          controller.roomRoster(
+            conversationId,
+            refreshModels: intent.refreshModels,
+          ),
+        );
+      case ReadRoomBlackboard(:final conversationId, :final result):
+        result.complete(controller.readRoomBlackboard(conversationId));
+      case WriteRoomBlackboard(
+        :final conversationId,
+        :final result,
+        :final expectedRevision,
+        :final content,
+        :final clear,
+      ):
+        result.complete(
+          controller.writeRoomBlackboard(
+            conversationId,
+            expectedRevision: expectedRevision,
+            content: content,
+            clear: clear,
+          ),
+        );
       case RefreshConversationCatalog():
         unawaited(controller.refresh());
       case LoadMoreConversationSessions():
@@ -1049,8 +1079,18 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
         :final dispatchCanonical,
         :final suppressAssistant,
       ):
+        fixture.lastPost = intent;
         unawaited(_post(content, dispatchCanonical, suppressAssistant, intent));
-      case UpdateConversationDraft(:final draft):
+      case UpdateConversationDraft(
+        :final draft,
+        :final conversationId,
+        :final mention,
+      ):
+        fixture._drafts.replaceComposerDraft(
+          conversationId,
+          draft,
+          mention: mention,
+        );
         controller.updateDraft(draft);
       case AddConversationAttachment():
         fixture.onPickComposerImages?.call();
@@ -1229,6 +1269,9 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
     }
     final posted = await fixture.controller.postMessage(
       content,
+      mentions: (intent as PostConversationMessage).mentions,
+      onAccepted: () =>
+          fixture._drafts.replaceComposerDraft(intent.conversationId, ''),
       dispatch: dispatchCanonical,
       suppressAssistant: suppressAssistant,
       attachments: attachments,
@@ -1271,6 +1314,16 @@ final class _FixtureTurn {
   String get scopeKey => 'group:$conversationId:$handle';
 }
 
+final class _ComposerSource implements ProjectionSource<ComposerProjection> {
+  const _ComposerSource(this.fixture);
+  final CanonicalGroupBindingFixture fixture;
+  @override
+  ComposerProjection get current => fixture.composer;
+  @override
+  Stream<ProjectionUpdate<ComposerProjection>> get changes =>
+      const Stream.empty();
+}
+
 final class _ProjectionSource<T> implements ProjectionSource<T> {
   const _ProjectionSource(this.current);
 
@@ -1300,11 +1353,12 @@ final class _EmptyEffects<T> implements EffectSource<T> {
   Stream<T> get effects => const Stream.empty();
 }
 
-final class _IgnoredAgentsIntents implements IntentSink<AgentsIntent> {
-  const _IgnoredAgentsIntents();
+final class _RecordedAgentsIntents implements IntentSink<AgentsIntent> {
+  const _RecordedAgentsIntents(this.items);
+  final List<AgentsIntent> items;
 
   @override
-  void send(AgentsIntent intent) {}
+  void send(AgentsIntent intent) => items.add(intent);
 }
 
 ConversationPartKind _partKind(ConversationEventPartKind kind) =>

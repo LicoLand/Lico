@@ -34,6 +34,7 @@ final class LayoutPluginWindowSummary {
     required this.name,
     required this.official,
     required this.open,
+    this.badgeCount = 0,
   });
 
   final String id;
@@ -45,16 +46,20 @@ final class LayoutPluginWindowSummary {
   /// Whether the plugin's window is open in this session.
   final bool open;
 
+  /// Unread or pending count reported by the plugin.
+  final int badgeCount;
+
   @override
   bool operator ==(Object other) =>
       other is LayoutPluginWindowSummary &&
       other.id == id &&
       other.name == name &&
       other.official == official &&
-      other.open == open;
+      other.open == open &&
+      other.badgeCount == badgeCount;
 
   @override
-  int get hashCode => Object.hash(id, name, official, open);
+  int get hashCode => Object.hash(id, name, official, open, badgeCount);
 }
 
 /// A profile app the quick switcher lists beside the conversations.

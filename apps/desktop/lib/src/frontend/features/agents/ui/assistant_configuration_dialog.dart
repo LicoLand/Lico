@@ -38,7 +38,7 @@ Future<void> showAssistantConfigurationDialog(
           builder: (context, slice) =>
               ProjectionBuilder<CanonicalConversationProjection, bool>(
                 source: conversation.canonicalEvents,
-                select: (projection) => projection.conversation?.group == true,
+                select: (projection) => projection.conversation != null,
                 builder: (context, groupSelected) =>
                     _AssistantConfigurationDialog(
                       agents: agents,
@@ -83,7 +83,6 @@ final class _AssistantConfigurationDialogState
   bool _dirty = false;
   bool _savePending = false;
   String _validationError = '';
-  String _refreshedCatalogKey = '';
 
   AcativaProjection get _adaptive => widget.acativa;
 
@@ -120,20 +119,8 @@ final class _AssistantConfigurationDialogState
         preferredModel: assistant.modelId,
         preferredReasoningEffort: assistant.reasoningEffort,
         preferredPermissionMode: assistant.permissionMode,
+        preferredSourceId: assistant.sourceId,
       );
-    }
-    final targetId = _draft.agentId.trim();
-    if (targetId.isNotEmpty && targetId != _refreshedCatalogKey) {
-      _refreshedCatalogKey = targetId;
-      // Probe the native model catalog only while it is still undiscovered;
-      // a catalog that already carries native sources is authoritative here
-      // and re-probing it on every open is what made the dialog stall.
-      final target = _targetById(targetId);
-      if (target != null && !target.hasSelectedAgentModelCatalog) {
-        widget.agents.intents.send(
-          RefreshAcativaModelCatalogs(agentIds: [targetId]),
-        );
-      }
     }
   }
 
@@ -149,6 +136,7 @@ final class _AssistantConfigurationDialogState
     String preferredModel = '',
     String preferredReasoningEffort = '',
     String preferredPermissionMode = '',
+    String preferredSourceId = '',
   }) {
     final target = _targetById(agentId);
     if (target == null) {
@@ -157,22 +145,15 @@ final class _AssistantConfigurationDialogState
         modelName: preferredModel,
         reasoningEffort: preferredReasoningEffort,
         permissionMode: preferredPermissionMode,
+        sourceId: preferredSourceId,
       );
     }
-    final models = agentOrchestrationCommanderModels(target);
-    final persistedModel = preferredModel.trim();
-    final model = persistedModel.isNotEmpty
-        ? persistedModel
-        : (models.isEmpty ? '' : models.first);
-    final persistedEffort = preferredReasoningEffort.trim();
-    final effort = persistedEffort.isNotEmpty
-        ? persistedEffort
-        : agentOrchestrationDefaultReasoningEffortForModel(target, model);
     return DailyConversationAgentAssignment(
       agentId: agentId,
-      modelName: model,
-      reasoningEffort: effort,
+      modelName: preferredModel.trim(),
+      reasoningEffort: preferredReasoningEffort.trim(),
       permissionMode: _resolvePermissionMode(target, preferredPermissionMode),
+      sourceId: preferredSourceId,
     );
   }
 
@@ -219,6 +200,7 @@ final class _AssistantConfigurationDialogState
         permissionMode: _draft.permissionMode.trim().isEmpty
             ? null
             : _draft.permissionMode.trim(),
+        sourceId: _draft.sourceId.trim().isEmpty ? '' : _draft.sourceId.trim(),
       ),
     );
   }
@@ -310,7 +292,7 @@ final class _AssistantConfigurationDialogState
       child: LicoGlassDialog(
         key: const Key('assistant-configuration-dialog'),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760, maxHeight: 430),
+          constraints: const BoxConstraints(maxWidth: 760, maxHeight: 464),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -359,7 +341,7 @@ final class _AssistantConfigurationDialogState
                         borderRadius: BorderRadius.circular(
                           AppleControlMetrics.menuCornerRadius,
                         ),
-                        maxHeight: 190,
+                        maxHeight: 224,
                         agentCardWidth: 188,
                         modelCardWidth: 288,
                         settingsCardWidth: 184,
@@ -377,12 +359,33 @@ final class _AssistantConfigurationDialogState
                               draft.agentId,
                               preferredModel: draft.modelName,
                               preferredReasoningEffort: draft.reasoningEffort,
+                              preferredSourceId: draft.sourceId,
                             );
                           });
+                        },
+                        onSourceCatalogRequested: (agentId, sourceId) {
+                          widget.agents.intents.send(
+                            RefreshAcativaModelCatalogs(
+                              agentIds: [agentId],
+                              sourceId: sourceId,
+                            ),
+                          );
                         },
                         isRefreshingAgentCatalog: _isRefreshingModelCatalog,
                         onAgentCatalogRequested: _requestModelCatalog,
                       ),
+                      if (_draft.modelName.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            strings.selectScannedModel,
+                            key: const Key('assistant-model-unset'),
+                            style: TextStyle(
+                              color: colors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
                       _permissionModeRow(strings, colors),
                       if (_validationError.isNotEmpty) ...[
                         const SizedBox(height: 12),

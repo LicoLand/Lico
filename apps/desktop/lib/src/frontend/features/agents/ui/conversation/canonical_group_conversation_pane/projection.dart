@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:licoup/src/contracts/conversation_execution.dart';
+import 'package:licoup/src/contracts/persistent_turn_diagnostic.dart';
 
 import 'package:licoup/src/presentation/agents/agent_product_identity.dart';
 import 'package:licoup/src/presentation/conversation/canonical_conversation_event_metadata.dart';
@@ -9,6 +10,207 @@ import 'package:licoup/src/contracts/client_conversation_models.dart';
 import 'package:licoup/src/contracts/generated/conversation.g.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/presentation/conversation/conversation_projection.dart';
+
+final class DynamicRoomStageProjection {
+  const DynamicRoomStageProjection({
+    this.activeTargets = const [],
+    this.recentCastCount = 0,
+    this.turnPhases = const {},
+  });
+
+  final List<TargetCandidate> activeTargets;
+  final int recentCastCount;
+  final Map<String, PersistentTurnPhase> turnPhases;
+  bool get hasExternalSpecialists =>
+      activeTargets.isNotEmpty || recentCastCount > 0;
+}
+
+DynamicRoomStageProjection resolveDynamicRoomStage({
+  required CanonicalConversationProjection canonical,
+  required PersistentTurnProjection turns,
+  required List<TargetCandidate> rosterTargets,
+}) {
+  final conversation = canonical.conversation;
+  if (conversation == null || !conversation.group) {
+    return const DynamicRoomStageProjection();
+  }
+  final members = {
+    for (final m in conversation.activeAgentMemberships) m.id: m,
+  };
+  final byAgent = {for (final m in members.values) m.principal.agentId: m};
+  final phases = <String, PersistentTurnPhase>{};
+  if (turns.conversationId == conversation.id) {
+    for (final turn in turns.memberships) {
+      final id =
+          members[turn.membershipId]?.principal.agentId ??
+          turn.participantAgentId;
+      if (id.isEmpty || phases[id] == PersistentTurnPhase.waiting) continue;
+      if (phases[id] != PersistentTurnPhase.running ||
+          turn.phase == PersistentTurnPhase.waiting) {
+        phases[id] = turn.phase;
+      }
+    }
+  }
+  final active = <TargetCandidate>[];
+  var recent = 0;
+  final history = canonical.dynamicRoomHistory;
+  final seen = <String>{};
+  for (final target in rosterTargets) {
+    final member = byAgent[target.target] ?? byAgent[target.id];
+    if (member == null || member.id == conversation.assistantMembershipId) {
+      continue;
+    }
+    final agent = member.principal.agentId;
+    if (!seen.add(agent)) continue;
+    final phase = phases[agent];
+    if (history.isActive(agent) ||
+        phase == PersistentTurnPhase.running ||
+        phase == PersistentTurnPhase.waiting) {
+      active.add(target);
+    } else if (history.participated(member)) {
+      recent++;
+    }
+  }
+  return DynamicRoomStageProjection(
+    activeTargets: active,
+    recentCastCount: recent,
+    turnPhases: phases,
+  );
+}
+
+Iterable<AgentConversationMessage> _dynamicRoomMessages(
+  ClientConversationEvent event,
+  Map<String, dynamic> metadata,
+  DynamicRoomHistory history,
+  LicoStrings strings,
+) sync* {
+  final kind = metadata['kind'];
+  final posture = metadata['posture'];
+  final name = metadata['displayName'];
+  final agentId = metadata['agentId'];
+  final agent = agentId is String ? agentId.trim() : '';
+  final label = name is String && name.trim().isNotEmpty ? name.trim() : agent;
+  final pending = kind == DynamicRoomHistory.summon;
+  final createdAt = _iso(event.createdAtUnixMs);
+  if (kind == DynamicRoomHistory.promoted ||
+      (pending && (posture == 'speech' || posture == 'workcard'))) {
+    final files = metadata['promotedFiles'];
+    yield AgentConversationMessage(
+      id: event.id,
+      stableIdentity: event.id,
+      role: 'event',
+      cardType: 'availability',
+      createdAt: createdAt,
+      text: !pending
+          ? strings.dynamicRoomSandboxPromoted(files is List ? files.length : 0)
+          : posture == 'speech'
+          ? strings.dynamicRoomSummonedSpeech(label)
+          : strings.dynamicRoomSummonedWorkcard(label),
+    );
+    if (posture != 'workcard' || !history.isOpen(event.id)) return;
+  }
+  if (posture != 'speech' && posture != 'workcard') return;
+  final failed = metadata['ok'] == false;
+  final failure = metadata['failure'];
+  final code = failure is Map ? failure['code'] : failure;
+  final reason = failure is Map ? failure['message'] : null;
+  final failureDetail = !failed
+      ? ''
+      : reason is String && reason.trim().isNotEmpty
+      ? redactConversationPaths(reason)
+      : code is String && RegExp(r'^[\w.-]+$').hasMatch(code)
+      ? code
+      : '';
+  final output = pending
+      ? ''
+      : event.parts
+            .where((part) => part.kind == ConversationEventPartKind.text)
+            .map((part) => part.content)
+            .join()
+            .trim();
+  if (posture == 'speech') {
+    yield AgentConversationMessage(
+      id: event.id,
+      stableIdentity: event.id,
+      role: 'assistant',
+      participantAgentId: agent,
+      participantLabel: label,
+      participantRole: 'specialist',
+      createdAt: createdAt,
+      text: failureDetail.isNotEmpty
+          ? failureDetail
+          : output.isNotEmpty
+          ? output
+          : failed
+          ? strings.lifecycleFailed
+          : strings.lifecycleCompleted,
+    );
+    return;
+  }
+  final changedFiles = metadata['changedFiles'];
+  final diff = metadata['diffStat'] is String
+      ? (metadata['diffStat'] as String).trim()
+      : '';
+  final summary = diff
+      .split('\n')
+      .last
+      .trim()
+      .replaceFirst(RegExp(r'^\d+ files? changed,?\s*'), '');
+  final model = metadata['model'] is String
+      ? (metadata['model'] as String).trim()
+      : '';
+  final prismRunId = history.prismRunIdFor(metadata);
+  final status = pending
+      ? RoomWorkStatus.running
+      : metadata['escalation'] is Map
+      ? RoomWorkStatus.escalated
+      : failed
+      ? RoomWorkStatus.failed
+      : RoomWorkStatus.completed;
+  final diagnostics = <String>{
+    if (failed && code is String) code,
+    for (final part in event.parts)
+      if (_isFailureDiagnosticPart(part))
+        _canonicalGroupPartPresentation(part).cardTitle,
+  };
+  final identity = prismRunId != null
+      ? 'dynamic-room-workcard:$prismRunId'
+      : (pending ? '${event.id}:workcard' : event.id);
+  yield AgentConversationMessage(
+    id: identity,
+    stableIdentity: identity,
+    role: 'event',
+    cardType: 'dynamic-room.workcard',
+    workcard: (model: model, status: status),
+    prismRunId: prismRunId,
+    participantAgentId: agent,
+    participantLabel: label,
+    createdAt: createdAt,
+    cardTitle: switch (status) {
+      RoomWorkStatus.running => strings.dynamicRoomWorking,
+      RoomWorkStatus.escalated => strings.dynamicRoomEscalated,
+      RoomWorkStatus.failed => strings.lifecycleFailed,
+      RoomWorkStatus.completed => strings.lifecycleCompletedShort,
+    },
+    cardSubtitle: [
+      if (failureDetail.isNotEmpty) failureDetail,
+      if (changedFiles is List && changedFiles.isNotEmpty)
+        strings.dynamicRoomChangedFiles(changedFiles.length),
+      if (summary.isNotEmpty) summary,
+    ].join(' · '),
+    text: <String>{
+      if (failureDetail.isNotEmpty) failureDetail,
+      for (final diagnostic in diagnostics)
+        if (RegExp(r'^[\w.-]+$').hasMatch(diagnostic)) diagnostic,
+      if (output.isNotEmpty &&
+          output != '$label completed the task.' &&
+          output != '$label could not complete the task.')
+        output,
+      if (diff.contains('\n')) '```diff\n$diff\n```',
+    }.join('\n\n'),
+  );
+}
 
 String _iso(int unixMs) => unixMs <= 0
     ? ''
@@ -202,8 +404,10 @@ ClientConversationMembership? canonicalGroupAgentMembership(
 AgentConversationSession canonicalGroupConversationSession(
   ClientConversation conversation,
   List<ClientConversationEvent> events,
-  LicoStrings strings,
-) {
+  LicoStrings strings, {
+  DynamicRoomHistory? dynamicRoomHistory,
+}) {
+  final history = dynamicRoomHistory ?? DynamicRoomHistory(events);
   final memberships = {
     for (final membership in conversation.memberships)
       membership.id: membership,
@@ -221,6 +425,11 @@ AgentConversationSession canonicalGroupConversationSession(
   };
   final messages = <AgentConversationMessage>[];
   for (final event in events) {
+    final metadata = history.metadataFor(event.id);
+    if (metadata != null) {
+      messages.addAll(_dynamicRoomMessages(event, metadata, history, strings));
+      continue;
+    }
     final author = memberships[event.authorMembershipId];
     if (event.kind != ConversationEventKind.message) {
       final presentation = _canonicalGroupEventPresentation(
@@ -599,6 +808,7 @@ bool _isCanonicalRuntimeReplayPart(ClientConversationEventPart part) {
   try {
     final decoded = jsonDecode(part.content);
     if (decoded is! Map) return false;
+    if (decoded['kind'] == 'dynamic-room.user-mentions') return true;
     return (decoded['event'] ?? '').toString().trim() ==
         'conversation.user.message';
   } catch (_) {

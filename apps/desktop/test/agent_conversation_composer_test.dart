@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -734,6 +736,154 @@ void main() {
       findsNothing,
     );
   });
+
+  for (final cached in [false, true]) {
+    testWidgets(
+      'open inline effort menu follows a gated scan (cached: $cached)',
+      (tester) async {
+        final scan = Completer<TargetCandidate>();
+        final target = _target('codex', 'Codex');
+        String? selected;
+        await tester.pumpWidget(
+          _ComposerTestApp(
+            child: FutureBuilder<TargetCandidate>(
+              future: scan.future,
+              initialData: target.withModelCatalog({
+                'models': [
+                  {
+                    'name': 'selected',
+                    'reasoningEfforts': [if (cached) 'stale'],
+                  },
+                ],
+              }),
+              builder: (context, snapshot) => RuntimeMessageComposer(
+                targetLabel: 'Room',
+                initialDraft: '',
+                busy: false,
+                enabled: true,
+                modelOptions: const [],
+                selectedModel: '',
+                reasoningEffortOptions: const [],
+                selectedReasoningEffort: '',
+                onModelChanged: _noopModel,
+                onReasoningEffortChanged: _noopModel,
+                onDraftChanged: (_) {},
+                onSend: _sendTrue,
+                mentionTargets: [snapshot.requireData],
+                onMentionSelected: (_, mention) =>
+                    selected = mention.reasoningEffort,
+                refreshingMentions: scan.isCompleted
+                    ? const {}
+                    : const {'codex'},
+              ),
+            ),
+          ),
+        );
+        await tester.enterText(find.byType(TextField), '@co');
+        await tester.pump();
+        Future<void> tap(String key) async {
+          await tester.tap(find.byKey(Key(key)));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+        }
+
+        await tap('room-mention-model-codex');
+        await tap('room-mention-choice-model-codex-selected');
+        await tap('room-mention-effort-codex');
+        final popup = find.byType(CheckedPopupMenuItem<String>).first;
+        final original = tester.element(popup);
+        expect(find.text('stale'), cached ? findsOneWidget : findsNothing);
+        expect(find.text('high'), findsNothing);
+        scan.complete(
+          target.withModelCatalog(const {
+            'models': [
+              {
+                'name': 'selected',
+                'reasoningEfforts': ['high'],
+              },
+              {
+                'name': 'another',
+                'reasoningEfforts': ['off'],
+              },
+            ],
+          }),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.element(popup), same(original));
+        expect(find.text('high'), findsOneWidget);
+        expect(find.text('off'), findsNothing);
+        expect(find.text('stale'), findsNothing);
+        await tap('room-mention-choice-codex-high');
+        await tap('agent-conversation-mention-codex');
+        expect(selected, 'high');
+      },
+    );
+
+    testWidgets(
+      'open inline model menu follows a gated scan (cached: $cached)',
+      (tester) async {
+        final scan = Completer<TargetCandidate>();
+        final target = _target('codex', 'Codex');
+        String? selected;
+        await tester.pumpWidget(
+          _ComposerTestApp(
+            child: FutureBuilder<TargetCandidate>(
+              future: scan.future,
+              initialData: target.withModelCatalog({
+                'models': [if (cached) 'cached-model'],
+              }),
+              builder: (context, snapshot) => RuntimeMessageComposer(
+                targetLabel: 'Room',
+                initialDraft: '',
+                busy: false,
+                enabled: true,
+                modelOptions: const [],
+                selectedModel: '',
+                reasoningEffortOptions: const [],
+                selectedReasoningEffort: '',
+                onModelChanged: _noopModel,
+                onReasoningEffortChanged: _noopModel,
+                onDraftChanged: (_) {},
+                onSend: _sendTrue,
+                mentionTargets: [snapshot.requireData],
+                onMentionSelected: (_, mention) => selected = mention.model,
+                refreshingMentions: scan.isCompleted
+                    ? const {}
+                    : const {'codex'},
+              ),
+            ),
+          ),
+        );
+        await tester.enterText(find.byType(TextField), '@co');
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('room-mention-model-codex')));
+        await tester.pump(const Duration(milliseconds: 400));
+        final field = find.byKey(const Key('room-mention-custom-codex'));
+        final original = tester.element(field);
+        expect(
+          find.text('cached-model'),
+          cached ? findsOneWidget : findsNothing,
+        );
+        expect(find.text('fresh-model'), findsNothing);
+        scan.complete(
+          target.withModelCatalog(const {
+            'models': ['fresh-model'],
+          }),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.element(field), same(original));
+        expect(find.text('fresh-model'), findsOneWidget);
+        expect(find.text('cached-model'), findsNothing);
+        await tester.tap(find.text('fresh-model'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('agent-conversation-mention-codex')),
+        );
+        await tester.pumpAndSettle();
+        expect(selected, 'fresh-model');
+      },
+    );
+  }
 
   testWidgets('group composer opens and filters the @ mention member list', (
     tester,

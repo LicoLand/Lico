@@ -48,6 +48,7 @@ abstract class AgentWorkspaceCoordinator extends ApplicationStateOwner {
   set statusMessage(String value);
   ConversationRefreshPolicy get conversationRefreshPolicy;
   bool get agentWorkspaceMobileRuntime;
+  bool get viewingGroupMemberNativeSession => false;
   ClientSection get agentWorkspaceCurrentSection;
   ClientApplicationStrings get agentWorkspaceStrings;
   Object get agentWorkspacePortableData;

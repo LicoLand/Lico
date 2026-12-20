@@ -5,14 +5,8 @@
 - Last updated: 2026-07-30
 - Status: Implemented capability overview
 - Scope: Desktop, Devices, Rust sidecar, ACP, MCP, platform adapters, and local-agent workflows.
-- Staleness check: Reconciled with `PRODUCT.md`, `docs/STATUS.md`, client application boundaries, the native sidecar, packaging manifests, target adapters, Devices contracts, and module-scoped regression catalog on 2026-07-30.
 
-## Product Boundary
-
-[`PRODUCT.md`](../../PRODUCT.md) owns the public product boundary. Detailed
-behavior is owned by the Rust and Flutter modules, public schemas, catalogs, and
-regression entries named below; this document is an acceptance-oriented
-projection of those authorities.
+## Desktop components
 
 LicoUp is a local-first client. Flutter owns presentation and application
 coordination; Rust owns bounded local execution, protocol adaptation, local state,
@@ -317,12 +311,7 @@ Lico Arc owns the wire-observable protocol semantics; LicoUp retains private
 keys, Provider configuration, plaintext, history, backups, user trust, approval,
 and local-effect handling.
 
-The direct client-owned Lico Arc candidate adapter has completed one bounded
-exchange between two freshly initialized endpoints through an actual BadTower
-candidate, as recorded in [`../STATUS.md`](../STATUS.md) and the
-[station-adapter contract](../protocols/licoarc-station-adapter.md). That local
-candidate evidence does not establish stable neutral-station support,
-physical-device acceptance, release, or hosted operation.
+See the [station-adapter contract](../protocols/licoarc-station-adapter.md) for the preview transport and its limits.
 
 Regression: Devices session and custody tests, cross-platform bridge tests,
 trust and revocation UX, wrong-recipient/tamper/replay controls, opaque-relay

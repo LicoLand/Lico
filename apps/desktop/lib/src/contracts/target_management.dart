@@ -8,6 +8,7 @@ abstract interface class TargetManagementGateway {
   Future<TargetScanBatch> scanTargetsBatch(
     List<String> targetIds, {
     bool enableAgentCliModelLookup = false,
+    String modelCatalogSourceId = '',
   });
 
   Future<Map<String, dynamic>> addTarget({

@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:licoup/src/contracts/target_candidate.dart';
+import 'package:licoup/src/contracts/client_conversation_models.dart';
+import 'package:licoup/src/frontend/features/agents/ui/acativa_model_list.dart';
+import 'package:licoup/src/frontend/features/agents/ui/acativa_renderer_models.dart';
 import 'package:licoup/src/contracts/presentation/work_control_models.dart';
 import 'package:licoup/src/frontend/features/runtime_control/work_stop_indicator.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_display_names.dart';
@@ -27,6 +30,22 @@ import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:presentation_flutter/presentation_flutter.dart';
+
+/// Wraps dispatching a clipboard-image paste intent into the async `Future<bool>`
+/// contract expected by [RuntimeMessageComposer.onPasteImage], falling back to
+/// native text paste if the clipboard contains no image or times out.
+Future<bool> Function() createConversationPasteImageHandler(
+  void Function(Completer<bool> consumed) dispatchPaste,
+) {
+  return () {
+    final consumed = Completer<bool>();
+    dispatchPaste(consumed);
+    return consumed.future.timeout(
+      const Duration(seconds: 2),
+      onTimeout: () => false,
+    );
+  };
+}
 
 class RuntimeMessageComposer extends StatefulWidget {
   const RuntimeMessageComposer({
@@ -60,6 +79,10 @@ class RuntimeMessageComposer extends StatefulWidget {
     this.onPasteImage,
     this.mentionTargets = const [],
     this.mentionLabels = const {},
+    this.onMentionOpen,
+    this.onMentionSelected,
+    this.mentionRosterLoading = false,
+    this.refreshingMentions = const {},
     this.leading,
     this.fieldTrailing,
     this.outerPadding,
@@ -85,7 +108,9 @@ class RuntimeMessageComposer extends StatefulWidget {
   final ValueChanged<String> onModelChanged;
   final ValueChanged<String> onReasoningEffortChanged;
   final ValueChanged<String> onDraftChanged;
-  final Future<bool> Function(String) onSend;
+
+  /// A null result leaves the draft under the owner's projection control.
+  final Future<bool?> Function(String) onSend;
   final Future<void> Function()? onCancel;
 
   /// Optional handler for the exact slash-new command submitted alone
@@ -127,6 +152,10 @@ class RuntimeMessageComposer extends StatefulWidget {
   /// Agent id to the exact membership display name recognized by the group
   /// dispatch parser. The visible compact product name remains local UI copy.
   final Map<String, String> mentionLabels;
+  final VoidCallback? onMentionOpen;
+  final void Function(String draft, RoomMention mention)? onMentionSelected;
+  final bool mentionRosterLoading;
+  final Set<String> refreshingMentions;
 
   /// Optional action control in the floating toolbar, or before a compact field.
   final Widget? leading;
@@ -175,11 +204,16 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
   /// composer never keeps a second copy and never writes one back through a
   /// mirror channel.
   late TextEditingValue _value;
+  int _draftRevision = 0;
+  int? _submittedRevision;
+  int? _acceptedRevision;
   late bool _hasText;
   int? _mentionStart;
   String _mentionQuery = '';
   int _mentionSelection = 0;
+  final _mentionChoices = <String, RoomMention>{};
   final ScrollController _mentionScrollController = ScrollController();
+  final _mentionCatalogs = AgentOrchestrationModelCatalogCache();
   late final _ComposerPasteAction _pasteAction;
 
   @override
@@ -204,12 +238,24 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
   @override
   void didUpdateWidget(covariant RuntimeMessageComposer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_mentionSelection >= widget.mentionTargets.length) {
+      _mentionSelection = 0;
+    }
     // An incoming draft equal to the text already on screen is the owner's
     // echo of this field's own write, or an unrelated parent rebuild: it must
     // never reinstall a value and reset the caret. Anything else is a real
     // external restore.
-    if (oldWidget.initialDraft != widget.initialDraft &&
+    // Typing and acceptance can be coalesced into one frame, with an empty
+    // projection on both sides. Only the submitted edit may be reconciled.
+    final accepted =
+        _submittedRevision == _draftRevision &&
+        !_value.isComposingRangeValid &&
+        widget.initialDraft.isEmpty;
+    if ((oldWidget.initialDraft != widget.initialDraft || accepted) &&
         widget.initialDraft != _value.text) {
+      if (accepted) _acceptedRevision = _submittedRevision;
+      if (widget.initialDraft.isEmpty) _mentionChoices.clear();
+      _draftRevision++;
       _value = _restoredValue(widget.initialDraft);
       _hasText = _value.text.trim().isNotEmpty;
       _mentionStart = null;
@@ -253,6 +299,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
   /// it installs an incoming value, so the owner's echo cannot bounce back as
   /// another write.
   void _onValueChanged(TextEditingValue value) {
+    if (value.text != _value.text) _draftRevision++;
     _value = value;
     widget.onDraftChanged(value.text);
     final next = value.text.trim().isNotEmpty;
@@ -270,6 +317,8 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
   }
 
   void _dropEcho() {
+    _mentionChoices.clear();
+    _draftRevision++;
     _value = const TextEditingValue();
     _hasText = false;
     _mentionStart = null;
@@ -283,7 +332,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
     final selection = _value.selection;
     _mentionStart = null;
     _mentionQuery = '';
-    if (widget.mentionTargets.isNotEmpty &&
+    if ((widget.mentionTargets.isNotEmpty || widget.onMentionOpen != null) &&
         selection.isValid &&
         selection.isCollapsed) {
       final caret = selection.extentOffset;
@@ -292,6 +341,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
       if (match != null) {
         _mentionStart = match.start + (match.group(1)?.length ?? 0);
         _mentionQuery = match.group(2) ?? '';
+        if (previousStart == null) widget.onMentionOpen?.call();
       }
     }
     if (_mentionStart != previousStart || _mentionQuery != previousQuery) {
@@ -344,7 +394,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.tab) {
-      _insertMention(suggestions[_mentionSelection]);
+      _insertMention(suggestions[_mentionSelection % suggestions.length]);
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.escape) {
@@ -409,6 +459,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
     final insert = '${needsSpace ? ' ' : ''}@';
     final next = text.replaceRange(at, at, insert);
     setState(() {
+      _draftRevision++;
       _value = TextEditingValue(
         text: next,
         selection: TextSelection.collapsed(offset: at + insert.length),
@@ -452,6 +503,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
     final at = caret >= 0 ? caret : text.length;
     final next = text.replaceRange(at, at, emoji);
     setState(() {
+      _draftRevision++;
       _value = TextEditingValue(
         text: next,
         selection: TextSelection.collapsed(offset: at + emoji.length),
@@ -470,6 +522,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
         ? agentConversationTargetDisplayName(target)
         : widget.mentionLabels[target.target]!.trim();
     final replacement = '@$label ';
+    final choice = _mentionChoices[target.target];
     final caret = selection.extentOffset;
     final text = _value.text;
     final next = text.replaceRange(start, caret, replacement);
@@ -478,12 +531,26 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
       selection: TextSelection.collapsed(offset: start + replacement.length),
     );
     setState(() {
+      _draftRevision++;
       _value = nextValue;
       _hasText = next.trim().isNotEmpty;
       _mentionStart = null;
       _mentionQuery = '';
     });
-    widget.onDraftChanged(next);
+    final insert = widget.onMentionSelected;
+    if (insert == null) {
+      widget.onDraftChanged(next);
+    } else {
+      insert(
+        next,
+        RoomMention(
+          agentId: target.target,
+          displayName: label,
+          model: choice?.model ?? '',
+          reasoningEffort: choice?.reasoningEffort ?? '',
+        ),
+      );
+    }
     _focusNode.requestFocus();
   }
 
@@ -500,7 +567,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
   void _handleSubmit(String text) {
     final suggestions = _mentionSuggestions;
     if (suggestions.isNotEmpty) {
-      _insertMention(suggestions[_mentionSelection]);
+      _insertMention(suggestions[_mentionSelection % suggestions.length]);
       return;
     }
     _submit();
@@ -519,15 +586,17 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
       return;
     }
     const ConversationMotionSubmitNotification().dispatch(context);
-    _clearDraft();
+    final revision = _draftRevision;
     final consumed = await widget.onSend(text);
-    if (!consumed && mounted && _value.text.trim().isEmpty) {
-      setState(() {
-        _value = _restoredValue(text);
-        _hasText = true;
-      });
-      widget.onDraftChanged(text);
+    if (!mounted || revision != _draftRevision || _value.text.trim() != text) {
+      return;
+    }
+    if (consumed == true) {
+      _clearDraft();
+    } else if (consumed == false) {
       _focusNode.requestFocus();
+    } else {
+      _submittedRevision = revision;
     }
   }
 
@@ -549,6 +618,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
       child: Focus(
         onKeyEvent: _handleMentionKey,
         child: InputField(
+          valueRevision: _acceptedRevision,
           key: const Key('agent-conversation-composer-input'),
           value: _value,
           onValueChanged: _onValueChanged,
@@ -628,7 +698,8 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
                           onInsertEmoji: _insertEmoji,
                           recent: _recentStickerEntries,
                         ),
-                        if (widget.mentionTargets.isNotEmpty)
+                        if (widget.mentionTargets.isNotEmpty ||
+                            widget.onMentionOpen != null)
                           LicoIconButton(
                             key: const Key(
                               'agent-conversation-composer-mention',
@@ -767,11 +838,40 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
             ),
             const SizedBox(height: 8),
           ],
+          if (_mentionStart != null &&
+              widget.mentionRosterLoading &&
+              mentionSuggestions.isEmpty)
+            const LinearProgressIndicator(minHeight: 2),
           if (mentionSuggestions.isNotEmpty) ...[
             _ComposerMentionSuggestions(
               targets: mentionSuggestions,
               labels: widget.mentionLabels,
-              selectedIndex: _mentionSelection,
+              selectedIndex: _mentionSelection % mentionSuggestions.length,
+              controls: widget.onMentionSelected == null
+                  ? null
+                  : (target, label) => _MentionControls(
+                      target: target,
+                      catalog: _mentionCatalogs.forTarget(target),
+                      choice:
+                          _mentionChoices[target.target] ??
+                          RoomMention(
+                            agentId: target.target,
+                            displayName: label,
+                          ),
+                      refreshing:
+                          widget.mentionRosterLoading ||
+                          widget.refreshingMentions.contains(target.target),
+                      onChanged: (choice) => setState(() {
+                        _mentionChoices[target.target] = choice;
+                        final index = _mentionSuggestions.indexWhere(
+                          (entry) => entry.target == target.target,
+                        );
+                        if (index >= 0) _mentionSelection = index;
+                      }),
+                      restoreFocus: () {
+                        if (mounted) _focusNode.requestFocus();
+                      },
+                    ),
               scrollController: _mentionScrollController,
               onSelected: _insertMention,
             ),
@@ -850,6 +950,7 @@ class _ComposerMentionSuggestions extends StatelessWidget {
     required this.selectedIndex,
     required this.scrollController,
     required this.onSelected,
+    required this.controls,
   });
 
   static const double rowExtent = 54;
@@ -859,6 +960,7 @@ class _ComposerMentionSuggestions extends StatelessWidget {
   final int selectedIndex;
   final ScrollController scrollController;
   final ValueChanged<TargetCandidate> onSelected;
+  final Widget Function(TargetCandidate, String)? controls;
 
   @override
   Widget build(BuildContext context) {
@@ -880,6 +982,11 @@ class _ComposerMentionSuggestions extends StatelessWidget {
             return _ComposerMentionSuggestionRow(
               key: Key('agent-conversation-mention-${target.target}'),
               target: target,
+              controls: controls?.call(
+                target,
+                labels[target.target] ??
+                    agentConversationTargetDisplayName(target),
+              ),
               label: (labels[target.target] ?? '').trim().isEmpty
                   ? agentConversationTargetDisplayName(target)
                   : labels[target.target]!.trim(),
@@ -898,12 +1005,14 @@ class _ComposerMentionSuggestionRow extends StatelessWidget {
     super.key,
     required this.target,
     required this.label,
+    required this.controls,
     required this.selected,
     required this.onTap,
   });
 
   final TargetCandidate target;
   final String label;
+  final Widget? controls;
   final bool selected;
   final VoidCallback onTap;
 
@@ -928,6 +1037,7 @@ class _ComposerMentionSuggestionRow extends StatelessWidget {
                 MessagingAgentAvatar(target: target, size: 36, iconSize: 20),
                 const SizedBox(width: 10),
                 Expanded(
+                  flex: 3,
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -955,11 +1065,235 @@ class _ComposerMentionSuggestionRow extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (controls != null) ...[
+                  const SizedBox(width: 6),
+                  Flexible(
+                    flex: 2,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: controls!,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _MentionControls extends StatefulWidget {
+  const _MentionControls({
+    required this.target,
+    required this.catalog,
+    required this.choice,
+    required this.refreshing,
+    required this.onChanged,
+    required this.restoreFocus,
+  });
+
+  final TargetCandidate target;
+  final AgentOrchestrationModelCatalog catalog;
+  final RoomMention choice;
+  final bool refreshing;
+  final ValueChanged<RoomMention> onChanged;
+  final VoidCallback restoreFocus;
+
+  @override
+  State<_MentionControls> createState() => _MentionControlsState();
+}
+
+class _MentionControlsState extends State<_MentionControls> {
+  late final _liveOptions = ValueNotifier((
+    catalog: widget.catalog,
+    choice: widget.choice,
+  ));
+
+  @override
+  void didUpdateWidget(_MentionControls oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.catalog, widget.catalog) &&
+        oldWidget.choice.model == widget.choice.model &&
+        oldWidget.choice.reasoningEffort == widget.choice.reasoningEffort) {
+      return;
+    }
+    // The popup is a separate route, not a descendant of this build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _liveOptions.value = (catalog: widget.catalog, choice: widget.choice);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _liveOptions.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = LicoStrings.of(context);
+    final colors = context.licoColors;
+    final target = widget.target;
+    final choice = widget.choice;
+    final catalog = widget.catalog;
+    Widget selector({required bool model}) {
+      final current = model ? choice.model : choice.reasoningEffort;
+      final label = model ? strings.model : strings.reasoningEffort;
+      final text = current.isEmpty
+          ? label
+          : model
+          ? catalog.displayName(current)
+          : current;
+      return PopupMenuButton<String>(
+        key: Key('room-mention-${model ? 'model' : 'effort'}-${target.target}'),
+        tooltip: label,
+        requestFocus: false,
+        onCanceled: widget.restoreFocus,
+        onSelected: (value) {
+          final choice = widget.choice;
+          widget.onChanged(
+            RoomMention(
+              agentId: choice.agentId,
+              displayName: choice.displayName,
+              model: model ? value : choice.model,
+              reasoningEffort: model
+                  ? (value == choice.model ? choice.reasoningEffort : '')
+                  : value,
+            ),
+          );
+          widget.restoreFocus();
+        },
+        itemBuilder: (menuContext) => [
+          if (model)
+            PopupMenuItem<String>(
+              enabled: false,
+              height: 48,
+              child: Builder(
+                builder: (fieldContext) => TextField(
+                  key: Key('room-mention-custom-${target.target}'),
+                  decoration: InputDecoration(
+                    hintText: strings.roomModelHint,
+                    isDense: true,
+                  ),
+                  onSubmitted: (value) {
+                    if (value.trim().isNotEmpty) {
+                      Navigator.pop(fieldContext, value.trim());
+                    }
+                  },
+                ),
+              ),
+            ),
+          CheckedPopupMenuItem(
+            value: '',
+            checked: current.isEmpty,
+            child: Text(strings.roomDefault),
+          ),
+          PopupMenuItem<String>(
+            enabled: false,
+            height: 0,
+            padding: EdgeInsets.zero,
+            child: ValueListenableBuilder(
+              valueListenable: _liveOptions,
+              builder: (popupContext, live, _) {
+                final (:catalog, :choice) = live;
+                if (!model) {
+                  final efforts = choice.model.isEmpty
+                      ? catalog.allEfforts
+                      : catalog.reasoningEfforts(choice.model);
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final id in efforts)
+                        CheckedPopupMenuItem<String>(
+                          key: Key('room-mention-choice-${target.target}-$id'),
+                          value: id,
+                          checked: choice.reasoningEffort == id,
+                          child: Text(
+                            id,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                  );
+                }
+                return SizedBox(
+                  width: 260,
+                  child: catalog.models.isEmpty
+                      ? const SizedBox.shrink()
+                      : AgentRuntimeModelList(
+                          keyPrefix: 'room-mention-choice',
+                          agentId: target.target,
+                          catalog: catalog,
+                          query: '',
+                          selectedModel: choice.model,
+                          maxHeight: 240,
+                          revealSelectionOnOpen: true,
+                          onModelEnter: (_) {},
+                          onModelSelected: (id) =>
+                              Navigator.pop(popupContext, id),
+                          emptyLabel: strings.roomDefault,
+                        ),
+                );
+              },
+            ),
+          ),
+        ],
+        child: Container(
+          constraints: BoxConstraints(
+            maxWidth: model ? 130 : 92,
+            minHeight: 28,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+          decoration: BoxDecoration(
+            color: colors.text.withValues(alpha: colors.isDark ? 0.075 : 0.05),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (model && widget.refreshing) ...[
+                const SizedBox.square(
+                  dimension: 10,
+                  child: CircularProgressIndicator(strokeWidth: 1.3),
+                ),
+                const SizedBox(width: 5),
+              ],
+              Flexible(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: current.isEmpty ? colors.textMuted : colors.text,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 3),
+              Icon(
+                Icons.unfold_more_rounded,
+                size: 13,
+                color: colors.textMuted,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(flex: 3, child: selector(model: true)),
+        const SizedBox(width: 6),
+        Flexible(flex: 2, child: selector(model: false)),
+      ],
     );
   }
 }

@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { macosCustodyHelperPaths, stampLocalMacosBundle } from "./package-client/macos/metadata.mjs";
 
 const desktopRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -16,23 +17,35 @@ function canonical(file) {
 
 export function developmentHome(home = os.homedir(), requested = process.env.LICOUP_HOME) {
   const explicit = requested?.trim();
-  const sandbox = path.resolve(explicit || path.join(home, ".lico-up-dev"));
-  const actual = canonical(sandbox);
-  const live = canonical(path.join(home, ".lico-up"));
-  if (
-    actual === live ||
-    actual.startsWith(live + path.sep) ||
-    live.startsWith(actual + path.sep) ||
-    actual === path.parse(actual).root
-  ) {
-    throw new Error("Choose a dedicated development directory outside ~/.lico-up.");
+  if (!explicit) return undefined;
+  const directory = path.resolve(explicit);
+  const actual = canonical(directory);
+  const userHome = canonical(home);
+  const entry = lstatSync(directory, { throwIfNoEntry: false });
+  if (actual === path.parse(actual).root || actual === userHome ||
+      userHome.startsWith(actual + path.sep) || actual === canonical(os.tmpdir()) ||
+      (entry && (!entry.isDirectory() || (process.getuid && entry.uid !== process.getuid())))) {
+    throw new Error("Choose a dedicated data directory, not a system directory or symbolic link.");
   }
-  if (!explicit && lstatSync(sandbox, { throwIfNoEntry: false })?.isSymbolicLink()) {
-    throw new Error("The default development directory must not be a symbolic link.");
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  chmodSync(directory, 0o700);
+  return directory;
+}
+
+export function macosLaunchOptions(args, environment = process.env, home = os.homedir()) {
+  const { values } = parseArgs({ args, options: { "data-home": { type: "string" } } });
+  const flag = values["data-home"];
+  if (flag !== undefined && !flag.trim()) throw new Error("--data-home requires a directory");
+  const directory = developmentHome(home, flag ?? environment.LICOUP_HOME ?? "");
+  const env = { ...environment };
+  const openArgs = ["-n"];
+  if (directory) {
+    env.LICOUP_HOME = directory;
+    openArgs.push("--env", `LICOUP_HOME=${directory}`);
+  } else {
+    delete env.LICOUP_HOME;
   }
-  mkdirSync(sandbox, { recursive: true, mode: 0o700 });
-  if (!explicit) chmodSync(sandbox, 0o700);
-  return sandbox;
+  return { env, openArgs };
 }
 
 function run(command, args, options) {
@@ -117,13 +130,12 @@ function stageLocalCliSidecar(cliBin) {
 }
 
 function main() {
-  if (process.platform !== "darwin" || process.argv.length !== 2) {
-    throw new Error("Use this development command on macOS without arguments.");
+  if (process.platform !== "darwin") {
+    throw new Error("Use this development command on macOS.");
   }
-  const sandbox = developmentHome();
+  const { env, openArgs } = macosLaunchOptions(process.argv.slice(2));
   const mode = process.env.LICOUP_BUILD_MODE === "debug" ? "Debug" : "Release";
   const buildFlag = mode === "Debug" ? "--debug" : "--release";
-  const env = { ...process.env, LICOUP_HOME: sandbox };
   const cliBin = resolveLocalCliBinary(env);
   env.LICO_CLI_ARTIFACTS_DIR = stageLocalCliSidecar(cliBin);
 
@@ -133,8 +145,7 @@ function main() {
   run("/usr/bin/codesign", ["--force", "--sign", "-", macosCustodyHelperPaths(app).appPath], { env });
   run("/usr/bin/codesign", ["--force", "--sign", "-", "--preserve-metadata=entitlements,flags", app], { env });
   run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app], { env });
-  // Launch a fresh sandboxed instance and forward LICOUP_HOME through LaunchServices.
-  run("open", ["-n", "--env", `LICOUP_HOME=${sandbox}`, app], { cwd: desktopRoot, env });
+  run("open", [...openArgs, app], { cwd: desktopRoot, env });
 }
 
 if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] || "")) {

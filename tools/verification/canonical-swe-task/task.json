@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "lico.canonical-swe-task.v1",
+  "id": "canonical-swe-task",
+  "version": 1,
+  "shape": "swe-bench-style-repository-repair",
+  "issue": "issue.md",
+  "fixture": "fixture",
+  "acceptance": "acceptance.py",
+  "allowedModifiedFiles": ["csv_report.py", "test_csv_report.py"],
+  "allowedAddedFilePattern": "test_*.py",
+  "evaluation": {
+    "publicTests": "python3 -m unittest -v",
+    "independentAcceptance": "generated CSV records exercised through the real CLI",
+    "agentResponseSchema": null
+  }
+}

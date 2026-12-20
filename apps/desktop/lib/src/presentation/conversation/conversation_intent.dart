@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:presentation_contract/presentation_contract.dart';
 
 import 'package:licoup/src/contracts/agent_conversation_attachment.dart';
@@ -27,6 +29,38 @@ final class CloseConversationExecutionView extends ConversationIntent {
   const CloseConversationExecutionView(this.viewId, {super.trace});
 
   final ConversationExecutionViewId viewId;
+}
+
+final class LoadRoomRoster extends ConversationIntent {
+  const LoadRoomRoster(
+    this.conversationId,
+    this.result, {
+    this.refreshModels = true,
+  });
+  final bool refreshModels;
+  final String conversationId;
+  final Completer<List<RoomSpecialist>> result;
+}
+
+final class ReadRoomBlackboard extends ConversationIntent {
+  const ReadRoomBlackboard(this.conversationId, this.result);
+  final String conversationId;
+  final Completer<RoomBlackboard> result;
+}
+
+final class WriteRoomBlackboard extends ConversationIntent {
+  const WriteRoomBlackboard(
+    this.conversationId,
+    this.result, {
+    required this.expectedRevision,
+    required this.content,
+    this.clear = false,
+  });
+  final String conversationId;
+  final int expectedRevision;
+  final String content;
+  final bool clear;
+  final Completer<RoomBlackboard> result;
 }
 
 final class RefreshConversationCatalog extends ConversationIntent {
@@ -115,16 +149,19 @@ final class PostConversationMessage extends ConversationIntent {
     required this.conversationId,
     required this.content,
     required Iterable<String> addressedMembershipIds,
+    Iterable<RoomMention> mentions = const [],
     this.dispatchCanonical = true,
     this.suppressAssistant = false,
     super.trace,
-  }) : addressedMembershipIds = List<String>.unmodifiable(
+  }) : mentions = List.unmodifiable(mentions),
+       addressedMembershipIds = List<String>.unmodifiable(
          addressedMembershipIds,
        );
 
   final String conversationId;
   final String content;
   final List<String> addressedMembershipIds;
+  final List<RoomMention> mentions;
   final bool dispatchCanonical;
 
   /// Excludes the designated Assistant from this message's native addressing.
@@ -133,10 +170,16 @@ final class PostConversationMessage extends ConversationIntent {
 }
 
 final class UpdateConversationDraft extends ConversationIntent {
-  const UpdateConversationDraft(this.conversationId, this.draft, {super.trace});
+  const UpdateConversationDraft(
+    this.conversationId,
+    this.draft, {
+    this.mention,
+    super.trace,
+  });
 
   final String conversationId;
   final String draft;
+  final RoomMention? mention;
 }
 
 final class CopyConversationText extends ConversationIntent {
@@ -152,9 +195,14 @@ final class AddConversationAttachment extends ConversationIntent {
 }
 
 final class PasteConversationAttachment extends ConversationIntent {
-  const PasteConversationAttachment(this.conversationId, {super.trace});
+  const PasteConversationAttachment(
+    this.conversationId, {
+    this.consumed,
+    super.trace,
+  });
 
   final String conversationId;
+  final Completer<bool>? consumed;
 }
 
 final class StageConversationAttachments extends ConversationIntent {

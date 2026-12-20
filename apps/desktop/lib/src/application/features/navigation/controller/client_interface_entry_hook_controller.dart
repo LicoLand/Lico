@@ -5,7 +5,12 @@ import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
 import 'package:licoup/src/platform/native_client/native_rpc_priority.dart';
 
 /// Groups of destinations that share one interface-entry refresh cycle.
-enum ClientInterfaceEntryGroup { conversation, communication, feature }
+enum ClientInterfaceEntryGroup {
+  conversation,
+  communication,
+  feature,
+  monitoring,
+}
 
 ClientInterfaceEntryGroup? clientInterfaceEntryGroupOf(ClientSection section) {
   return switch (section) {
@@ -15,6 +20,7 @@ ClientInterfaceEntryGroup? clientInterfaceEntryGroupOf(ClientSection section) {
     ClientSection.agentHub ||
     ClientSection.skillHub ||
     ClientSection.pluginManagement => ClientInterfaceEntryGroup.feature,
+    ClientSection.monitoring => ClientInterfaceEntryGroup.monitoring,
     _ => null,
   };
 }
@@ -51,7 +57,7 @@ final class _EntryHookLane {
 /// promotes the requested lane; leaving deactivates the group so a later
 /// re-entry schedules a fresh cycle. When a lane is requested again while its
 /// prior refresh is still running, only the newest requested cycle is
-/// remembered and runs once after settlement.
+/// remembered and runs once after settlement if the group is still active.
 final class ClientInterfaceEntryHookController {
   ClientInterfaceEntryHookController({
     required Map<ClientSection, ClientInterfaceEntryHookTask> tasks,
@@ -77,6 +83,13 @@ final class ClientInterfaceEntryHookController {
   void requestEntry(ClientSection section) {
     if (_disposed) return;
     final requestedGroup = clientInterfaceEntryGroupOf(section);
+    if (_activeGroup != null && _activeGroup != requestedGroup) {
+      for (final lane in _lanes.values) {
+        if (clientInterfaceEntryGroupOf(lane.task.section) == _activeGroup) {
+          lane.requestedCycle = lane.completedCycle;
+        }
+      }
+    }
     if (requestedGroup == null) {
       _activeGroup = null;
       return;
@@ -165,6 +178,7 @@ final class ClientInterfaceEntryHookController {
   }
 
   Future<void> _runLane(_EntryHookLane lane, int cycle) async {
+    final laneGroup = clientInterfaceEntryGroupOf(lane.task.section);
     var runningCycle = cycle;
     while (true) {
       final token = lane.token!;
@@ -188,7 +202,8 @@ final class ClientInterfaceEntryHookController {
       if (runningCycle > lane.completedCycle) {
         lane.completedCycle = runningCycle;
       }
-      if (lane.requestedCycle <= lane.completedCycle) {
+      if (_activeGroup != laneGroup ||
+          lane.requestedCycle <= lane.completedCycle) {
         break;
       }
       // Coalesce the newest trailing request into one iterative follow-up.
