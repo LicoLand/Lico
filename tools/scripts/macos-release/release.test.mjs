@@ -202,6 +202,11 @@ for (const [releaseTrack, branch] of [["nightly", "nightly"], ["stable", "releas
       assert.equal(statSync(dir).mode & 0o777, 0o755);
       const disk = path.join(dir, "LicoUp-macos-arm64.dmg");
       const zip = path.join(dir, "LicoUp-macos-arm64-update.zip");
+      const zipEntries = execFileSync("/usr/bin/zipinfo", ["-1", zip], { encoding: "utf8" })
+        .split(/\r?\n/)
+        .filter(Boolean);
+      assert.equal(zipEntries.some((entry) => entry.includes("__MACOSX")), false);
+      assert.equal(zipEntries.some((entry) => path.posix.basename(entry).startsWith("._")), false);
       const hash = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
       const checkSidecar = (file) => assert.equal(readFileSync(`${file}.sha256`, "utf8"), `${hash(file)}  ${path.basename(file)}\n`);
       for (const file of [disk, zip]) checkSidecar(file);

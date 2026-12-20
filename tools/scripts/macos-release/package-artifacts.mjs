@@ -44,11 +44,11 @@ export function packageArtifacts(argv, root = workspace) {
       mkdirSync(stage);
       chmodSync(stage, 0o755);
       const bundle = path.join(stage, path.basename(profile.build.app));
-      execFileSync("/usr/bin/ditto", [app, bundle]);
+      execFileSync("/usr/bin/ditto", ["--noextattr", "--norsrc", "--noqtn", app, bundle]);
       for (const material of profile.build.materials) {
         copyFileSync(path.join(root, material.path), path.join(stage, material.publicName));
       }
-      execFileSync("/usr/bin/ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", bundle, path.join(temp, name("update-archive"))]);
+      execFileSync("/usr/bin/ditto", ["-c", "-k", "--noextattr", "--norsrc", "--keepParent", bundle, path.join(temp, name("update-archive"))]);
       execFileSync("/usr/bin/hdiutil", ["create", "-volname", "LicoUp", "-srcfolder", stage, "-ov", "-format", "UDZO",
         path.join(temp, name("installer"))]);
       pending.push("installer", "update-archive");
