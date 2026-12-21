@@ -81,9 +81,11 @@ class ConversationNotice extends StatelessWidget {
     super.key,
     required this.message,
     this.conversationId = '',
+    this.target,
   });
   final AgentConversationMessage message;
   final String conversationId;
+  final TargetCandidate? target;
   @override
   Widget build(BuildContext context) {
     if (message.cardType == 'dynamic-room.workcard' &&
@@ -92,6 +94,7 @@ class ConversationNotice extends StatelessWidget {
         key: ValueKey(message.id),
         message: message,
         conversationId: conversationId,
+        target: target,
       );
     }
     final colors = context.licoColors;

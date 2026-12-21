@@ -213,6 +213,7 @@ class AgentService
     String? mcpBinaryPath,
   }) {
     return runCli([
+      'targets',
       'adapter',
       'subagent-mcp',
       'status',
@@ -235,6 +236,7 @@ class AgentService
     String? mcpBinaryPath,
   }) {
     return runCli([
+      'targets',
       'adapter',
       'subagent-mcp',
       'plan',
@@ -258,6 +260,7 @@ class AgentService
     String? mcpBinaryPath,
   }) {
     return runCli([
+      'targets',
       'adapter',
       'subagent-mcp',
       'install',

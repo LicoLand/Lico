@@ -87,7 +87,7 @@ void main() {
       ),
       isTrue,
     );
-    expect(cli.calls.first, ['devices', 'enroll', '--stdin-json', 'true']);
+    expect(cli.calls.first, ['network', 'enroll', '--stdin-json', 'true']);
     expect(cli.stdinPayloads.single, {
       'station': 'https://station.example.test',
       'invitation': 'btm1.synthetic',
@@ -115,7 +115,7 @@ void main() {
       cli.enrolled = true;
       expect(await controller.offerPairing(label: 'Studio'), isTrue);
       expect(cli.calls.first, [
-        'devices',
+        'network',
         'pair',
         'offer',
         '--label',
@@ -164,7 +164,7 @@ void main() {
       isTrue,
     );
     expect(cli.calls.first, [
-      'devices',
+      'network',
       'pair',
       'claim',
       '--stdin-json',
@@ -184,7 +184,7 @@ void main() {
     expect(
       cli.calls,
       anyElement(
-        equals(['devices', 'pair', 'cancel', '--pairing-id', 'pair-offer-1']),
+        equals(['network', 'pair', 'cancel', '--pairing-id', 'pair-offer-1']),
       ),
     );
     expect(controller.offer, isNull);
@@ -199,7 +199,7 @@ void main() {
     expect(await controller.unpair('peer-1'), isTrue);
     expect(
       cli.calls,
-      anyElement(equals(['devices', 'unpair', '--peer-id', 'peer-1'])),
+      anyElement(equals(['network', 'unpair', '--peer-id', 'peer-1'])),
     );
     expect(controller.status.peers, isEmpty);
   });
@@ -237,9 +237,9 @@ void main() {
       ),
       isTrue,
     );
-    expect(cli.calls.last, ['devices', 'message', 'results']);
+    expect(cli.calls.last, ['network', 'message', 'results']);
     expect(cli.calls.firstWhere((call) => call.contains('send')), [
-      'devices',
+      'network',
       'message',
       'send',
       '--peer-id',

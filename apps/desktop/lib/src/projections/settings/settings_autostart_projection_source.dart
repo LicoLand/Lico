@@ -59,6 +59,7 @@ final class SettingsAutostartProjectionSource
       trace,
     );
     final arguments = <String>[
+      'system',
       'autostart',
       'set',
       '--component',
@@ -106,7 +107,11 @@ final class SettingsAutostartProjectionSource
       );
     }
     try {
-      final payload = await _runner.runCli(const ['autostart', 'status']);
+      final payload = await _runner.runCli(const [
+        'system',
+        'autostart',
+        'status',
+      ]);
       if (_disposed) return;
       _publish(_fromPayload(payload, result: successResult), trace);
     } catch (_) {

@@ -44,12 +44,53 @@ void main() {
     });
 
     test(
+      'retries ui-catalog automatically after transient transport_failed',
+      () async {
+        var attempts = 0;
+        final executor = _FakeCommandExecutor()
+          ..handler = (args) async {
+            attempts += 1;
+            if (attempts == 1) {
+              throw const LicoClientRpcException('transport_failed');
+            }
+            return {
+              'schemaVersion': 'licoup.extension-host.ui-catalog.v1',
+              'isError': false,
+              'plugins': [
+                {
+                  'id': 'example.plugin.workflow',
+                  'name': 'Workflow Plugin',
+                  'publisher': 'thirdParty',
+                  'badgeCount': 1,
+                },
+              ],
+            };
+          };
+        final port = NativePluginWindowHostPort(
+          executor: executor,
+          dataRoot: () async => dataRootPath,
+        );
+        addTearDown(port.dispose);
+
+        final recovered = await port.watchCatalog().firstWhere(
+          (items) => items.isNotEmpty,
+        );
+        expect(attempts, 2);
+        expect(recovered.single.id, 'example.plugin.workflow');
+        expect(recovered.single.badgeCount, 1);
+      },
+    );
+
+    test(
       'round-trips ui-catalog, ui-open, permission-decide and ui-action',
       () async {
         var permissionDecided = false;
         final executor = _FakeCommandExecutor()
           ..handler = (args) async {
-            if (args[0] == 'extension-host' && args[1] == 'ui-catalog') {
+            if (args.length >= 3 &&
+                args[0] == 'extensions' &&
+                args[1] == 'ui' &&
+                args[2] == 'catalog') {
               return {
                 'schemaVersion': 'licoup.extension-host.ui-catalog.v1',
                 'isError': false,
@@ -67,7 +108,10 @@ void main() {
                 ],
               };
             }
-            if (args[1] == 'ui-open') {
+            if (args.length >= 3 &&
+                args[0] == 'extensions' &&
+                args[1] == 'ui' &&
+                args[2] == 'open') {
               if (!permissionDecided) {
                 return {
                   'schemaVersion': 'licoup.extension-host.ui-open.v1',
@@ -93,7 +137,10 @@ void main() {
                 },
               };
             }
-            if (args[1] == 'permission-decide') {
+            if (args.length >= 3 &&
+                args[0] == 'extensions' &&
+                args[1] == 'ui' &&
+                args[2] == 'permission-decide') {
               permissionDecided = true;
               return {
                 'schemaVersion': 'licoup.extension-host.permission-decide.v1',
@@ -104,7 +151,10 @@ void main() {
                 'updatedAtUnixMs': 1700000000000,
               };
             }
-            if (args[1] == 'ui-action') {
+            if (args.length >= 3 &&
+                args[0] == 'extensions' &&
+                args[1] == 'ui' &&
+                args[2] == 'action') {
               return {
                 'schemaVersion': 'licoup.extension-host.ui-action.v1',
                 'isError': false,
@@ -164,6 +214,7 @@ void main() {
         expect(
           executor.calls.any(
             (c) =>
+                c.contains('ui') &&
                 c.contains('permission-decide') &&
                 c.contains('--decision') &&
                 c.contains('allow-once'),
@@ -173,7 +224,8 @@ void main() {
         expect(
           executor.calls.any(
             (c) =>
-                c.contains('ui-action') &&
+                c.contains('ui') &&
+                c.contains('action') &&
                 c.contains('--action') &&
                 c.contains('refresh') &&
                 c.contains('--target-id') &&
@@ -196,7 +248,10 @@ void main() {
         var denied = false;
         final executor = _FakeCommandExecutor()
           ..handler = (args) async {
-            if (args[1] == 'ui-open') {
+            if (args.length >= 3 &&
+                args[0] == 'extensions' &&
+                args[1] == 'ui' &&
+                args[2] == 'open') {
               if (denied) {
                 return {
                   'schemaVersion': 'licoup.extension-host.ui-open.v1',
@@ -215,7 +270,10 @@ void main() {
                 'permissionDetail': 'Render workflow status page',
               };
             }
-            if (args[1] == 'permission-decide') {
+            if (args.length >= 3 &&
+                args[0] == 'extensions' &&
+                args[1] == 'ui' &&
+                args[2] == 'permission-decide') {
               denied = true;
               return {
                 'schemaVersion': 'licoup.extension-host.permission-decide.v1',

@@ -11,8 +11,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/backend/features/conversations/services/client_conversation_service.dart';
 import 'package:licoup/src/contracts/agent_conversation_models.dart';
 import 'package:licoup/src/contracts/prism_tree.dart';
+import 'package:licoup/src/contracts/target_candidate.dart';
+import 'package:licoup/src/frontend/features/agents/ui/acativa_renderer_models.dart';
 import 'package:licoup/src/frontend/features/agents/ui/conversation/canonical_group_conversation_pane/dynamic_room_workcard.dart';
 import 'package:licoup/src/frontend/features/agents/ui/conversation_failure_notice.dart';
+import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_agent_bubble.dart';
+import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_message_group.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/presentation/conversation/prism_tree_providers.dart';
@@ -49,8 +53,19 @@ AgentConversationMessage _workcardMessage({
   participantLabel: label,
 );
 
-Future<void> _expandCard(WidgetTester tester, String id) async {
+Future<void> _toggleCard(WidgetTester tester, String id) async {
   await tester.tap(find.byKey(Key('dynamic-room-workcard-toggle-$id')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _toggleActivity(WidgetTester tester, [String? cardId]) async {
+  final finder = cardId == null
+      ? find.byKey(const Key('prism-activity-disclosure'))
+      : find.descendant(
+          of: find.byKey(ValueKey(cardId)),
+          matching: find.byKey(const Key('prism-activity-disclosure')),
+        );
+  await tester.tap(finder);
   await tester.pumpAndSettle();
 }
 
@@ -188,43 +203,50 @@ Future<void> _captureEvidence(WidgetTester tester, String name) async {
 }
 
 void main() {
-  testWidgets('empty running workcard expands and loads its tree lazily', (
-    tester,
-  ) async {
-    final calls = <_ReaderCall>[];
-    Future<PrismTreePage> reader(
-      String conversationId,
-      String runId, {
-      String? cursor,
-    }) async {
-      calls.add((conversationId, runId, cursor));
-      return (
-        nodes: const <PrismNode>[],
-        rollup: null,
-        coverage: 'observed',
-        revision: 'rev-1',
-        nextCursor: null,
+  testWidgets(
+    'workcard starts expanded by default while native activity loads lazily on disclosure tap',
+    (tester) async {
+      final calls = <_ReaderCall>[];
+      Future<PrismTreePage> reader(
+        String conversationId,
+        String runId, {
+        String? cursor,
+      }) async {
+        calls.add((conversationId, runId, cursor));
+        return (
+          nodes: const <PrismNode>[],
+          rollup: null,
+          coverage: 'observed',
+          revision: 'rev-1',
+          nextCursor: null,
+        );
+      }
+
+      final message = _workcardMessage(text: 'Conclusion visible immediately');
+      await _pumpCard(tester, message: message, reader: reader);
+      expect(find.text('Conclusion visible immediately'), findsOneWidget);
+      expect(find.text('Stage Workcard'), findsNothing);
+      expect(find.text('驻场工位卡'), findsNothing);
+      expect(
+        find.byKey(const Key('prism-activity-disclosure')),
+        findsOneWidget,
       );
-    }
+      expect(calls, isEmpty);
+      expect(find.byKey(const Key('prism-tree-list-run-1')), findsNothing);
+      expect(find.byKey(const Key('prism-tree-empty')), findsNothing);
 
-    final message = _workcardMessage();
-    await _pumpCard(tester, message: message, reader: reader);
-    expect(calls, isEmpty);
-    expect(find.byKey(const Key('prism-tree-list-run-1')), findsNothing);
-    expect(find.byKey(const Key('prism-tree-empty')), findsNothing);
+      await _toggleActivity(tester, message.id);
+      expect(calls, [('room', 'run-1', null)]);
+      expect(find.byKey(const Key('prism-tree-empty')), findsOneWidget);
+      expect(find.text('No native activity yet'), findsOneWidget);
 
-    await _expandCard(tester, message.id);
-    expect(calls, [('room', 'run-1', null)]);
-    expect(find.byKey(const Key('prism-tree-empty')), findsOneWidget);
-    expect(find.text('No native activity yet'), findsOneWidget);
-    expect(find.text('Observed'), findsOneWidget);
-
-    await _expandCard(tester, message.id);
-    expect(find.byKey(const Key('prism-tree-empty')), findsNothing);
-    await _expandCard(tester, message.id);
-    expect(calls, hasLength(1));
-    expect(find.byKey(const Key('prism-tree-empty')), findsOneWidget);
-  });
+      await _toggleActivity(tester, message.id);
+      expect(find.byKey(const Key('prism-tree-empty')), findsNothing);
+      await _toggleActivity(tester, message.id);
+      expect(calls, hasLength(1));
+      expect(find.byKey(const Key('prism-tree-empty')), findsOneWidget);
+    },
+  );
 
   testWidgets('card and node expansion expose accessible expanded state', (
     tester,
@@ -261,24 +283,24 @@ void main() {
 
     final message = _workcardMessage();
     await _pumpCard(tester, message: message, reader: reader);
-    await _expandCard(tester, message.id);
 
     expect(
       tester.getSemantics(
         find.byKey(Key('dynamic-room-workcard-semantics-${message.id}')),
       ),
       isSemantics(
-        label: 'Builder, Stage Workcard, Working',
+        label: 'Builder, Working',
         hasExpandedState: true,
         isExpanded: true,
         isButton: true,
         hasTapAction: true,
       ),
     );
+    await _toggleActivity(tester, message.id);
     expect(
       tester.getSemantics(find.byKey(const Key('prism-tree-node-root'))),
       isSemantics(
-        label: 'Session, Running, Observed, Usage unknown',
+        label: 'Session, Running, Observed',
         hasExpandedState: true,
         isExpanded: true,
         isButton: true,
@@ -293,7 +315,7 @@ void main() {
     expect(
       tester.getSemantics(find.byKey(const Key('prism-tree-node-root'))),
       isSemantics(
-        label: 'Session, Running, Observed, Usage unknown',
+        label: 'Session, Running, Observed',
         hasExpandedState: true,
         isExpanded: false,
         isButton: true,
@@ -305,7 +327,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('prism-tree-node-child')), findsOneWidget);
 
-    await _expandCard(tester, message.id);
+    await _toggleCard(tester, message.id);
     expect(
       tester.getSemantics(
         find.byKey(Key('dynamic-room-workcard-semantics-${message.id}')),
@@ -377,7 +399,7 @@ void main() {
 
     final message = _workcardMessage();
     await _pumpCard(tester, message: message, reader: reader);
-    await _expandCard(tester, message.id);
+    await _toggleActivity(tester, message.id);
 
     expect(find.byKey(const Key('prism-tree-node-root')), findsOneWidget);
     expect(find.byKey(const Key('prism-tree-node-task-0')), findsOneWidget);
@@ -411,64 +433,105 @@ void main() {
     expect(find.text('Task 61'), findsOneWidget);
   });
 
-  testWidgets('partial coverage and missing usage are honest and localized', (
-    tester,
-  ) async {
-    Future<PrismTreePage> reader(
-      String conversationId,
-      String runId, {
-      String? cursor,
-    }) async => (
-      nodes: const <PrismNode>[
-        (
-          id: 'root',
-          parentId: null,
-          label: 'Session',
-          state: 'completed',
-          usage: null,
-          coverage: 'unverified',
+  testWidgets(
+    'missing rollup usage hides usage row completely while structured chips and icon render when present',
+    (tester) async {
+      Future<PrismTreePage> missingRollupReader(
+        String conversationId,
+        String runId, {
+        String? cursor,
+      }) async => (
+        nodes: const <PrismNode>[
+          (
+            id: 'root',
+            parentId: null,
+            label: 'Session',
+            state: 'completed',
+            usage: null,
+            coverage: 'unverified',
+          ),
+          (
+            id: 'child',
+            parentId: 'root',
+            label: 'Task',
+            state: 'completed',
+            usage: (input: 5, output: null, cacheRead: null, cacheWrite: null),
+            coverage: 'observed',
+          ),
+        ],
+        rollup: null,
+        coverage: 'partial',
+        revision: 'rev-1',
+        nextCursor: null,
+      );
+
+      final message = _workcardMessage(status: RoomWorkStatus.completed);
+      await _pumpCard(tester, message: message, reader: missingRollupReader);
+      await _toggleActivity(tester, message.id);
+
+      expect(find.byKey(const Key('prism-tree-usage')), findsNothing);
+      expect(find.byKey(const Key('prism-tree-coverage')), findsNothing);
+      expect(find.text('Usage unknown'), findsNothing);
+      expect(find.byTooltip('Unverified'), findsOneWidget);
+      expect(find.text('In'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
+      expect(find.textContaining('Output 0'), findsNothing);
+      expect(find.textContaining('Cache read 0'), findsNothing);
+
+      await _pumpCard(
+        tester,
+        message: message,
+        reader: missingRollupReader,
+        locale: const Locale('zh'),
+      );
+      await _toggleActivity(tester, message.id);
+      expect(find.byKey(const Key('prism-tree-usage')), findsNothing);
+      expect(find.text('用量未知'), findsNothing);
+      expect(find.text('已观测'), findsNothing);
+      expect(find.byTooltip('未验证'), findsOneWidget);
+
+      Future<PrismTreePage> structuredUsageReader(
+        String conversationId,
+        String runId, {
+        String? cursor,
+      }) async => (
+        nodes: const <PrismNode>[
+          (
+            id: 'root',
+            parentId: null,
+            label: 'Session',
+            state: 'completed',
+            usage: null,
+            coverage: 'observed',
+          ),
+        ],
+        rollup: (
+          input: 161322,
+          output: 725,
+          cacheRead: 138478,
+          cacheWrite: null,
         ),
-        (
-          id: 'child',
-          parentId: 'root',
-          label: 'Task',
-          state: 'completed',
-          usage: (input: 5, output: null, cacheRead: null, cacheWrite: null),
-          coverage: 'observed',
-        ),
-      ],
-      rollup: null,
-      coverage: 'partial',
-      revision: 'rev-1',
-      nextCursor: null,
-    );
+        coverage: 'observed',
+        revision: 'rev-2',
+        nextCursor: null,
+      );
 
-    final message = _workcardMessage(status: RoomWorkStatus.completed);
-    await _pumpCard(tester, message: message, reader: reader);
-    await _expandCard(tester, message.id);
-
-    expect(find.text('Partial coverage'), findsOneWidget);
-    expect(
-      tester.widget<Text>(find.byKey(const Key('prism-tree-usage'))).data,
-      'Usage unknown',
-    );
-    expect(find.text('Usage unknown'), findsNWidgets(2));
-    expect(find.text('Unverified'), findsOneWidget);
-    expect(find.text('Input 5'), findsOneWidget);
-    expect(find.textContaining('Output 0'), findsNothing);
-    expect(find.textContaining('Cache read 0'), findsNothing);
-
-    await _pumpCard(
-      tester,
-      message: message,
-      reader: reader,
-      locale: const Locale('zh'),
-    );
-    await _expandCard(tester, message.id);
-    expect(find.text('部分覆盖'), findsOneWidget);
-    expect(find.text('用量未知'), findsNWidgets(2));
-    expect(find.text('未验证'), findsOneWidget);
-  });
+      await _pumpCard(
+        tester,
+        message: message,
+        reader: structuredUsageReader,
+        locale: const Locale('zh'),
+      );
+      await _toggleActivity(tester, message.id);
+      expect(find.byKey(const Key('prism-tree-coverage')), findsOneWidget);
+      expect(find.byIcon(Icons.equalizer_rounded), findsWidgets);
+      expect(find.text('已观测'), findsNothing);
+      expect(find.byKey(const Key('prism-tree-usage')), findsOneWidget);
+      expect(find.text('161,322'), findsOneWidget);
+      expect(find.text('725'), findsOneWidget);
+      expect(find.text('138,478'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'unavailable and failed trees surface localized states with retry',
@@ -490,7 +553,7 @@ void main() {
         reader: unavailable,
         locale: const Locale('zh'),
       );
-      await _expandCard(tester, message.id);
+      await _toggleActivity(tester, message.id);
       expect(find.byKey(const Key('prism-tree-unavailable')), findsOneWidget);
       expect(find.text('原生活动不可用'), findsOneWidget);
       expect(find.text('当前宿主无法提供该次运行的原生活动树。'), findsOneWidget);
@@ -523,7 +586,7 @@ void main() {
       }
 
       await _pumpCard(tester, message: message, reader: flaky);
-      await _expandCard(tester, message.id);
+      await _toggleActivity(tester, message.id);
       expect(find.byKey(const Key('prism-tree-error')), findsOneWidget);
       expect(
         find.text('Could not load native activity. Try again.'),
@@ -594,7 +657,7 @@ void main() {
     final message = ValueNotifier<AgentConversationMessage>(_workcardMessage());
     addTearDown(message.dispose);
     await _pumpHost(tester, message: message, reader: reader);
-    await _expandCard(tester, message.value.id);
+    await _toggleActivity(tester, message.value.id);
     expect(calls, 1);
     expect(find.text('Running'), findsOneWidget);
     expect(find.byKey(const Key('prism-tree-node-session')), findsOneWidget);
@@ -608,7 +671,9 @@ void main() {
     expect(find.text('Finished output'), findsOneWidget);
     expect(find.byKey(const Key('prism-tree-node-task')), findsOneWidget);
     expect(find.text('Completed'), findsWidgets);
-    expect(find.text('Input 9 · Output 4'), findsWidgets);
+    expect(find.byKey(const Key('prism-tree-usage')), findsOneWidget);
+    expect(find.text('9'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
     expect(find.byKey(const Key('prism-tree-list-run-1')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('prism-tree-refresh')));
@@ -639,7 +704,7 @@ void main() {
       );
       addTearDown(message.dispose);
       await _pumpHost(tester, message: message, reader: reader);
-      await _expandCard(tester, message.value.id);
+      await _toggleActivity(tester, message.value.id);
       expect(calls, [('room', 'run-1', null)]);
 
       message.value = _workcardMessage(
@@ -647,7 +712,7 @@ void main() {
         runId: 'run-2',
       );
       await tester.pumpAndSettle();
-      await _expandCard(tester, message.value.id);
+      await _toggleActivity(tester, message.value.id);
       expect(calls.last, ('room', 'run-2', null));
 
       gates['run-1']!.complete((
@@ -694,7 +759,7 @@ void main() {
         runId: 'run-3',
       );
       await tester.pumpAndSettle();
-      await _expandCard(tester, message.value.id);
+      await _toggleActivity(tester, message.value.id);
       expect(calls.last, ('room', 'run-3', null));
       await tester.pumpWidget(const SizedBox());
       gates['run-3']!.complete((
@@ -804,7 +869,7 @@ void main() {
       messages: [message],
       size: const Size(720, 560),
     );
-    await _expandCard(tester, message.id);
+    await _toggleActivity(tester, message.id);
     await _captureEvidence(tester, 'workcard-tree-expanded');
     expect(find.byKey(const Key('prism-tree-node-review')), findsOneWidget);
   });
@@ -865,10 +930,283 @@ void main() {
       messages: [partial, unavailable],
       size: const Size(720, 640),
     );
-    await _expandCard(tester, partial.id);
-    await _expandCard(tester, unavailable.id);
+    await _toggleActivity(tester, partial.id);
+    await _toggleActivity(tester, unavailable.id);
     await _captureEvidence(tester, 'workcard-tree-unavailable-partial');
     expect(find.byKey(const Key('prism-tree-unavailable')), findsOneWidget);
-    expect(find.text('Partial coverage'), findsOneWidget);
+    expect(find.byKey(const Key('prism-tree-usage')), findsNothing);
   });
+
+  testWidgets(
+    'workcard shares micro-translucent MessagingAgentBubble surface and agent-bubble column width',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final message = _workcardMessage(
+        status: RoomWorkStatus.completed,
+        text: 'Completed audit.',
+      );
+      Future<PrismTreePage> reader(
+        String conversationId,
+        String runId, {
+        String? cursor,
+      }) async => prismTreeUnavailable;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [prismTreeReaderProvider.overrideWithValue(reader)],
+          child: _testApp(
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 880,
+                  child: DynamicRoomWorkcard(
+                    key: ValueKey(message.id),
+                    message: message,
+                    conversationId: 'room',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final surfaceFinder = find.byKey(
+        Key('dynamic-room-workcard-surface-${message.id}'),
+      );
+      expect(surfaceFinder, findsOneWidget);
+      expect(tester.widget(surfaceFinder), isA<MessagingAgentBubble>());
+      // Matches full-width agent bubble column (880 - 34 trailing action gutter = 846)
+      // instead of clamping at 600px.
+      expect(tester.getSize(surfaceFinder).width, 846);
+    },
+  );
+
+  testWidgets(
+    'inner markdown and native activity scroll hand off to reversed outer conversation list at boundary',
+    (tester) async {
+      final outerController = ScrollController();
+      addTearDown(outerController.dispose);
+      final longMarkdown = List<String>.generate(
+        40,
+        (index) => 'Paragraph line $index of detailed specialist report.',
+      ).join('\n\n');
+      final message = _workcardMessage(
+        status: RoomWorkStatus.completed,
+        text: longMarkdown,
+      );
+      Future<PrismTreePage> reader(
+        String conversationId,
+        String runId, {
+        String? cursor,
+      }) async => (
+        nodes: <PrismNode>[
+          (
+            id: 'root',
+            parentId: null,
+            label: 'Session',
+            state: 'completed',
+            usage: null,
+            coverage: 'observed',
+          ),
+          for (var index = 0; index < 14; index += 1)
+            (
+              id: 'tool-$index',
+              parentId: 'root',
+              label: 'Tool step $index',
+              state: 'completed',
+              usage: null,
+              coverage: 'observed',
+            ),
+        ],
+        rollup: null,
+        coverage: 'observed',
+        revision: 'rev-scroll',
+        nextCursor: null,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [prismTreeReaderProvider.overrideWithValue(reader)],
+          child: _testApp(
+            home: Scaffold(
+              body: ListView(
+                controller: outerController,
+                reverse: true,
+                children: [
+                  const SizedBox(height: 500),
+                  DynamicRoomWorkcard(
+                    key: ValueKey(message.id),
+                    message: message,
+                    conversationId: 'room',
+                  ),
+                  const SizedBox(height: 500),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Position outer reversed list at 300px so scrolling down (toward 0) and
+      // scrolling up (toward maxScrollExtent) both have runway.
+      outerController.jumpTo(300);
+      await tester.pumpAndSettle();
+
+      final markdownFinder = find.byKey(
+        Key('dynamic-room-workcard-markdown-body-${message.id}'),
+      );
+      expect(markdownFinder, findsOneWidget);
+
+      // Workcard Markdown renders inline without an inner scroll trap:
+      // scrolling to the top (maxScrollExtent) and then swiping back down
+      // directly moves the outer reversed conversation list smoothly with zero
+      // snap-back!
+      outerController.jumpTo(outerController.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final atTop = outerController.offset;
+      expect(atTop, greaterThan(0));
+
+      await tester.dragFrom(const Offset(400, 300), const Offset(0, -180));
+      await tester.pumpAndSettle();
+      expect(outerController.offset, lessThan(atTop - 100));
+
+      // Expand large (>8 rows) native activity tree and verify boundary handoff.
+      outerController.jumpTo(450);
+      await tester.pumpAndSettle();
+      await _toggleActivity(tester, message.id);
+      await tester.ensureVisible(
+        find.byKey(const Key('prism-tree-list-run-1')),
+      );
+      await tester.pumpAndSettle();
+      final treeFinder = find.byKey(const Key('prism-tree-list-run-1'));
+      expect(treeFinder, findsOneWidget);
+
+      final beforeTreeTopDrag = outerController.offset;
+      await tester.drag(treeFinder, const Offset(0, 120));
+      await tester.pumpAndSettle();
+      expect(outerController.offset, greaterThan(beforeTreeTopDrag));
+
+      final beforeTreeBottomHandoff = outerController.offset;
+      await tester.drag(treeFinder, const Offset(0, -600));
+      await tester.pumpAndSettle();
+      expect(outerController.offset, lessThan(beforeTreeBottomHandoff));
+    },
+  );
+
+  testWidgets(
+    'unredacted plaintext tool details, transcript disclosure, global pretty print, and prism hover hash truncation work end to end',
+    (tester) async {
+      final page = parsePrismTreeResponse('run-1', <String, dynamic>{
+        'runId': 'run-1',
+        'nativeTree': <String, dynamic>{
+          'coverage': 'observed',
+          'revision': 'rev-plain',
+          'records': <Map<String, dynamic>>[
+            {'kind': 'user', 'text': 'Inspect events.rs line 370-455'},
+            {'kind': 'tool-call', 'text': 'exec_command: rg CHUNK_THROTTLE'},
+            {'kind': 'tool-result', 'text': 'CHUNK_THROTTLE_MS = 250'},
+            {'kind': 'assistant', 'text': 'Confirmed 250ms throttle.'},
+          ],
+          'nodes': <Map<String, dynamic>>[
+            {
+              'id': 'root',
+              'parentId': null,
+              'label': 'Session',
+              'state': 'completed',
+              'coverage': 'observed',
+            },
+            {
+              'id': 'tool-1',
+              'parentId': 'root',
+              'label': 'Tool · exec_command: rg CHUNK_THROTTLE events.rs',
+              'state': 'completed',
+              'coverage': 'observed',
+              'detail': {
+                'toolName': 'exec_command',
+                'input': 'rg -n CHUNK_THROTTLE_MS crates/licoup/src/events.rs',
+                'output': '372: const CHUNK_THROTTLE_MS: u64 = 250;',
+              },
+            },
+          ],
+        },
+      });
+
+      final message = AgentConversationMessage(
+        id: 'dynamic-room-workcard:run-1',
+        stableIdentity: 'dynamic-room-workcard:run-1',
+        role: 'event',
+        text: 'Confirmed 250ms throttle.',
+        createdAt: '',
+        cardType: 'dynamic-room.workcard',
+        cardTitle: 'Completed',
+        workcard: (model: 'gpt-6.3-astra', status: RoomWorkStatus.completed),
+        runtimeModel: 'gpt-6.3-astra',
+        runtimeReasoningEffort: 'xhigh',
+        prismRunId: 'run-1',
+        participantAgentId: 'codex',
+        participantLabel: 'Codex',
+      );
+
+      await _pumpCard(
+        tester,
+        message: message,
+        reader: (_, _, {cursor}) async => page,
+      );
+      // Global pretty print converts persisted raw model + effort IDs to clean titles.
+      expect(find.text('GPT-6.3 Astra'), findsOneWidget);
+      expect(find.text('XHigh'), findsOneWidget);
+
+      await _toggleActivity(tester, message.id);
+      expect(
+        find.text('Tool · exec_command: rg CHUNK_THROTTLE events.rs'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('prism-tree-node-tool-1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('prism-node-detail-tool-1')), findsOneWidget);
+      expect(
+        find.textContaining(
+          'rg -n CHUNK_THROTTLE_MS crates/licoup/src/events.rs',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('372: const CHUNK_THROTTLE_MS: u64 = 250;'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('prism-plaintext-transcript')));
+      await tester.pumpAndSettle();
+      expect(find.text('Inspect events.rs line 370-455'), findsOneWidget);
+
+      // Verify composite model+effort fallback in global Pretty Print (e.g. Devin swe-2-flash-high).
+      final devinPretty = prettyPrintPersistedModelAndEffort(
+        target: TargetCandidate.synthesizedHistory('devin'),
+        rawModel: 'swe-2-flash-high',
+        rawEffort: '',
+        formatEffort: LicoStrings.forLocale(
+          const Locale('en'),
+        ).reasoningEffortOptionLabel,
+      );
+      expect(devinPretty.modelLabel, 'SWE-2 Flash');
+      expect(devinPretty.effortLabel, 'High');
+
+      // Verify hover prism-* dialogue hash truncation & reserved ID suppression.
+      expect(
+        formatMessagingHoverConversationId(
+          'prism-8f3c2a91e4b7d0651122334455667788',
+        ),
+        'prism-8f3c2a91e4…',
+      );
+      expect(formatMessagingHoverConversationId('lico-group-default'), isEmpty);
+    },
+  );
 }

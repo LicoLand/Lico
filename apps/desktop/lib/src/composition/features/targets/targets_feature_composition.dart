@@ -26,7 +26,7 @@ const _manualTargetOptions = <ManualTargetOptionProjection>[
   ),
   ManualTargetOptionProjection(id: 'kilo-code', label: 'Kilo Code'),
   ManualTargetOptionProjection(id: 'kimi-code', label: 'Kimi Code'),
-  ManualTargetOptionProjection(id: 'grok', label: 'Grok'),
+  ManualTargetOptionProjection(id: 'grok', label: 'Grok Build'),
   ManualTargetOptionProjection(id: 'command-code', label: 'Command Code'),
 
   ManualTargetOptionProjection(

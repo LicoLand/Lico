@@ -35,15 +35,30 @@ final class PrismTreeViewState {
     this.loadMoreFailure = '',
   });
 
-  factory PrismTreeViewState.fromPage(PrismTreePage page) => PrismTreeViewState(
-    nodes: List<PrismNode>.unmodifiable(page.nodes),
-    rollup: page.rollup,
-    coverage: page.coverage,
-    revision: page.revision,
-    nextCursor: page.nextCursor,
-    loadingMore: false,
-    loadMoreFailure: '',
-  );
+  factory PrismTreeViewState.fromPage(PrismTreePage page) {
+    final frozen = List<PrismNode>.unmodifiable(page.nodes);
+    final details = <String, PrismNodeDetail>{};
+    for (final node in page.nodes) {
+      final detail = prismNodeDetailFor(page.nodes, node.id);
+      if (detail != null) {
+        details[node.id] = detail;
+      }
+    }
+    attachPrismPlaintextMetadata(
+      frozen,
+      detailsById: details,
+      records: prismPlaintextRecordsFor(page.nodes),
+    );
+    return PrismTreeViewState(
+      nodes: frozen,
+      rollup: page.rollup,
+      coverage: page.coverage,
+      revision: page.revision,
+      nextCursor: page.nextCursor,
+      loadingMore: false,
+      loadMoreFailure: '',
+    );
+  }
 
   final List<PrismNode> nodes;
   final PrismUsage? rollup;
@@ -81,8 +96,31 @@ final class PrismTreeViewState {
     for (final node in page.nodes) {
       if (seen.add(node.id)) merged.add(node);
     }
+    final frozen = List<PrismNode>.unmodifiable(merged);
+    final details = <String, PrismNodeDetail>{};
+    for (final node in nodes) {
+      final detail = prismNodeDetailFor(nodes, node.id);
+      if (detail != null) {
+        details[node.id] = detail;
+      }
+    }
+    for (final node in page.nodes) {
+      final detail = prismNodeDetailFor(page.nodes, node.id);
+      if (detail != null) {
+        details[node.id] = detail;
+      }
+    }
+    final existingRecords = prismPlaintextRecordsFor(nodes);
+    final nextRecords = existingRecords.isNotEmpty
+        ? existingRecords
+        : prismPlaintextRecordsFor(page.nodes);
+    attachPrismPlaintextMetadata(
+      frozen,
+      detailsById: details,
+      records: nextRecords,
+    );
     return PrismTreeViewState(
-      nodes: List<PrismNode>.unmodifiable(merged),
+      nodes: frozen,
       rollup: page.rollup,
       coverage: page.coverage,
       revision: page.revision,

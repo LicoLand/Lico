@@ -534,18 +534,14 @@ void main() {
           find.descendant(of: card, matching: find.byType(AgentBrandIcon)),
           findsOneWidget,
         );
-        expect(
-          find.descendant(of: card, matching: find.byType(MessageMarkdown)),
-          findsNothing,
-        );
+        expect(find.text('Stage Workcard'), findsNothing);
         expect(find.text('1 file changed · 2 insertions(+)'), findsOneWidget);
-        expect(find.text('gpt-6-luna'), findsOneWidget);
-        await tester.tap(find.text('Stage Workcard'));
-        await tester.pumpAndSettle();
+        expect(find.text('GPT-6 Luna'), findsOneWidget);
         final markdown = find.descendant(
           of: card,
           matching: find.byType(MessageMarkdown),
         );
+        expect(markdown, findsOneWidget);
         expect(
           tester.widget<MessageMarkdown>(markdown).data,
           contains('```dart'),
@@ -555,7 +551,17 @@ void main() {
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
-        await tester.tap(find.text('Stage Workcard'));
+        final toggleBtn = find.descendant(
+          of: card,
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w.key is ValueKey<String> &&
+                (w.key! as ValueKey<String>).value.startsWith(
+                  'dynamic-room-workcard-toggle-',
+                ),
+          ),
+        );
+        await tester.tap(toggleBtn);
         await tester.pumpAndSettle();
         expect(markdown, findsNothing);
       },
@@ -661,7 +667,8 @@ void main() {
         findsWidgets,
       );
       expect(seat, findsNothing);
-      expect(find.text('Recent Cast · 1'), findsOneWidget);
+      expect(recent, findsOneWidget);
+      expect(find.byIcon(Icons.history_rounded), findsOneWidget);
       final handle = find.byKey(
         const Key('canonical-group-members-resize-handle'),
       );
@@ -759,7 +766,7 @@ void main() {
       room.add('summon', posture: 'workcard');
       await room.show(motion: true);
       expect(seat, findsOneWidget);
-      expect(find.text('Stage Workcard'), findsOneWidget);
+      expect(find.text('Stage Workcard'), findsNothing);
       expect(find.text('Assistant summoned Builder to work'), findsOneWidget);
       expect(find.text('Working'), findsOneWidget);
       final dot = find
@@ -781,20 +788,24 @@ void main() {
       await room.show();
       expect(seat, findsNothing);
       expect(recent, findsOneWidget);
-      expect(find.text('Stage Workcard'), findsOneWidget);
+      expect(find.text('Stage Workcard'), findsNothing);
       expect(find.text('2 files changed · +1 −2'), findsOneWidget);
-      expect(find.text('Build output'), findsNothing);
-      expect(
-        find.byKey(const Key('messaging-agent-message-group')),
-        findsNothing,
-      );
-      await tester.tap(find.text('Stage Workcard'));
-      await tester.pumpAndSettle();
       expect(
         find.textContaining('Build output', findRichText: true),
         findsWidgets,
       );
-      await tester.tap(find.text('Stage Workcard'));
+      expect(
+        find.byKey(const Key('messaging-agent-message-group')),
+        findsNothing,
+      );
+      final toggleBtn = find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith(
+              'dynamic-room-workcard-toggle-',
+            ),
+      );
+      await tester.tap(toggleBtn);
       await tester.pumpAndSettle();
       expect(
         find.textContaining('Build output', findRichText: true),
@@ -821,7 +832,7 @@ void main() {
       expect(seat, findsOneWidget);
       expect(find.textContaining('scout prompt'), findsNothing);
       expect(find.textContaining('private evidence'), findsNothing);
-      expect(find.text('驻场工位卡'), findsOneWidget);
+      expect(find.text('驻场工位卡'), findsNothing);
       room.add(
         'specialist-turn',
         posture: 'workcard',
@@ -840,12 +851,10 @@ void main() {
       );
       await room.show(chinese: true);
       expect(seat, findsNothing);
-      expect(find.text('曾参与 · 1'), findsOneWidget);
+      expect(recent, findsOneWidget);
       expect(find.text('主理人已合并沙箱变更（1 个文件）'), findsOneWidget);
       expect(find.text('legacy promotion'), findsNothing);
       expect(find.text('处理失败'), findsOneWidget);
-      await tester.tap(find.text('驻场工位卡'));
-      await tester.pumpAndSettle();
       expect(
         find.textContaining('scope_violation', findRichText: true),
         findsWidgets,
@@ -877,7 +886,7 @@ void main() {
       find.byKey(const Key('messaging-agent-message-group')),
       findsNothing,
     );
-    expect(find.text('Stage Workcard'), findsOneWidget);
+    expect(find.byType(DynamicRoomWorkcard), findsOneWidget);
     room.add('specialist-turn', posture: 'workcard', id: 'other');
     await room.show(waiting: true, live: true);
     expect(

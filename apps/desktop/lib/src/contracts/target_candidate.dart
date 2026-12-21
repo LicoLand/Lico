@@ -134,9 +134,12 @@ class TargetCandidate {
   }
 
   bool get visibleInClient {
-    // Retired adapters never surface anywhere in the client, even when a
-    // stale scan row or cached snapshot still carries them.
-    if (isRetiredAgentProduct(target) || isRetiredAgentProduct(id)) {
+    // Retired adapters and non-chat IDE hosts never surface anywhere in the
+    // client, even when a stale scan row or cached snapshot still carries them.
+    if (isRetiredAgentProduct(target) ||
+        isRetiredAgentProduct(id) ||
+        isNonChatHostProduct(target) ||
+        isNonChatHostProduct(id)) {
       return false;
     }
     return status != 'not-detected';
@@ -271,8 +274,19 @@ class TargetCandidate {
   /// A user-added virtual-machine connection stays eligible; automatic
   /// OrbStack discovery does not.
   bool get isConversationAgent {
-    if (target == 'code') {
+    if (isRetiredAgentProduct(target) ||
+        isRetiredAgentProduct(id) ||
+        isNonChatHostProduct(target) ||
+        isNonChatHostProduct(id)) {
       return false;
+    }
+    if (adapterCapabilities.containsKey('conversationDriver')) {
+      final driver = conversationDriverStatus.trim();
+      if (driver.isEmpty ||
+          driver == 'unsupported' ||
+          driver == 'unavailable') {
+        return false;
+      }
     }
     if (location == 'local') {
       return isPresentOnHost;

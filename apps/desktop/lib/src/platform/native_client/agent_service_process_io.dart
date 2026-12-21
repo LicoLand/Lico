@@ -60,7 +60,7 @@ class BoundedNativeProcessIo implements AgentCommandRunner {
     if (_processContext.requestTimeout <= Duration.zero) {
       throw Exception('licoup private runtime timeout is invalid.');
     }
-    if (_persistentStdioRpcEnabled) {
+    if (_persistentStdioRpcEnabled && !nativeCliTargetsIsolatedDomain(args)) {
       // Named methods take private input in params rather than command arguments.
       final route = conversationProtocolCliRoute(args);
       if (route != null) {
@@ -80,7 +80,12 @@ class BoundedNativeProcessIo implements AgentCommandRunner {
       if (cli == null) {
         throw Exception('licoup executable could not be started.');
       }
-      process = await _processContext.startProcess(cli.path, args, environment);
+      final effectiveArgs = ensureJsonFlagForIsolatedDomain(args);
+      process = await _processContext.startProcess(
+        cli.path,
+        effectiveArgs,
+        environment,
+      );
     } on Object {
       throw Exception('licoup executable could not be started.');
     }

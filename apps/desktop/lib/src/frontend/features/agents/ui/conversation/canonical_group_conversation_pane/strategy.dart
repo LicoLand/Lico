@@ -146,17 +146,24 @@ final class PrismCapsule extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.licoColors;
     final strings = LicoStrings.of(context);
-    return AssistantToggleButton(
-      active: active,
-      configured: configured,
-      label: label,
-      status: status,
-      onTap: onTap,
-      onEdit: onEdit,
-      strategy: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: AssistantToggleButton(
+            active: active,
+            configured: configured,
+            label: label,
+            status: status,
+            onTap: onTap,
+            onEdit: onEdit,
+          ),
+        ),
+        const SizedBox(width: 8),
+        AppleGlassSurface(
+          borderRadius: kComposerCapsuleBorderRadius,
+          fillAlpha: colors.isDark ? 22 : 10,
+          child: Semantics(
             button: true,
             label: strings.prismStrategyTooltip,
             selected: selectedRevision != null,
@@ -169,7 +176,7 @@ final class PrismCapsule extends StatelessWidget {
                 child: SizedBox(
                   height: 32,
                   child: Padding(
-                    padding: const EdgeInsets.only(left: 10, right: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -201,8 +208,8 @@ final class PrismCapsule extends StatelessWidget {
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -306,7 +313,10 @@ final class AssistantToggleButton extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.only(left: 16, right: 8),
+              padding: EdgeInsets.only(
+                left: 14,
+                right: strategy == null ? 10 : 8,
+              ),
               child: _AssistantParticipationToggle(
                 key: const Key('canonical-group-assistant-toggle'),
                 enabled: enabled,

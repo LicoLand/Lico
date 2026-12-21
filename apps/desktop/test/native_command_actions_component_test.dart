@@ -78,7 +78,7 @@ void main() {
       final targetBatch = await actions.scanTargetsBatch([' codex ']);
 
       expect(serialized.calls.first, [
-        'agents',
+        'targets',
         'pair',
         'list',
         '--agent',

@@ -64,6 +64,9 @@ final class NativeStdioRpcClient
     if (nativeCliTargetsConversation(arguments)) {
       throw const LicoClientRpcException('conversation_port_required');
     }
+    if (nativeCliTargetsIsolatedDomain(arguments)) {
+      throw const LicoClientRpcException('domain_channel_isolated');
+    }
     final params = {
       'args': [...arguments, if (arguments.last != '--json') '--json'],
     };

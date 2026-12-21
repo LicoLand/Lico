@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'src/composition/client_app_composition.dart';
 import 'src/composition/client_hydration_banner.dart';
+import 'src/composition/migration_available_banner.dart';
 import 'src/contracts/presentation/semantic_destination.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'src/presentation/settings/settings_effect.dart';
@@ -252,16 +253,22 @@ class _LicoAppState extends State<LicoApp> with WidgetsBindingObserver {
   };
 
   Widget _wrapLayout(ClientSection section, Widget child) =>
-      ClientHydrationBanner(
-        section: section,
-        enabled: widget.initializeController,
-        binding: _composition.binding,
-        agents: _composition.agents,
-        chooseRoot: _chooseDataHomeRecovery,
-        dataHomeFailure: _dataHomeFailure,
-        dataHomeOperation: _dataHomeOperation,
-        dismissFailure: () => setState(() => _dataHomeFailure = null),
-        child: child,
+      MigrationAvailableBanner(
+        enabled:
+            widget.initializeController && _composition.autoCheckMigrations,
+        migrationService: _composition.migrationService,
+        onRefreshConversations: _composition.refreshConversationsAfterMigration,
+        child: ClientHydrationBanner(
+          section: section,
+          enabled: widget.initializeController,
+          binding: _composition.binding,
+          agents: _composition.agents,
+          chooseRoot: _chooseDataHomeRecovery,
+          dataHomeFailure: _dataHomeFailure,
+          dataHomeOperation: _dataHomeOperation,
+          dismissFailure: () => setState(() => _dataHomeFailure = null),
+          child: child,
+        ),
       );
 
   Widget _home(BuildContext context) {

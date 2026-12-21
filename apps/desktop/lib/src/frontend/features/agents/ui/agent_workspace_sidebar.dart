@@ -346,10 +346,22 @@ List<SidebarConversationEntry> flattenSidebarConversations({
   // discovery scan. These rows carry a synthesized owner marked
   // history-unverified, so the list shows them with a dimmed brand until
   // the scan resolves the real target identity.
+  final scannedIneligibleAgentIds = <String>{
+    for (final target in targets)
+      if (!target.isConversationAgent) ...[
+        target.id,
+        target.target,
+        agentConversationProductId(target.target),
+      ],
+  };
   for (final catalogEntry in sessionsByAgent.entries) {
     final agentId = catalogEntry.key.trim();
     if (agentId.isEmpty ||
         coveredAgentIds.contains(agentId) ||
+        scannedIneligibleAgentIds.contains(agentId) ||
+        scannedIneligibleAgentIds.contains(
+          agentConversationProductId(agentId),
+        ) ||
         catalogEntry.value.isEmpty) {
       continue;
     }

@@ -286,6 +286,7 @@ exec sleep 5
       'test-binary-codex',
       '--history-root',
       '/archives/codex',
+      '--json',
     ]);
   });
 
@@ -346,20 +347,56 @@ exec sleep 5
       await agentService.approvePairing(agent: 'codex');
       await agentService.revokePairing(agent: 'codex');
       await agentService.listSkills(agent: 'codex');
-      expect(captured[0], ['snapshots', 'list', '--target', 'codex']);
-      expect(captured[1], ['agents', 'pair', 'list', '--agent', 'codex']);
+      expect(captured[0], [
+        'system',
+        'snapshots',
+        'list',
+        '--target',
+        'codex',
+        '--json',
+      ]);
+      expect(captured[1], [
+        'targets',
+        'pair',
+        'list',
+        '--agent',
+        'codex',
+        '--json',
+      ]);
       expect(captured[2], [
-        'agents',
+        'targets',
         'pair',
         'request',
         '--agent',
         'codex',
         '--target',
         'manual',
+        '--json',
       ]);
-      expect(captured[3], ['agents', 'pair', 'approve', '--agent', 'codex']);
-      expect(captured[4], ['agents', 'pair', 'revoke', '--agent', 'codex']);
-      expect(captured[5], ['skill', 'list', '--agent', 'codex']);
+      expect(captured[3], [
+        'targets',
+        'pair',
+        'approve',
+        '--agent',
+        'codex',
+        '--json',
+      ]);
+      expect(captured[4], [
+        'targets',
+        'pair',
+        'revoke',
+        '--agent',
+        'codex',
+        '--json',
+      ]);
+      expect(captured[5], [
+        'targets',
+        'skills',
+        'list',
+        '--agent',
+        'codex',
+        '--json',
+      ]);
     },
   );
 

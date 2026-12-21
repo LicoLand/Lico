@@ -4,6 +4,28 @@ This file records notable public changes to LicoUp. Product and package
 versions are owned by `tools/client-version.json` and the synchronized package
 manifests.
 
+## 0.6.1 — 2026-12-21
+
+- Decoupled native CLI and desktop transport routing into eight isolated domain
+  channels (`targets`, `statistics`, `gateway`, `network`, `extensions`,
+  `conversation`, `migrate`, and `system`), added `stores/<domain>/v21/`
+  generation-isolated storage with non-blocking quarantine boot, and added the
+  signed Wasm hot-migrator (`licoup-migrator`).
+- Added unique `prism-*` Dynamic Room session identifiers, seamless caller
+  session continuation (including live Antigravity Desktop Hub turn execution),
+  anonymous room-context handoff, global persisted runtime Pretty Print across
+  workcards and speaker badges, default-expanded workcards with collapsible
+  unredacted owner activity trees and structured token-usage chips, split
+  Assistant and Acativa controls, and smooth top-to-bottom reverse-list
+  scrolling.
+- Excluded non-chat IDE host targets (`code`) from conversation contact lists,
+  restricted sidebar contacts to device-detected compatible chat agents, added
+  native session history and headless CLI driver support for Grok Build and
+  Command Code, and fixed native history discovery and decoding for Hermes
+  Agent and DeepSeek Harness.
+- Synchronized desktop package version manifests and `tools/client-version.json`
+  to `0.6.1` (build `11`) to match `LicoUp-CLI` 0.6.1.
+
 ## 0.5.0 — 2026-12-19
 
 - Added Prism Dynamic Rooms with native activity projection into workcards,

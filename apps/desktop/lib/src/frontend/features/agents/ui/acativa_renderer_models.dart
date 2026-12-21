@@ -272,6 +272,123 @@ String agentOrchestrationDefaultReasoningEffortForModel(
   String modelName,
 ) => AgentOrchestrationModelCatalog(target).defaultReasoningEffort(modelName);
 
+/// Global Pretty Print authority for persisted backend `(model, reasoningEffort)`
+/// pairs across Prism workcards, Assistant/Agent speaker headers, and composer
+/// readouts. Always prefers the scanned backend `TargetCandidate.modelCatalog`
+/// display name; when the catalog is not yet hydrated or stores a raw wire slug
+/// (e.g. `gpt-6.3-astra`, `swe-2-flash-high`), deterministically formats the
+/// persisted wire slug and decomposes any embedded effort suffix.
+({String modelLabel, String effortLabel}) prettyPrintPersistedModelAndEffort({
+  TargetCandidate? target,
+  required String rawModel,
+  required String rawEffort,
+  required String Function(String value, String fallback) formatEffort,
+}) {
+  final trimmedModel = rawModel.trim();
+  var trimmedEffort = rawEffort.trim();
+  if (trimmedModel.isEmpty && trimmedEffort.isEmpty) {
+    return (modelLabel: '', effortLabel: '');
+  }
+
+  var catalogLabel = '';
+  if (trimmedModel.isNotEmpty && target != null) {
+    catalogLabel = agentOrchestrationModelDisplayName(target, trimmedModel);
+  }
+
+  var workingModel = trimmedModel;
+  // When rawEffort was not separately recorded and the wire model slug embeds a
+  // trailing effort tier (e.g. `swe-2-flash-high`, `swe-2.1-high`), decompose it
+  // unless the scanned catalog already mapped a rich human display name.
+  final catalogMappedHumanName =
+      catalogLabel.isNotEmpty && catalogLabel != trimmedModel;
+  if (!catalogMappedHumanName &&
+      trimmedEffort.isEmpty &&
+      workingModel.contains('-')) {
+    final suffixMatch = RegExp(
+      r'^(.+)-(xhigh|extra-high|high|medium|low|minimal)$',
+      caseSensitive: false,
+    ).firstMatch(workingModel);
+    if (suffixMatch != null) {
+      workingModel = suffixMatch.group(1)!;
+      trimmedEffort = suffixMatch.group(2)!.replaceAll('-', '_');
+    }
+  }
+
+  final modelLabel = catalogMappedHumanName
+      ? catalogLabel
+      : _prettyPrintModelSlug(workingModel);
+
+  var effortLabel = '';
+  if (trimmedEffort.isNotEmpty) {
+    final formatted = formatEffort(trimmedEffort, trimmedEffort);
+    // Do not duplicate effort if the pretty-printed model name already ends
+    // with `(High)` / `(Medium)` / `(XHigh)` (such as `Gemini Carbon (High)`).
+    final lowerModel = modelLabel.toLowerCase();
+    final lowerEffort = formatted.toLowerCase();
+    final lowerRawEffort = trimmedEffort.toLowerCase();
+    final alreadyEmbedded =
+        lowerModel.contains('($lowerEffort)') ||
+        lowerModel.contains('($lowerRawEffort)');
+    if (!alreadyEmbedded) {
+      effortLabel = formatted;
+    }
+  }
+
+  return (modelLabel: modelLabel, effortLabel: effortLabel);
+}
+
+String _prettyPrintModelSlug(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return '';
+  // Already human-formatted (contains spaces or uppercase letters other than raw prefix).
+  if (trimmed.contains(' ') || RegExp(r'[A-Z]').hasMatch(trimmed)) {
+    return trimmed;
+  }
+  final lower = trimmed.toLowerCase();
+  if (lower.startsWith('gpt-')) {
+    final rest = trimmed
+        .substring(4)
+        .split('-')
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (rest.isEmpty) return 'GPT';
+    final first = rest.first;
+    final firstIsVersion = RegExp(r'^\d').hasMatch(first);
+    final head = firstIsVersion ? 'GPT-$first' : 'GPT ${_titleWord(first)}';
+    final tail = rest.skip(1).map(_titleWord).join(' ');
+    return tail.isEmpty ? head : '$head $tail';
+  }
+  if (lower.startsWith('swe-')) {
+    final rest = trimmed
+        .substring(4)
+        .split('-')
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (rest.isEmpty) return 'SWE';
+    final first = rest.first;
+    final firstIsVersion = RegExp(r'^\d').hasMatch(first);
+    final head = firstIsVersion ? 'SWE-$first' : 'SWE ${_titleWord(first)}';
+    final tail = rest.skip(1).map(_titleWord).join(' ');
+    return tail.isEmpty ? head : '$head $tail';
+  }
+  final parts = trimmed.split('-').where((s) => s.isNotEmpty).toList();
+  if (parts.isEmpty) return trimmed;
+  return parts.map(_titleWord).join(' ');
+}
+
+String _titleWord(String token) {
+  final lower = token.toLowerCase();
+  return switch (lower) {
+    'gpt' => 'GPT',
+    'swe' => 'SWE',
+    'ai' => 'AI',
+    'cli' => 'CLI',
+    'xhigh' => 'XHigh',
+    _ when RegExp(r'^\d+(\.\d+)*[a-z]?$').hasMatch(lower) => lower,
+    _ => '${token[0].toUpperCase()}${token.substring(1)}',
+  };
+}
+
 List<String> _modelNames(Object? value) {
   if (value is String) return value.trim().isEmpty ? const [] : [value.trim()];
   if (value is Iterable) return _dedupe(value.expand(_modelNames));

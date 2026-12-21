@@ -58,12 +58,15 @@ void main() {
     expect(report.agent('codex')?.cachedInputTokens, 5);
     expect(report.mode, AgentUsageReport.currentMode);
     expect(report.tokenSourceMode, AgentUsageReport.currentTokenSourceMode);
-    expect(captured.single.take(4), [
-      'agent-usage',
+    expect(captured.single.take(6), [
+      'statistics',
+      'token',
+      'usage',
       'scan',
       '--agent',
       'codex',
     ]);
+    expect(captured.single.last, '--json');
     expect(captured.single, containsAll(['--history-days', '90']));
     expect(captured.single, contains('--timezone-offset-minutes'));
     expect(captured.single, contains('--timezone-transitions-json'));
@@ -253,12 +256,15 @@ void main() {
     expect(reports, hasLength(1));
     expect(reports.single.totalTokens, 5);
     expect(captured.single, [
-      'agent-usage',
+      'statistics',
+      'token',
+      'usage',
       'report',
       '--limit',
       '3',
       '--agent',
       'codex',
+      '--json',
     ]);
   });
 

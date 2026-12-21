@@ -23,6 +23,9 @@ class NativeCommandRouter implements NativeCommandExecutor {
         const LicoClientRpcException('conversation_port_required'),
       );
     }
+    if (nativeCliTargetsIsolatedDomain(arguments)) {
+      return _oneShotExecutor.execute(arguments);
+    }
     if (_persistentStdioRpcEnabled) {
       return _stdioRpcTransport.execute(arguments);
     }

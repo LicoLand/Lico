@@ -348,7 +348,7 @@ void main() {
       expect(selections, isNotEmpty);
       expect(selections.last, 'xhigh');
       // Four stops means the final label is the fourth tier, never hardcoded.
-      expect(find.text('Extra High'), findsOneWidget);
+      expect(find.text('XHigh'), findsOneWidget);
     });
 
     testWidgets('effort footer hides when the model declares one tier', (

@@ -50,7 +50,7 @@ class AgentUsageService {
     required AgentCommandRunner agentService,
   }) async => AgentModelRegistryResult.fromJson(
     await _bounded(
-      agentService.runCli(['model-registry', 'read']),
+      agentService.runCli(['statistics', 'models', 'read']),
       registryReadTimeout,
       'model-registry read',
     ),
@@ -60,7 +60,7 @@ class AgentUsageService {
     required AgentCommandRunner agentService,
   }) async => AgentModelRegistryResult.fromJson(
     await _bounded(
-      _joinCommand(agentService, ['model-registry', 'refresh']),
+      _joinCommand(agentService, ['statistics', 'models', 'refresh']),
       registryRefreshTimeout,
       'model-registry refresh',
     ),
@@ -72,7 +72,7 @@ class AgentUsageService {
     bool forceRefresh = false,
     int historyDays = 90,
   }) async {
-    final args = ['agent-usage', 'scan'];
+    final args = ['statistics', 'token', 'usage', 'scan'];
     if (agentId.trim().isNotEmpty) {
       args.addAll(['--agent', agentId.trim()]);
     }
@@ -102,7 +102,14 @@ class AgentUsageService {
     String agentId = '',
     int limit = 10,
   }) async {
-    final args = ['agent-usage', 'report', '--limit', limit.toString()];
+    final args = [
+      'statistics',
+      'token',
+      'usage',
+      'report',
+      '--limit',
+      limit.toString(),
+    ];
     if (agentId.trim().isNotEmpty) {
       args.addAll(['--agent', agentId.trim()]);
     }

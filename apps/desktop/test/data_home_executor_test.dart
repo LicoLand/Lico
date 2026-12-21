@@ -31,6 +31,7 @@ void main() {
       expect(context.normalEnvironmentBuilds, 0);
       expect(context.dataHomeEnvironmentBuilds, 1);
       expect(context.startedArguments, [
+        'conversation',
         'serve',
         '--stdio',
         '--exclusive-data-home',
@@ -68,7 +69,7 @@ void main() {
     final process = _DataHomeProcess();
     final context = _ProcessContext(process);
     await DataHomeExecutor(context).status();
-    expect(context.startedArguments, ['serve', '--stdio']);
+    expect(context.startedArguments, ['conversation', 'serve', '--stdio']);
     expect(context.normalEnvironmentBuilds, 1);
     expect(process.request['method'], 'data.home.status');
   });
@@ -82,6 +83,7 @@ void main() {
         'args': ['backup', 'export', '--json'],
       });
       expect(context.startedArguments, [
+        'conversation',
         'serve',
         '--stdio',
         '--exclusive-data-home',

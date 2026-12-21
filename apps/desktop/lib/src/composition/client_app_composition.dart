@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:licoup/src/backend/features/settings/services/migration_service.dart';
 import 'package:licoup/src/composition/client_hydration.dart';
 
 import 'package:flutter/widgets.dart';
@@ -43,6 +44,7 @@ import 'package:licoup/src/contracts/presentation/mounted_destination_set.dart';
 import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
 import 'package:licoup/src/contracts/presentation/layout_profile.dart';
 import 'package:licoup/src/contracts/presentation/presentation_preferences.dart';
+import 'package:licoup/src/contracts/prism_live_run.dart';
 import 'package:licoup/src/contracts/prism_tree.dart';
 import 'package:licoup/src/contracts/work_control_gateway.dart';
 import 'package:licoup/src/contracts/project_management.dart';
@@ -67,6 +69,7 @@ import 'package:licoup/src/presentation/collaboration/collaboration_binding.dart
 import 'package:licoup/src/presentation/plugin_window/plugin_window_binding.dart';
 import 'package:licoup/src/presentation/conversation/conversation_binding.dart';
 import 'package:licoup/src/presentation/conversation/conversation_markdown_port.dart';
+import 'package:licoup/src/presentation/conversation/prism_room_runs_providers.dart';
 import 'package:licoup/src/presentation/conversation/prism_tree_providers.dart';
 import 'package:licoup/src/presentation/devices/devices_binding.dart';
 import 'package:licoup/src/presentation/models/models_binding.dart';
@@ -108,6 +111,7 @@ final class ClientAppComposition {
     ProjectPlanSubmission? projectPlanSubmission,
     CollaborationRunPort? collaborationRunPort,
     PluginWindowHostPort? pluginWindowHostPort,
+    MigrationService? migrationService,
   }) {
     final resolvedCompositionSet = compositionSet ?? ClientCompositionSet.full;
     final resolvedTelemetry = telemetry ?? createOptInCausalFrameTelemetry();
@@ -187,6 +191,10 @@ final class ClientAppComposition {
             skipInitialRefresh:
                 !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST'),
           ),
+      migrationService ??
+          MigrationService(runner: resolvedController.agentService),
+      migrationService != null ||
+          !(!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')),
     );
   }
 
@@ -257,6 +265,8 @@ final class ClientAppComposition {
     ProjectPlanSubmission projectPlanSubmission,
     CollaborationRunPort? collaborationRunPort,
     PluginWindowHostPort? pluginWindowHostPort,
+    this.migrationService,
+    this.autoCheckMigrations,
   ) : _collaborationRunPort = collaborationRunPort,
       _pluginWindowHostPort = pluginWindowHostPort,
       _projectionTracing = CausalProjectionSourceRegistry(telemetry),
@@ -579,6 +589,8 @@ final class ClientAppComposition {
   late final PluginWindowFeatureComposition _pluginWindow;
   final CollaborationRunPort? _collaborationRunPort;
   final PluginWindowHostPort? _pluginWindowHostPort;
+  final MigrationService migrationService;
+  final bool autoCheckMigrations;
   late final BindingShellRenderer _renderer;
 
   late final ShellBinding binding;
@@ -618,6 +630,8 @@ final class ClientAppComposition {
   /// Stable reader instance so rebuilding the app's ProviderScope does not
   /// re-notify every tree provider and refetch expanded workcards.
   late final PrismTreeReader _prismTreeReader = _readPrismTree;
+  late final PrismRoomRunsPort _prismRoomRunsPort =
+      _CompositionPrismRoomRunsPort(_controller);
 
   Future<PrismTreePage> _readPrismTree(
     String conversationId,
@@ -652,6 +666,7 @@ final class ClientAppComposition {
     ),
     conversationMarkdownPortProvider.overrideWith(_bindConversationMarkdown),
     prismTreeReaderProvider.overrideWithValue(_prismTreeReader),
+    prismRoomRunsPortProvider.overrideWithValue(_prismRoomRunsPort),
     ..._settings.providerOverrides,
     ..._pluginManagement.providerOverrides,
     ..._skillHub.providerOverrides,
@@ -722,6 +737,9 @@ final class ClientAppComposition {
 
   Future<void> initializeLlmGateway() => _controller.initializeLlmGateway();
 
+  Future<void> refreshConversationsAfterMigration() =>
+      _controller.clientConversationController.refresh();
+
   void attachFlutterObservation(WidgetsBinding binding) =>
       telemetry?.attachFrameObservation(binding);
 
@@ -772,5 +790,50 @@ final class ClientAppComposition {
       _shellEffects.dispose,
       _controller.close,
     ]);
+  }
+}
+
+final class _CompositionPrismRoomRunsPort implements PrismRoomRunsPort {
+  const _CompositionPrismRoomRunsPort(this._controller);
+
+  final ClientController _controller;
+
+  @override
+  bool get isLive => true;
+
+  @override
+  Future<PrismRoomRunsSnapshot> listRuns(String conversationId) =>
+      _controller.clientConversationController.listPrismRuns(conversationId);
+
+  @override
+  Future<PrismRoomWaitResult> waitRoom(
+    String conversationId, {
+    int? sinceEventSeq,
+    int? sinceProgressSeq,
+    int timeoutMs = 2500,
+  }) => _controller.clientConversationController.waitPrismRoom(
+    conversationId,
+    sinceEventSeq: sinceEventSeq,
+    sinceProgressSeq: sinceProgressSeq,
+    timeoutMs: timeoutMs,
+  );
+
+  @override
+  Future<bool> cancelRun(
+    String conversationId,
+    String runId, {
+    String? reason,
+  }) => _controller.clientConversationController.cancelPrismRun(
+    conversationId,
+    runId,
+    reason: reason,
+  );
+
+  @override
+  Future<void> notifyDurableEventAdvanced(String conversationId) async {
+    final owner = _controller.clientConversationController;
+    if (owner.selectedConversationId == conversationId) {
+      await owner.reloadSelected();
+    }
   }
 }

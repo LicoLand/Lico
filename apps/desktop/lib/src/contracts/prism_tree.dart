@@ -20,6 +20,36 @@ typedef PrismNode = ({
   String coverage,
 });
 
+typedef PrismNodeDetail = ({String kind, String input, String? output});
+
+typedef PrismPlaintextRecord = ({int index, String kind, String text});
+
+final Expando<
+  ({
+    Map<String, PrismNodeDetail> detailsById,
+    List<PrismPlaintextRecord> records,
+  })
+>
+_prismPlaintextAttachment = Expando('prismPlaintextAttachment');
+
+PrismNodeDetail? prismNodeDetailFor(List<PrismNode> nodes, String nodeId) =>
+    _prismPlaintextAttachment[nodes]?.detailsById[nodeId];
+
+List<PrismPlaintextRecord> prismPlaintextRecordsFor(List<PrismNode> nodes) =>
+    _prismPlaintextAttachment[nodes]?.records ?? const <PrismPlaintextRecord>[];
+
+void attachPrismPlaintextMetadata(
+  List<PrismNode> target, {
+  required Map<String, PrismNodeDetail> detailsById,
+  required List<PrismPlaintextRecord> records,
+}) {
+  if (detailsById.isEmpty && records.isEmpty) return;
+  _prismPlaintextAttachment[target] = (
+    detailsById: Map<String, PrismNodeDetail>.unmodifiable(detailsById),
+    records: List<PrismPlaintextRecord>.unmodifiable(records),
+  );
+}
+
 typedef PrismTreePage = ({
   List<PrismNode> nodes,
   PrismUsage? rollup,
@@ -69,6 +99,7 @@ PrismTreePage parsePrismTreeResponse(String runId, Object? response) {
     throw const FormatException('invalid_prism_tree');
   }
   final nodes = <PrismNode>[];
+  final detailsById = <String, PrismNodeDetail>{};
   for (final raw in rawNodes) {
     if (raw is! Map) {
       throw const FormatException('invalid_prism_tree');
@@ -81,6 +112,22 @@ PrismTreePage parsePrismTreeResponse(String runId, Object? response) {
     final parentId = parentRaw is String && parentRaw.trim().isNotEmpty
         ? parentRaw.trim()
         : null;
+    final rawDetail = raw['detail'];
+    if (rawDetail is Map) {
+      final detailKind = _token(rawDetail['kind'], 'tool');
+      final detailInput = (rawDetail['input'] ?? '').toString();
+      final outRaw = rawDetail['output'];
+      final detailOutput = outRaw is String && outRaw.trim().isNotEmpty
+          ? outRaw
+          : null;
+      if (detailInput.trim().isNotEmpty || detailOutput != null) {
+        detailsById[id] = (
+          kind: detailKind,
+          input: detailInput,
+          output: detailOutput,
+        );
+      }
+    }
     nodes.add((
       id: id,
       parentId: parentId,
@@ -90,12 +137,32 @@ PrismTreePage parsePrismTreeResponse(String runId, Object? response) {
       coverage: _token(raw['coverage'], 'unknown'),
     ));
   }
+  final records = <PrismPlaintextRecord>[];
+  final rawRecords = tree['records'];
+  if (rawRecords is List) {
+    for (final item in rawRecords) {
+      if (item is! Map) continue;
+      final text = (item['text'] ?? '').toString();
+      if (text.trim().isEmpty) continue;
+      records.add((
+        index: _nonNegativeInt(item['index']) ?? records.length,
+        kind: _token(item['kind'], 'assistant'),
+        text: text,
+      ));
+    }
+  }
   final cursorRaw = tree['nextCursor'];
   final nextCursor = cursorRaw is String && cursorRaw.trim().isNotEmpty
       ? cursorRaw.trim()
       : null;
+  final frozenNodes = List<PrismNode>.unmodifiable(nodes);
+  attachPrismPlaintextMetadata(
+    frozenNodes,
+    detailsById: detailsById,
+    records: records,
+  );
   return (
-    nodes: List<PrismNode>.unmodifiable(nodes),
+    nodes: frozenNodes,
     rollup: _parseUsage(tree['rollup']),
     coverage: _token(tree['coverage'], 'unavailable'),
     revision: _token(tree['revision'], 'unavailable'),

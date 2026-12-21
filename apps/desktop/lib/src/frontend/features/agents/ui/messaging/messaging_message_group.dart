@@ -97,6 +97,12 @@ class MessagingMessageGroup extends StatelessWidget {
     final colors = context.licoColors;
     final strings = LicoStrings.of(context);
     final isAssistant = participantRole.trim().toLowerCase() == 'assistant';
+    final resolvedHeaderRuntime = _resolveGroupRuntimePrettyPrint(
+      strings: strings,
+      target: participantTarget,
+      messages: messages,
+      fallbackProfile: runtimeProfile,
+    );
     final bubbleGlowKey = authorIsUser
         ? ''
         : messagingAgentBubbleGlowKey(participantTarget ?? target);
@@ -159,23 +165,18 @@ class MessagingMessageGroup extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     _MessagingAgentBadge(participantRole: participantRole),
-                    if (!isAssistant && runtimeProfile?.hasDetails == true) ...[
-                      const SizedBox(width: 8),
+                    if (resolvedHeaderRuntime.modelLabel.isNotEmpty ||
+                        resolvedHeaderRuntime.effortLabel.isNotEmpty) ...[
+                      const SizedBox(width: 6),
                       Flexible(
-                        child: Text(
-                          _runtimeProfileLabel(
-                            strings,
-                            participantTarget,
-                            runtimeProfile!,
+                        child: _MessagingRuntimeModelCapsule(
+                          key: Key(
+                            isAssistant
+                                ? 'messaging-assistant-runtime-capsule'
+                                : 'messaging-subagent-runtime-profile',
                           ),
-                          key: const Key('messaging-subagent-runtime-profile'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: colors.textMuted,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                          ),
+                          modelLabel: resolvedHeaderRuntime.modelLabel,
+                          effortLabel: resolvedHeaderRuntime.effortLabel,
                         ),
                       ),
                     ],
@@ -223,26 +224,55 @@ class MessagingMessageGroup extends StatelessWidget {
         : avatar;
   }
 
-  String _runtimeProfileLabel(
-    LicoStrings strings,
-    TargetCandidate? target,
-    AgentParticipantRuntimeProfile profile,
-  ) {
-    final model = profile.model.trim();
-    final effort = profile.reasoningEffort.trim();
-    final labels = <String>[];
-    if (model.isNotEmpty) {
-      labels.add(
-        target == null
-            ? model
-            : agentOrchestrationModelDisplayName(target, model),
-      );
+  ({String modelLabel, String effortLabel}) _resolveGroupRuntimePrettyPrint({
+    required LicoStrings strings,
+    required TargetCandidate? target,
+    required List<AgentConversationMessage> messages,
+    required AgentParticipantRuntimeProfile? fallbackProfile,
+  }) {
+    var rawModel = '';
+    var rawEffort = '';
+    for (var index = messages.length - 1; index >= 0; index--) {
+      final msg = messages[index];
+      if (rawModel.isEmpty && msg.runtimeModel.trim().isNotEmpty) {
+        rawModel = msg.runtimeModel.trim();
+      }
+      if (rawEffort.isEmpty && msg.runtimeReasoningEffort.trim().isNotEmpty) {
+        rawEffort = msg.runtimeReasoningEffort.trim();
+      }
+      if (rawModel.isNotEmpty && rawEffort.isNotEmpty) break;
     }
-    if (effort.isNotEmpty) {
-      labels.add(strings.reasoningEffortOptionLabel(effort, effort));
+    if (rawModel.isEmpty && fallbackProfile != null) {
+      rawModel = fallbackProfile.model.trim();
     }
-    return labels.join(' · ');
+    if (rawEffort.isEmpty && fallbackProfile != null) {
+      rawEffort = fallbackProfile.reasoningEffort.trim();
+    }
+    return prettyPrintPersistedModelAndEffort(
+      target: target,
+      rawModel: rawModel,
+      rawEffort: rawEffort,
+      formatEffort: strings.reasoningEffortOptionLabel,
+    );
   }
+}
+
+String formatMessagingHoverConversationId(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty || trimmed == 'lico-group-default') {
+    return '';
+  }
+  if (trimmed.startsWith('prism-')) {
+    final hash = trimmed.substring(6);
+    if (hash.length > 10) {
+      return 'prism-${hash.substring(0, 10)}…';
+    }
+    return trimmed;
+  }
+  if (trimmed.length > 20) {
+    return '${trimmed.substring(0, 14)}…';
+  }
+  return trimmed;
 }
 
 class _MessagingGroupMessageRow extends StatefulWidget {
@@ -376,8 +406,11 @@ class _MessagingGroupMessageRowState extends State<_MessagingGroupMessageRow> {
         : MaterialLocalizations.of(
             context,
           ).formatTimeOfDay(TimeOfDay.fromDateTime(messageTime));
-    final conversationId = widget.conversationId.trim();
-    final showMeta = timestampLabel != null || conversationId.isNotEmpty;
+    final rawConversationId = widget.conversationId.trim();
+    final displayConversationId = formatMessagingHoverConversationId(
+      rawConversationId,
+    );
+    final showMeta = timestampLabel != null || displayConversationId.isNotEmpty;
     final canCopy =
         widget.onCopyText != null && widget.message.text.trim().isNotEmpty;
     if (!showMeta && !canCopy && widget.authorIsUser) {
@@ -419,13 +452,13 @@ class _MessagingGroupMessageRowState extends State<_MessagingGroupMessageRow> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  if (conversationId.isNotEmpty) ...[
+                  if (displayConversationId.isNotEmpty) ...[
                     Flexible(
                       child: Tooltip(
-                        message: conversationId,
+                        message: rawConversationId,
                         waitDuration: LicoMotion.tooltipWait,
                         child: Text(
-                          conversationId,
+                          displayConversationId,
                           key: const Key(
                             'messaging-message-hover-conversation-id',
                           ),
@@ -767,6 +800,47 @@ class _MessagingAgentBadge extends StatelessWidget {
           fontSize: 10,
           fontWeight: FontWeight.w600,
           letterSpacing: 0.6,
+          height: 1.1,
+        ),
+      ),
+    );
+  }
+}
+
+class _MessagingRuntimeModelCapsule extends StatelessWidget {
+  const _MessagingRuntimeModelCapsule({
+    super.key,
+    required this.modelLabel,
+    required this.effortLabel,
+  });
+
+  final String modelLabel;
+  final String effortLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.licoColors;
+    final label = [
+      if (modelLabel.isNotEmpty) modelLabel,
+      if (effortLabel.isNotEmpty) effortLabel,
+    ].join(' · ');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+      decoration: continuousHairlineDecoration(
+        borderRadius: BorderRadius.circular(4),
+        stroke: colors.isDark
+            ? const Color(0x1AFFFFFF)
+            : colors.line.withAlpha(110),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: colors.textMuted,
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.2,
           height: 1.1,
         ),
       ),

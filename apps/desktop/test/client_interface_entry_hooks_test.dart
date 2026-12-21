@@ -315,7 +315,7 @@ void main() {
     await _until(
       () => agentService.cliCalls.any(
         (call) =>
-            call.length == 2 && call[0] == 'devices' && call[1] == 'status',
+            call.length == 2 && call[0] == 'network' && call[1] == 'status',
       ),
     );
   });
@@ -435,7 +435,10 @@ final class _PriorityUsageAgentService extends FakeAgentService {
 
   @override
   Future<Map<String, dynamic>> runCli(List<String> args) {
-    if (args.length >= 2 && args[0] == 'agent-usage') {
+    if (args.length >= 3 &&
+        args[0] == 'statistics' &&
+        args[1] == 'token' &&
+        args[2] == 'usage') {
       usageBackgrounds.add(currentRpcPriorityToken()?.background ?? true);
     }
     return super.runCli(args);

@@ -34,19 +34,23 @@ final class NativePluginWindowHostPort implements PluginWindowHostPort {
   final StreamController<List<PluginWindowManifest>> _catalogController =
       StreamController<List<PluginWindowManifest>>.broadcast();
   List<PluginWindowManifest> _latestCatalog = const [];
-  bool _catalogRequested = false;
+  bool _catalogLoaded = false;
+  bool _refreshInFlight = false;
   bool _disposed = false;
+
+  static const List<Duration> _transportRetryDelays = <Duration>[
+    Duration(milliseconds: 500),
+    Duration(milliseconds: 1500),
+    Duration(milliseconds: 3000),
+  ];
 
   @override
   Stream<List<PluginWindowManifest>> watchCatalog() {
-    if (!_catalogRequested) {
-      _catalogRequested = true;
-      if (!_skipInitialRefresh) {
-        unawaited(_refreshCatalog());
-      }
+    if (!_catalogLoaded && !_refreshInFlight && !_skipInitialRefresh) {
+      unawaited(_refreshCatalog());
     }
     return Stream<List<PluginWindowManifest>>.multi((controller) {
-      if (_latestCatalog.isNotEmpty || _catalogRequested) {
+      if (_latestCatalog.isNotEmpty || _catalogLoaded || _refreshInFlight) {
         // Emit asynchronously so Frame 1 never blocks on subprocesses.
         scheduleMicrotask(() {
           if (!controller.isClosed && !_disposed) {
@@ -71,23 +75,46 @@ final class NativePluginWindowHostPort implements PluginWindowHostPort {
   );
 
   Future<void> _refreshCatalog() async {
+    if (_refreshInFlight || _disposed) return;
+    _refreshInFlight = true;
     try {
-      final root = await _dataRoot();
-      final response = await _executor.execute([
-        'extension-host',
-        'ui-catalog',
-        root,
-      ]);
-      final catalog = _parseCatalog(response);
-      if (_disposed) return;
-      _latestCatalog = List<PluginWindowManifest>.unmodifiable(catalog);
-      _catalogController.add(_latestCatalog);
-    } on Object {
-      // Degrade cleanly to an empty catalog when the CLI binary is absent
-      // or the extension host has no installed UI plugins.
-      if (_disposed) return;
-      _latestCatalog = const <PluginWindowManifest>[];
-      _catalogController.add(_latestCatalog);
+      for (var attempt = 0; ; attempt++) {
+        if (_disposed) return;
+        try {
+          final root = await _dataRoot();
+          final response = await _executor.execute([
+            'extensions',
+            'ui',
+            'catalog',
+            root,
+          ]);
+          final catalog = _parseCatalog(response);
+          if (_disposed) return;
+          _catalogLoaded = true;
+          _latestCatalog = List<PluginWindowManifest>.unmodifiable(catalog);
+          _catalogController.add(_latestCatalog);
+          return;
+        } on LicoClientRpcException {
+          if (_disposed) return;
+          if (attempt < _transportRetryDelays.length) {
+            await Future<void>.delayed(_transportRetryDelays[attempt]);
+            continue;
+          }
+          _latestCatalog = const <PluginWindowManifest>[];
+          _catalogController.add(_latestCatalog);
+          return;
+        } on Object {
+          // Degrade cleanly to an empty catalog when the CLI binary is absent
+          // or the extension host has no installed UI plugins.
+          if (_disposed) return;
+          _catalogLoaded = true;
+          _latestCatalog = const <PluginWindowManifest>[];
+          _catalogController.add(_latestCatalog);
+          return;
+        }
+      }
+    } finally {
+      _refreshInFlight = false;
     }
   }
 
@@ -171,7 +198,7 @@ final class _NativePluginWindowSession implements PluginWindowSession {
 
   @override
   Future<void> reload() =>
-      _runAndApply((root) => ['extension-host', 'ui-open', root, pluginId]);
+      _runAndApply((root) => ['extensions', 'ui', 'open', root, pluginId]);
 
   @override
   Future<void> dispatchAction(
@@ -180,8 +207,9 @@ final class _NativePluginWindowSession implements PluginWindowSession {
     Map<String, Object?> values = const {},
   }) => _runAndApply(
     (root) => [
-      'extension-host',
-      'ui-action',
+      'extensions',
+      'ui',
+      'action',
       root,
       pluginId,
       '--action',
@@ -206,7 +234,8 @@ final class _NativePluginWindowSession implements PluginWindowSession {
     try {
       final root = await _dataRoot();
       final response = await _executor.execute([
-        'extension-host',
+        'extensions',
+        'ui',
         'permission-decide',
         root,
         pluginId,

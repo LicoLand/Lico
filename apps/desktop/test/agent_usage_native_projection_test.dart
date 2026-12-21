@@ -257,7 +257,7 @@ void main() {
         agentService: runner,
       );
       expect(calls, [
-        ['model-registry', 'refresh'],
+        ['statistics', 'models', 'refresh', '--json'],
       ]);
       expect(result.ok, isTrue);
       expect(result.revision, 'registry-fixture-2');

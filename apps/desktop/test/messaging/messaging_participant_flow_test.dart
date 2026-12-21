@@ -581,7 +581,7 @@ void main() {
       expect(find.text('ASSISTANT'), findsOneWidget);
       expect(find.text('SUBAGENT'), findsOneWidget);
       expect(find.byType(AgentBrandIcon), findsNWidgets(2));
-      expect(find.text('worker-model · High'), findsOneWidget);
+      expect(find.text('Worker Model · High'), findsOneWidget);
 
       // Agent-side bubbles share one edge-lit veil: light on the rim, never
       // a solid accentSurface fill.

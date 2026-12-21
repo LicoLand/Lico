@@ -82,7 +82,7 @@ void main() {
         expect(result.raw['output'], contains(receipt));
         expect(result.sessionId, isNotEmpty);
         expect(sandbox.starts, [
-          ['serve', '--stdio'],
+          ['conversation', 'serve', '--stdio'],
         ]);
       },
       timeout: const Timeout(Duration(minutes: 3)),
@@ -126,7 +126,7 @@ void main() {
         containsPair('turns', isEmpty),
       );
       expect(sandbox.starts, [
-        ['serve', '--stdio'],
+        ['conversation', 'serve', '--stdio'],
       ]);
       expect(await sandbox.defaultHome.exists(), isFalse);
     },
@@ -279,8 +279,8 @@ void main() {
         contents,
       );
       expect(sandbox.starts, [
-        ['serve', '--stdio', '--exclusive-data-home'],
-        ['serve', '--stdio', '--exclusive-data-home'],
+        ['conversation', 'serve', '--stdio', '--exclusive-data-home'],
+        ['conversation', 'serve', '--stdio', '--exclusive-data-home'],
       ]);
       expect(await sandbox.home.exists(), isFalse);
     },

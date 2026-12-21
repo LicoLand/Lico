@@ -20,7 +20,11 @@ final class OptionalCollaborationService
 
   @override
   Future<OptionalCollaborationRuntimeState> status() async {
-    final output = await _runner.runCli(const ['collaboration', 'status']);
+    final output = await _runner.runCli(const [
+      'extensions',
+      'collaboration',
+      'status',
+    ]);
     return OptionalCollaborationRuntimeState.fromJson(output);
   }
 
@@ -29,6 +33,7 @@ final class OptionalCollaborationService
     required bool confirmed,
   }) async {
     final output = await _runner.runCli([
+      'extensions',
       'collaboration',
       'enable',
       '--request-origin',
@@ -49,6 +54,7 @@ final class OptionalCollaborationService
     required bool confirmed,
   }) async {
     final output = await _runner.runCli([
+      'extensions',
       'collaboration',
       'runner-trust',
       'import',
@@ -78,6 +84,7 @@ final class OptionalCollaborationService
     required bool confirmed,
   }) async {
     final output = await _runner.runCli([
+      'extensions',
       'collaboration',
       'runner-trust',
       'remove',
@@ -107,6 +114,7 @@ final class OptionalCollaborationService
       throw const FormatException('optional_collaboration_git_commit_invalid');
     }
     final args = <String>[
+      'extensions',
       'collaboration',
       'install',
       'plan',
@@ -131,6 +139,7 @@ final class OptionalCollaborationService
     required bool confirmed,
   }) async {
     final output = await _runner.runCli([
+      'extensions',
       'collaboration',
       'install',
       'apply',
@@ -152,6 +161,7 @@ final class OptionalCollaborationService
     required bool confirmed,
   }) async {
     final output = await _runner.runCli([
+      'extensions',
       'collaboration',
       'install',
       'cancel',
@@ -173,6 +183,7 @@ final class OptionalCollaborationService
   @override
   Future<OptionalCollaborationWorkflowCatalog> loadWorkflowCatalog() async {
     final output = await _runner.runCli(const [
+      'extensions',
       'collaboration',
       'workflow',
       'catalog',
@@ -186,6 +197,7 @@ final class OptionalCollaborationService
     required String destination,
   }) async {
     final output = await _runner.runCli([
+      'extensions',
       'collaboration',
       'workflow',
       'local-deployment',
@@ -209,6 +221,7 @@ final class OptionalCollaborationService
   }) async {
     _requireKind(plan, OptionalCollaborationWorkflowKind.localDeployment);
     final output = await _runner.runCli([
+      'extensions',
       'collaboration',
       'workflow',
       'local-deployment',
@@ -235,6 +248,7 @@ final class OptionalCollaborationService
     required List<OptionalCollaborationAgentDestination> agentDestinations,
   }) async {
     final output = await _runner.runCli([
+      'extensions',
       'collaboration',
       'workflow',
       'mcp-install',
@@ -260,6 +274,7 @@ final class OptionalCollaborationService
   }) async {
     _requireKind(plan, OptionalCollaborationWorkflowKind.mcpInstall);
     final output = await _runner.runCli([
+      'extensions',
       'collaboration',
       'workflow',
       'mcp-install',
@@ -288,6 +303,7 @@ final class OptionalCollaborationService
     required bool confirmed,
   }) async {
     final output = await _runner.runCli([
+      'extensions',
       'collaboration',
       'workflow',
       'cancel',
@@ -304,6 +320,7 @@ final class OptionalCollaborationService
   @override
   Future<List<OptionalLocalServerState>> loadLocalServerStatus() async {
     final output = await _runner.runCli(const [
+      'extensions',
       'collaboration',
       'local-server',
       'status',
@@ -317,6 +334,7 @@ final class OptionalCollaborationService
     required bool confirmed,
   }) async {
     final output = await _runner.runCli([
+      'extensions',
       'collaboration',
       'local-server',
       'start',
@@ -339,6 +357,7 @@ final class OptionalCollaborationService
     required bool confirmed,
   }) async {
     final output = await _runner.runCli([
+      'extensions',
       'collaboration',
       'local-server',
       'stop',
@@ -362,6 +381,7 @@ final class OptionalCollaborationService
     required bool confirmed,
   }) async {
     final output = await _runner.runCli([
+      'extensions',
       'collaboration',
       'local-server',
       'uninstall',
@@ -382,6 +402,7 @@ final class OptionalCollaborationService
     required bool confirmed,
   }) async {
     final output = await _runner.runCli([
+      'extensions',
       'collaboration',
       'disable',
       '--request-origin',
@@ -398,6 +419,7 @@ final class OptionalCollaborationService
     required bool confirmed,
   }) async {
     final output = await _runner.runCli([
+      'extensions',
       'collaboration',
       'uninstall',
       '--request-origin',

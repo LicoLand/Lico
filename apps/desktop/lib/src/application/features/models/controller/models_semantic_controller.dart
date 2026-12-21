@@ -175,13 +175,7 @@ final class ModelsSemanticController extends ApplicationStateOwner {
             .whereType<String>()
             .toSet();
         final result = await _runner.runCliWithStdin(
-          const [
-            'llm-gateway',
-            'credentials',
-            'create',
-            '--stdin-json',
-            'true',
-          ],
+          const ['gateway', 'credentials', 'create', '--stdin-json', 'true'],
           jsonEncode({
             'provider': normalizedProvider,
             'label': normalizedLabel,
@@ -237,7 +231,7 @@ final class ModelsSemanticController extends ApplicationStateOwner {
         if (label != null) update['label'] = label.trim();
         if (extendDays != null) update['extendDays'] = extendDays;
         final result = await _runner.runCliWithStdin([
-          'llm-gateway',
+          'gateway',
           'credentials',
           'update',
           id,
@@ -255,7 +249,7 @@ final class ModelsSemanticController extends ApplicationStateOwner {
       _execute(
         () async {
           final result = await _runner.runCli([
-            'llm-gateway',
+            'gateway',
             'credentials',
             'delete',
             credentialId,

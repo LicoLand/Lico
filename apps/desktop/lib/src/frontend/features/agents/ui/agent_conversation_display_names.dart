@@ -35,7 +35,7 @@ String agentConversationTargetCompactDisplayName(TargetCandidate target) {
     'hermes' || 'hermes-agent' => 'Hermes',
     'kilo' || 'kilo-code' => 'Kilo',
     'kimi-code' => 'Kimi Code',
-    'grok' || 'xai-grok' => 'Grok',
+    'grok' || 'grok-build' || 'xai-grok' => 'Grok Build',
     'command-code' || 'cmdc' => 'Command Code',
 
     'lico' || 'lico-agent' => 'Lico',

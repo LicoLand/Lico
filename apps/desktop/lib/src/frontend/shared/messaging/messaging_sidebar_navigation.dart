@@ -11,6 +11,7 @@ import 'package:licoup/src/frontend/shared/client_platform_ports.dart';
 import 'package:licoup/src/frontend/shared/dashboard_feature_order_store.dart';
 import 'package:licoup/src/frontend/shared/settings_section_catalog.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/layout/layout_chrome_features.dart';
 import 'package:licoup/src/frontend/layout/layout_chrome_port.dart';
 import 'package:licoup/src/frontend/layout/layout_palette.dart';
 import 'package:licoup/src/frontend/layout/layout_scope.dart';
@@ -808,7 +809,7 @@ final class _MessagingFeatureSidebarListState
       ],
       builder: (context) {
         final modelsPane = messagingCommunicationModelsPaneIndex(scopedState);
-        return ReorderableListView(
+        final list = ReorderableListView(
           key: const Key('messaging-sidebar-feature-list'),
           buildDefaultDragHandles: false,
           proxyDecorator: (child, index, animation) => LayoutPaletteScope(
@@ -849,6 +850,54 @@ final class _MessagingFeatureSidebarListState
                 ),
               ),
           ],
+        );
+        final features = LayoutChromeFeaturesScope.maybeOf(context);
+        final pluginListenable = features?.pluginWindows;
+        if (features == null || pluginListenable == null) {
+          return list;
+        }
+        return ValueListenableBuilder<List<LayoutPluginWindowSummary>>(
+          valueListenable: pluginListenable,
+          builder: (context, plugins, _) {
+            if (plugins.isEmpty) return list;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: list),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: LicoContentSpacing.compact,
+                  ),
+                  child: Divider(
+                    height: 1,
+                    thickness: MessagingDesktopMetrics.hairline,
+                    color: context.layoutPalette.line,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    LicoContentSpacing.compact,
+                    LicoContentSpacing.compact,
+                    LicoContentSpacing.compact,
+                    LicoContentSpacing.item,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final plugin in plugins)
+                        MessagingSidebarIndexRow(
+                          key: Key('plugin-nav-${plugin.id}'),
+                          icon: Icons.extension_outlined,
+                          label: plugin.name,
+                          selected: false,
+                          onTap: () => features.openPluginWindow(plugin.id),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
         );
       },
     );

@@ -19,6 +19,7 @@ class ClientUpdateService implements ClientUpdateGateway {
     String dataRoot = '',
   }) async {
     final args = [
+      'system',
       'update',
       'status',
       '--source',
@@ -47,6 +48,7 @@ class ClientUpdateService implements ClientUpdateGateway {
   }) async {
     final github = source.trim() == 'github';
     final args = [
+      'system',
       'update',
       'check',
       '--source',
@@ -83,6 +85,7 @@ class ClientUpdateService implements ClientUpdateGateway {
   }) async {
     final github = source.trim() == 'github';
     final args = [
+      'system',
       'update',
       'download',
       '--source',
@@ -118,6 +121,7 @@ class ClientUpdateService implements ClientUpdateGateway {
   }) async {
     final github = source.trim() == 'github';
     final args = [
+      'system',
       'update',
       'verify',
       '--source',
@@ -159,6 +163,7 @@ class ClientUpdateService implements ClientUpdateGateway {
   }) async {
     final github = source.trim() == 'github';
     final args = [
+      'system',
       'update',
       'apply',
       '--source',

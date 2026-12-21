@@ -21,7 +21,7 @@ void main() {
     addTearDown(subscription.cancel);
 
     await source.refresh(trace: trace);
-    expect(runner.calls.single, const ['autostart', 'status']);
+    expect(runner.calls.single, const ['system', 'autostart', 'status']);
     expect(source.current.phase, SettingsAutostartPhase.ready);
     expect(source.current.result, SettingsAutostartResult.none);
     expect(updates.last.trace, trace);
@@ -33,6 +33,7 @@ void main() {
       trace: trace,
     );
     expect(runner.calls.last, const [
+      'system',
       'autostart',
       'set',
       '--component',
@@ -51,6 +52,7 @@ void main() {
       trace: trace,
     );
     expect(runner.calls.last, const [
+      'system',
       'autostart',
       'set',
       '--component',
@@ -111,7 +113,7 @@ final class _AutostartRunner extends _RunCliOnly {
   @override
   Future<Map<String, dynamic>> runCli(List<String> args) async {
     calls.add(List<String>.unmodifiable(args));
-    if (args.length >= 2 && args[1] == 'set') {
+    if (args.length >= 3 && args[2] == 'set') {
       final component = _option(args, '--component');
       final enabled = _option(args, '--enabled') == 'true';
       if (component == 'desktop') {

@@ -1412,7 +1412,7 @@ void main() {
         const Key('canonical-group-assistant-model-readout'),
       );
       expect(readout, findsOneWidget);
-      expect(find.text('gpt-5.4'), findsOneWidget);
+      expect(find.text('GPT-5.4'), findsOneWidget);
       expect(find.text('High'), findsOneWidget);
       expect(
         tester.getRect(readout).right,

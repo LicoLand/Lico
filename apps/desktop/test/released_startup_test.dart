@@ -58,7 +58,7 @@ void main() {
         );
         expect(panel.selectedConversationId, isEmpty);
         expect(sandbox.starts, [
-          ['serve', '--stdio'],
+          ['conversation', 'serve', '--stdio'],
         ]);
       },
       skip: MacosStartupSandbox.skip,

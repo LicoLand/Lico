@@ -55,8 +55,9 @@ void main() {
       );
 
       expect(runner.commands, [
-        ['collaboration', 'status'],
+        ['extensions', 'collaboration', 'status'],
         [
+          'extensions',
           'collaboration',
           'enable',
           '--request-origin',
@@ -65,6 +66,7 @@ void main() {
           'true',
         ],
         [
+          'extensions',
           'collaboration',
           'runner-trust',
           'import',
@@ -84,6 +86,7 @@ void main() {
           'true',
         ],
         [
+          'extensions',
           'collaboration',
           'install',
           'plan',
@@ -99,6 +102,7 @@ void main() {
           'plugin',
         ],
         [
+          'extensions',
           'collaboration',
           'install',
           'cancel',
@@ -112,6 +116,7 @@ void main() {
           'true',
         ],
         [
+          'extensions',
           'collaboration',
           'install',
           'apply',
@@ -124,8 +129,9 @@ void main() {
           '--confirmed',
           'true',
         ],
-        ['collaboration', 'workflow', 'catalog'],
+        ['extensions', 'collaboration', 'workflow', 'catalog'],
         [
+          'extensions',
           'collaboration',
           'disable',
           '--request-origin',
@@ -134,6 +140,7 @@ void main() {
           'true',
         ],
         [
+          'extensions',
           'collaboration',
           'uninstall',
           '--request-origin',
@@ -144,6 +151,7 @@ void main() {
           'true',
         ],
         [
+          'extensions',
           'collaboration',
           'runner-trust',
           'remove',
@@ -189,15 +197,17 @@ final class _RecordingRunner implements AgentCommandRunner {
   Future<Map<String, dynamic>> runCli(List<String> args) async {
     commands.add(List.unmodifiable(args));
     final command = args.join(' ');
-    if (command == 'collaboration status') return _statusJson();
-    if (command.startsWith('collaboration enable')) {
+    if (command == 'extensions collaboration status') return _statusJson();
+    if (command.startsWith('extensions collaboration enable')) {
       return _mutationJson('enabled', enabled: true, installed: false);
     }
-    if (command.startsWith('collaboration runner-trust import')) {
+    if (command.startsWith('extensions collaboration runner-trust import')) {
       return _trustMutationJson('runner-trust-imported');
     }
-    if (command.startsWith('collaboration install plan')) return _planJson();
-    if (command.startsWith('collaboration install cancel')) {
+    if (command.startsWith('extensions collaboration install plan')) {
+      return _planJson();
+    }
+    if (command.startsWith('extensions collaboration install cancel')) {
       return {
         'ok': true,
         'status': 'cancelled',
@@ -207,7 +217,7 @@ final class _RecordingRunner implements AgentCommandRunner {
         'cleanupPending': false,
       };
     }
-    if (command.startsWith('collaboration install apply')) {
+    if (command.startsWith('extensions collaboration install apply')) {
       return _mutationJson(
         'installed',
         enabled: true,
@@ -215,14 +225,16 @@ final class _RecordingRunner implements AgentCommandRunner {
         plugin: _pluginJson(),
       );
     }
-    if (command == 'collaboration workflow catalog') return _catalogJson();
-    if (command.startsWith('collaboration disable')) {
+    if (command == 'extensions collaboration workflow catalog') {
+      return _catalogJson();
+    }
+    if (command.startsWith('extensions collaboration disable')) {
       return _mutationJson('disabled', enabled: false, installed: true);
     }
-    if (command.startsWith('collaboration uninstall')) {
+    if (command.startsWith('extensions collaboration uninstall')) {
       return _mutationJson('uninstalled', enabled: false, installed: false);
     }
-    if (command.startsWith('collaboration runner-trust remove')) {
+    if (command.startsWith('extensions collaboration runner-trust remove')) {
       return _trustMutationJson('runner-trust-removed');
     }
     throw StateError('unexpected_test_command');

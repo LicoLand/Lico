@@ -54,6 +54,11 @@ class AgentConversationMessage {
     this.cardTitle = '',
     this.cardSubtitle = '',
     this.workcard,
+    this.workcardReasoningEffort = '',
+    this.workcardPermissionMode = '',
+    this.runtimeModel = '',
+    this.runtimeReasoningEffort = '',
+    this.runtimePermissionMode = '',
     this.prismRunId,
     this.collapsed = true,
     this.providerSummary = false,
@@ -86,6 +91,11 @@ class AgentConversationMessage {
   final String cardTitle;
   final String cardSubtitle;
   final ({String model, RoomWorkStatus status})? workcard;
+  final String workcardReasoningEffort;
+  final String workcardPermissionMode;
+  final String runtimeModel;
+  final String runtimeReasoningEffort;
+  final String runtimePermissionMode;
 
   /// Stable Prism run identity carried by a dynamic-room workcard. It survives
   /// the pending summon to settled specialist-turn handoff, so expansion state
@@ -197,6 +207,11 @@ class AgentConversationMessage {
       cardTitle: cardTitle,
       cardSubtitle: cardSubtitle,
       workcard: workcard,
+      workcardReasoningEffort: workcardReasoningEffort,
+      workcardPermissionMode: workcardPermissionMode,
+      runtimeModel: runtimeModel,
+      runtimeReasoningEffort: runtimeReasoningEffort,
+      runtimePermissionMode: runtimePermissionMode,
       prismRunId: prismRunId,
       collapsed: collapsed,
       providerSummary: providerSummary,
@@ -231,6 +246,11 @@ class AgentConversationMessage {
       cardTitle: cardTitle,
       cardSubtitle: cardSubtitle,
       workcard: workcard,
+      workcardReasoningEffort: workcardReasoningEffort,
+      workcardPermissionMode: workcardPermissionMode,
+      runtimeModel: runtimeModel,
+      runtimeReasoningEffort: runtimeReasoningEffort,
+      runtimePermissionMode: runtimePermissionMode,
       prismRunId: prismRunId,
       collapsed: collapsed,
       providerSummary: providerSummary,

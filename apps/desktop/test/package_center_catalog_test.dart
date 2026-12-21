@@ -118,7 +118,7 @@ void main() {
       await controller.refresh();
 
       expect(runner.calls, [
-        ['package', 'catalog', '/tmp/synthetic-data-home'],
+        ['extensions', 'package', 'catalog', '/tmp/synthetic-data-home'],
       ]);
       expect(controller.loaded, isTrue);
       expect(controller.packages.map((item) => item.packageId), [
@@ -177,6 +177,7 @@ void main() {
     );
     expect(runner.calls, [
       [
+        'extensions',
         'package',
         'install-plan',
         '/tmp/synthetic-data-home',
@@ -184,6 +185,7 @@ void main() {
         '/tmp/synthetic-acp-bridge.licopkg',
       ],
       [
+        'extensions',
         'package',
         'install-confirm',
         '/tmp/synthetic-data-home',
@@ -193,6 +195,7 @@ void main() {
         'sha256:plan',
       ],
       [
+        'extensions',
         'package',
         'install-apply',
         '/tmp/synthetic-data-home',
@@ -201,7 +204,7 @@ void main() {
         '--confirmation',
         'sha256:confirmation',
       ],
-      ['package', 'catalog', '/tmp/synthetic-data-home'],
+      ['extensions', 'package', 'catalog', '/tmp/synthetic-data-home'],
     ]);
     expect(controller.factsFor('acp-bridge')!.installed, isTrue);
   });
@@ -228,6 +231,7 @@ void main() {
       );
       expect(runner.calls, [
         [
+          'extensions',
           'package',
           'resource-select',
           '/tmp/synthetic-data-home',
@@ -301,6 +305,7 @@ void main() {
       // Nothing was applied, and the catalogue is still readable.
       expect(runner.calls, [
         [
+          'extensions',
           'package',
           'install-plan',
           '/tmp/synthetic-data-home',
@@ -336,6 +341,7 @@ void main() {
       isTrue,
     );
     expect(runner.calls.first, [
+      'extensions',
       'package',
       'disable',
       '/tmp/synthetic-data-home',
@@ -415,8 +421,8 @@ final class _PackageRunner implements AgentCommandRunner {
   @override
   Future<Map<String, dynamic>> runCli(List<String> args) async {
     calls.add(List.unmodifiable(args));
-    if (args.length >= 2 && args[0] == 'package') {
-      switch (args[1]) {
+    if (args.length >= 3 && args[0] == 'extensions' && args[1] == 'package') {
+      switch (args[2]) {
         case 'catalog':
           return catalog;
         case 'install-plan':

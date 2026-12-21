@@ -235,9 +235,9 @@ void main() {
 
       await controller.install('antigravity');
       expect(runner.calls, [
-        ['adapter', 'catalog'],
-        ['adapter', 'antigravity', 'install'],
-        ['adapter', 'catalog'],
+        ['targets', 'adapter', 'catalog'],
+        ['targets', 'adapter', 'antigravity', 'install'],
+        ['targets', 'adapter', 'catalog'],
       ]);
       expect(controller.adapters.single.installationState, 'installed');
       expect(
@@ -263,7 +263,7 @@ void main() {
       await controller.uninstall('antigravity');
 
       expect(runner.calls, [
-        ['adapter', 'catalog'],
+        ['targets', 'adapter', 'catalog'],
       ]);
       expect(updates.last.errorCode, 'adapter_plugin_action_not_declared');
     },
@@ -283,8 +283,8 @@ void main() {
     await controller.install('antigravity');
 
     expect(runner.calls, [
-      ['adapter', 'catalog'],
-      ['adapter', 'antigravity', 'install'],
+      ['targets', 'adapter', 'catalog'],
+      ['targets', 'adapter', 'antigravity', 'install'],
     ]);
     expect(controller.adapters.single.installationState, 'not-installed');
     expect(updates.last.errorCode, 'adapter_plugin_install_failed');
@@ -316,7 +316,7 @@ final class _AdapterRunner implements AgentCommandRunner {
   @override
   Future<Map<String, dynamic>> runCli(List<String> args) async {
     calls.add(List.of(args));
-    if (args case ['adapter', 'catalog']) {
+    if (args case ['targets', 'adapter', 'catalog']) {
       return {
         'ok': true,
         'schemaVersion': adapterPluginCatalogSchema,
@@ -330,7 +330,7 @@ final class _AdapterRunner implements AgentCommandRunner {
         ],
       };
     }
-    if (args case ['adapter', 'antigravity', 'install']) {
+    if (args case ['targets', 'adapter', 'antigravity', 'install']) {
       if (installErrorCode case final code?) {
         return {
           'ok': false,

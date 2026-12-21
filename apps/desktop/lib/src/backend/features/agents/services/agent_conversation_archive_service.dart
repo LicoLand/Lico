@@ -11,6 +11,7 @@ class AgentConversationArchiveService {
     String sourceAgentId = '',
   }) {
     return agentService.runCli([
+      'system',
       'snapshots',
       'archive',
       'jobs',
@@ -35,6 +36,7 @@ class AgentConversationArchiveService {
     int maxAttempts = 2,
   }) {
     final args = [
+      'system',
       'snapshots',
       'archive',
       'jobs',
@@ -61,6 +63,7 @@ class AgentConversationArchiveService {
     required String jobId,
   }) {
     return agentService.runCli([
+      'system',
       'snapshots',
       'archive',
       'jobs',
@@ -75,6 +78,7 @@ class AgentConversationArchiveService {
     required String jobId,
   }) {
     return agentService.runCli([
+      'system',
       'snapshots',
       'archive',
       'jobs',
@@ -87,7 +91,13 @@ class AgentConversationArchiveService {
   Future<Map<String, dynamic>> listArchiveJobs({
     required AgentCommandRunner agentService,
   }) {
-    return agentService.runCli(['snapshots', 'archive', 'jobs', 'list']);
+    return agentService.runCli([
+      'system',
+      'snapshots',
+      'archive',
+      'jobs',
+      'list',
+    ]);
   }
 
   Future<Map<String, dynamic>> cancelArchiveJob({
@@ -95,6 +105,7 @@ class AgentConversationArchiveService {
     required String jobId,
   }) {
     return agentService.runCli([
+      'system',
       'snapshots',
       'archive',
       'jobs',
@@ -109,7 +120,7 @@ class AgentConversationArchiveService {
     String jobId = '',
     bool once = false,
   }) {
-    final args = ['snapshots', 'archive', 'jobs', 'drain'];
+    final args = ['system', 'snapshots', 'archive', 'jobs', 'drain'];
     if (jobId.trim().isNotEmpty) {
       args.addAll(['--job-id', jobId.trim()]);
     }
@@ -124,7 +135,7 @@ class AgentConversationArchiveService {
     required String topic,
     String agentId = '',
   }) {
-    final args = ['snapshots', 'collect', '--topic', topic.trim()];
+    final args = ['system', 'snapshots', 'collect', '--topic', topic.trim()];
     if (agentId.trim().isNotEmpty) {
       args.addAll(['--agent', agentId.trim()]);
     }
@@ -135,6 +146,7 @@ class AgentConversationArchiveService {
     required AgentCommandRunner agentService,
   }) async {
     final output = await agentService.runCli([
+      'system',
       'snapshots',
       'collections',
       'list',
@@ -150,7 +162,12 @@ class AgentConversationArchiveService {
   Future<List<Map<String, dynamic>>> listArchiveProfiles({
     required AgentCommandRunner agentService,
   }) async {
-    final output = await agentService.runCli(['snapshots', 'profiles', 'list']);
+    final output = await agentService.runCli([
+      'system',
+      'snapshots',
+      'profiles',
+      'list',
+    ]);
     if (output['ok'] == true && output['profiles'] is List) {
       return (output['profiles'] as List)
           .whereType<Map<String, dynamic>>()
@@ -165,6 +182,7 @@ class AgentConversationArchiveService {
     String trigger = 'manual',
   }) {
     return agentService.runCli([
+      'system',
       'snapshots',
       'archive',
       'run',
@@ -180,6 +198,7 @@ class AgentConversationArchiveService {
     required String profileId,
   }) {
     return agentService.runCli([
+      'system',
       'snapshots',
       'archive',
       'verify',
@@ -193,6 +212,7 @@ class AgentConversationArchiveService {
     required String profileId,
   }) {
     return agentService.runCli([
+      'system',
       'snapshots',
       'archive',
       'report',
@@ -204,7 +224,7 @@ class AgentConversationArchiveService {
   Future<Map<String, dynamic>> getSnapshotRoot({
     required AgentCommandRunner agentService,
   }) {
-    return agentService.runCli(['snapshots', 'root', 'get']);
+    return agentService.runCli(['system', 'snapshots', 'root', 'get']);
   }
 
   Future<Map<String, dynamic>> setSnapshotRoot({
@@ -212,6 +232,7 @@ class AgentConversationArchiveService {
     required String path,
   }) {
     return agentService.runCli([
+      'system',
       'snapshots',
       'root',
       'set',

@@ -16,8 +16,9 @@ final class MacosStartupSandbox {
     p.join(
       _environment['HOME']!,
       PortableDataRoot.homeStateDirectoryName,
-      'client-state',
-      'conversations',
+      'stores',
+      'conversation',
+      'v21',
       'conversations.sqlite3',
     ),
   );

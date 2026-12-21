@@ -117,7 +117,8 @@ final class NativeAgentHubEngine implements AgentHubEnginePort {
     try {
       final id = recipeId.trim();
       final raw = await _invoke([
-        'agent-hub',
+        'targets',
+        'hub',
         'catalog',
         if (id.isNotEmpty) ...['--agent-id', id],
         // Per-Agent lookups are independently scheduled by the read lane.
@@ -194,7 +195,8 @@ final class NativeAgentHubEngine implements AgentHubEnginePort {
     await _ensureDiscovery();
     try {
       final raw = await _invoke([
-        'agent-hub',
+        'targets',
+        'hub',
         'plan',
         '--agent-id',
         recipeId,
@@ -265,7 +267,8 @@ final class NativeAgentHubEngine implements AgentHubEnginePort {
           ? request.version.trim()
           : (_plannedVersions[recipeId] ?? 'latest');
       final raw = await _invoke([
-        'agent-hub',
+        'targets',
+        'hub',
         'apply',
         '--agent-id',
         recipeId,

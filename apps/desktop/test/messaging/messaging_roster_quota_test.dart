@@ -544,7 +544,8 @@ void main() {
         forceRefresh: true,
       );
       expect(runner.lastArgs, [
-        'provider-quota',
+        'statistics',
+        'quota',
         'snapshot',
         '--agent',
         'codex',

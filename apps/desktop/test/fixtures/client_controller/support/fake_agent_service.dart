@@ -19,13 +19,14 @@ class FakeAgentService extends AgentService
     if (args.isNotEmpty) {
       Map<String, dynamic>? result;
       switch (args.first) {
-        case 'agent-usage':
+        case 'statistics'
+            when args.length >= 3 && args[1] == 'token' && args[2] == 'usage':
           result = await handleFakeAgentUsageCli(args);
           break;
         case 'conversations':
           result = await handleFakeAgentConversationCli(args);
           break;
-        case 'snapshots':
+        case 'system' when args.length >= 2 && args[1] == 'snapshots':
           result = await handleFakeAgentArchiveCli(args);
           break;
       }

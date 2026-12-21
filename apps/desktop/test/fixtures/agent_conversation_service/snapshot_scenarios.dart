@@ -33,12 +33,14 @@ void registerAgentConversationArchiveScenarios() {
 
     expect(result['status'], 'materialized');
     expect(captured.single, [
+      'system',
       'snapshots',
       'collect',
       '--topic',
       'codex spark',
       '--agent',
       'codex',
+      '--json',
     ]);
   });
 
@@ -94,6 +96,7 @@ void registerAgentConversationArchiveScenarios() {
       expect(preview['jobId'], 'archive-job-1');
       expect(created['jobId'], 'archive-job-1');
       expect(captured[0], [
+        'system',
         'snapshots',
         'archive',
         'jobs',
@@ -106,8 +109,10 @@ void registerAgentConversationArchiveScenarios() {
         'codex',
         '--path',
         'test-data/example-project',
+        '--json',
       ]);
       expect(captured[1], [
+        'system',
         'snapshots',
         'archive',
         'jobs',
@@ -124,30 +129,37 @@ void registerAgentConversationArchiveScenarios() {
         'sha256:fixture-plan',
         '--max-attempts',
         '2',
+        '--json',
       ]);
       expect(captured[2], [
+        'system',
         'snapshots',
         'archive',
         'jobs',
         'status',
         '--job-id',
         'archive-job-1',
+        '--json',
       ]);
       expect(captured[3], [
+        'system',
         'snapshots',
         'archive',
         'jobs',
         'events',
         '--job-id',
         'archive-job-1',
+        '--json',
       ]);
       expect(captured[4], [
+        'system',
         'snapshots',
         'archive',
         'jobs',
         'drain',
         '--job-id',
         'archive-job-1',
+        '--json',
       ]);
     },
   );
@@ -157,7 +169,7 @@ void registerAgentConversationArchiveScenarios() {
     final agentService = AgentService(
       runCliExecutable: (executable, args, env) async {
         captured.add(List<String>.from(args));
-        if (args.length >= 3 && args[1] == 'collections') {
+        if (args.length >= 3 && args[2] == 'collections') {
           return ProcessResult(
             0,
             0,
@@ -170,7 +182,7 @@ void registerAgentConversationArchiveScenarios() {
             '',
           );
         }
-        if (args.length >= 3 && args[1] == 'profiles') {
+        if (args.length >= 3 && args[2] == 'profiles') {
           return ProcessResult(
             0,
             0,
@@ -220,17 +232,26 @@ void registerAgentConversationArchiveScenarios() {
 
     expect(collections.single['topicKey'], 'codex-spark');
     expect(profiles.single['profileId'], 'licoup');
-    expect(captured[0], ['snapshots', 'root', 'get']);
+    expect(captured[0], ['system', 'snapshots', 'root', 'get', '--json']);
     expect(captured[1], [
+      'system',
       'snapshots',
       'root',
       'set',
       '--path',
       'test-data/archive',
+      '--json',
     ]);
-    expect(captured[2], ['snapshots', 'collections', 'list']);
-    expect(captured[3], ['snapshots', 'profiles', 'list']);
+    expect(captured[2], [
+      'system',
+      'snapshots',
+      'collections',
+      'list',
+      '--json',
+    ]);
+    expect(captured[3], ['system', 'snapshots', 'profiles', 'list', '--json']);
     expect(captured[4], [
+      'system',
       'snapshots',
       'archive',
       'run',
@@ -238,20 +259,25 @@ void registerAgentConversationArchiveScenarios() {
       'licoup',
       '--trigger',
       'agent',
+      '--json',
     ]);
     expect(captured[5], [
+      'system',
       'snapshots',
       'archive',
       'verify',
       '--profile',
       'licoup',
+      '--json',
     ]);
     expect(captured[6], [
+      'system',
       'snapshots',
       'archive',
       'report',
       '--profile',
       'licoup',
+      '--json',
     ]);
   });
 }

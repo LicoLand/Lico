@@ -26,7 +26,6 @@ class NativeCommandActions {
     'openclaw',
     'claude-code',
     'codex',
-    'code',
     'antigravity',
     'opencode',
     'copilot',
@@ -42,14 +41,14 @@ class NativeCommandActions {
   ];
 
   Future<List<Map<String, dynamic>>> listSnapshots({String target = ''}) async {
-    final arguments = ['snapshots', 'list'];
+    final arguments = ['system', 'snapshots', 'list'];
     _appendOptionalArgument(arguments, '--target', target);
     final output = await _commandExecutor.execute(arguments);
     return _listFromOutput(output, 'snapshots');
   }
 
   Future<List<Map<String, dynamic>>> listPairings({String agent = ''}) async {
-    final arguments = ['agents', 'pair', 'list'];
+    final arguments = ['targets', 'pair', 'list'];
     _appendOptionalArgument(arguments, '--agent', agent);
     final output = await _commandExecutor.execute(arguments);
     return _listFromOutput(output, 'pairings');
@@ -59,14 +58,14 @@ class NativeCommandActions {
     required String agent,
     String target = '',
   }) {
-    final arguments = ['agents', 'pair', 'request', '--agent', agent];
+    final arguments = ['targets', 'pair', 'request', '--agent', agent];
     _appendOptionalArgument(arguments, '--target', target);
     return _commandExecutor.execute(arguments);
   }
 
   Future<Map<String, dynamic>> approvePairing({required String agent}) {
     return _commandExecutor.execute([
-      'agents',
+      'targets',
       'pair',
       'approve',
       '--agent',
@@ -76,7 +75,7 @@ class NativeCommandActions {
 
   Future<Map<String, dynamic>> revokePairing({required String agent}) {
     return _commandExecutor.execute([
-      'agents',
+      'targets',
       'pair',
       'revoke',
       '--agent',
@@ -86,7 +85,8 @@ class NativeCommandActions {
 
   Future<List<Map<String, dynamic>>> listSkills({required String agent}) async {
     final output = await _commandExecutor.execute([
-      'skill',
+      'targets',
+      'skills',
       'list',
       '--agent',
       agent,
@@ -100,7 +100,7 @@ class NativeCommandActions {
   Future<Map<String, dynamic>> authorizeAntigravityRuntime({
     String binaryPath = '',
   }) {
-    final arguments = ['adapter', 'antigravity', 'authorize'];
+    final arguments = ['targets', 'adapter', 'antigravity', 'authorize'];
     _appendOptionalArgument(arguments, '--binary-path', binaryPath);
     return _concurrentCommandExecutor.execute(arguments);
   }
@@ -110,7 +110,8 @@ class NativeCommandActions {
     required String path,
   }) {
     final arguments = [
-      'skill',
+      'targets',
+      'skills',
       'delete',
       'plan',
       '--skill',
@@ -127,7 +128,8 @@ class NativeCommandActions {
     required String confirmation,
   }) {
     final arguments = [
-      'skill',
+      'targets',
+      'skills',
       'delete',
       'apply',
       '--skill',
@@ -145,7 +147,14 @@ class NativeCommandActions {
     String agent = '',
     String skillId = '',
   }) {
-    final arguments = ['skill', 'usage', 'report', '--days', days.toString()];
+    final arguments = [
+      'statistics',
+      'skill',
+      'usage',
+      'report',
+      '--days',
+      days.toString(),
+    ];
     _appendOptionalArgument(arguments, '--agent', agent);
     _appendOptionalArgument(arguments, '--skill', skillId);
     return _commandExecutor.execute(arguments);
@@ -155,7 +164,7 @@ class NativeCommandActions {
     String agent = '',
     bool forceRefresh = false,
   }) {
-    final arguments = ['skill', 'usage', 'scan'];
+    final arguments = ['statistics', 'skill', 'usage', 'scan'];
     _appendOptionalArgument(arguments, '--agent', agent);
     if (forceRefresh) {
       arguments.add('--force-refresh');
@@ -164,7 +173,7 @@ class NativeCommandActions {
   }
 
   Future<Map<String, dynamic>> opencodeServeStatus() {
-    return _commandExecutor.execute(['opencode-serve', 'status']);
+    return _commandExecutor.execute(['targets', 'opencode-serve', 'status']);
   }
 
   Future<Map<String, dynamic>> ensureOpencodeServe({
@@ -172,14 +181,20 @@ class NativeCommandActions {
     String? executable,
     String? attachUrl,
   }) {
-    final arguments = ['opencode-serve', 'ensure', '--port', port.toString()];
+    final arguments = [
+      'targets',
+      'opencode-serve',
+      'ensure',
+      '--port',
+      port.toString(),
+    ];
     _appendOptionalArgument(arguments, '--executable', executable ?? '');
     _appendOptionalArgument(arguments, '--attach-url', attachUrl ?? '');
     return _commandExecutor.execute(arguments);
   }
 
   Future<Map<String, dynamic>> stopOpencodeServe() {
-    return _commandExecutor.execute(['opencode-serve', 'stop']);
+    return _commandExecutor.execute(['targets', 'opencode-serve', 'stop']);
   }
 
   Future<Set<String>> targetCatalogIds() async {
@@ -324,7 +339,12 @@ class NativeCommandActions {
   }
 
   Future<Map<String, dynamic>> restoreSnapshot(String snapshotId) {
-    return _commandExecutor.execute(['snapshots', 'restore', snapshotId]);
+    return _commandExecutor.execute([
+      'system',
+      'snapshots',
+      'restore',
+      snapshotId,
+    ]);
   }
 
   void _appendOptionalArgument(

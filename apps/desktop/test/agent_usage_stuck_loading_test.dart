@@ -565,7 +565,11 @@ final class _GatedUsageService extends UsageAgentService {
 
   @override
   Future<Map<String, dynamic>> runCli(List<String> args) async {
-    if (args.length >= 2 && args[0] == 'agent-usage' && args[1] == 'report') {
+    if (args.length >= 4 &&
+        args[0] == 'statistics' &&
+        args[1] == 'token' &&
+        args[2] == 'usage' &&
+        args[3] == 'report') {
       final response = await super.runCli(args);
       if (emptyRetained) {
         return {...response, 'reports': <Object>[]};
@@ -625,7 +629,11 @@ final class _GatedUsageService extends UsageAgentService {
       }
       return {...response, 'reports': retained};
     }
-    if (args.length >= 2 && args[0] == 'agent-usage' && args[1] == 'scan') {
+    if (args.length >= 4 &&
+        args[0] == 'statistics' &&
+        args[1] == 'token' &&
+        args[2] == 'usage' &&
+        args[3] == 'scan') {
       scanRequests += 1;
       await scanGate?.future;
       final response = await super.runCli(args);
@@ -642,13 +650,18 @@ final class _GatedUsageService extends UsageAgentService {
           : response;
     }
     if (args.length >= 2 &&
-        args[0] == 'model-registry' &&
-        args[1] == 'refresh') {
+        args.length >= 3 &&
+        args[0] == 'statistics' &&
+        args[1] == 'models' &&
+        args[2] == 'refresh') {
       refreshRequests++;
       await refreshGate?.future;
       return {'ok': true, 'status': 'ready'};
     }
-    if (args.length >= 2 && args[0] == 'model-registry' && args[1] == 'read') {
+    if (args.length >= 3 &&
+        args[0] == 'statistics' &&
+        args[1] == 'models' &&
+        args[2] == 'read') {
       await registryGate?.future;
       return {'ok': true, 'status': 'ready', 'revision': 'synthetic-registry'};
     }

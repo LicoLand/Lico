@@ -88,7 +88,12 @@ final class AdapterPluginController extends ApplicationStateOwner {
     }
     final actionName = action.name;
     try {
-      final output = await _runner.runCli(['adapter', agentId, actionName]);
+      final output = await _runner.runCli([
+        'targets',
+        'adapter',
+        agentId,
+        actionName,
+      ]);
       if (output['ok'] != true) {
         _reportActionFailure(action, _wireErrorCode(output));
         return;
@@ -114,7 +119,11 @@ final class AdapterPluginController extends ApplicationStateOwner {
 
   Future<bool> _loadCatalog({bool reportFailure = true}) async {
     try {
-      final output = await _runner.runCli(const ['adapter', 'catalog']);
+      final output = await _runner.runCli(const [
+        'targets',
+        'adapter',
+        'catalog',
+      ]);
       _catalog = AdapterPluginCatalog.fromJson(output);
       _lastErrorCode = '';
       publishChange();

@@ -690,7 +690,11 @@ class _MessagingParticipantFlowState extends State<MessagingParticipantFlow> {
             // A streamed reply changes one slot per frame. Without a repaint
             // boundary per slot the whole visible flow repaints with it.
             wrapWithRepaintBoundary: true,
-            scrollCacheExtent: 2.0,
+            // Retain enough offscreen runway so scrolling all the way to the
+            // oldest edge and back down never garbage-collects tall cards below
+            // the fold or triggers upward SliverGeometry scrollOffsetCorrection
+            // jumps mid-gesture.
+            scrollCacheExtent: 4.0,
             padding: EdgeInsets.fromLTRB(
               LicoContentSpacing.item,
               LicoContentSpacing.item + widget.topOverlayInset,
@@ -788,6 +792,10 @@ class _MessagingParticipantFlowState extends State<MessagingParticipantFlow> {
         child: ConversationNotice(
           message: item.message,
           conversationId: widget.primaryConversationId,
+          target: _participantTarget(
+            item.message.participantAgentId,
+            participantLabel: item.message.participantLabel,
+          ),
         ),
       ),
       MessagingFlowSubagent(:final item) => Padding(

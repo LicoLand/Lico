@@ -130,6 +130,7 @@ final class ClientConversationSummary {
     required this.archived,
     this.pinned = false,
     this.group = false,
+    this.prismSessionId = '',
     required this.revision,
     required this.updatedAtUnixMs,
     required this.membershipCount,
@@ -150,6 +151,7 @@ final class ClientConversationSummary {
         archived: json['archived'] == true,
         pinned: json['pinned'] == true,
         group: json['isGroup'] == true,
+        prismSessionId: (json['prismSessionId'] ?? '').toString().trim(),
         revision: _integer(json['revision']),
         updatedAtUnixMs: _integer(json['updatedAtUnixMs']),
         membershipCount: _integer(json['membershipCount']),
@@ -166,6 +168,7 @@ final class ClientConversationSummary {
   final bool archived;
   final bool pinned;
   final bool group;
+  final String prismSessionId;
   final int revision;
   final int updatedAtUnixMs;
   final int membershipCount;
@@ -196,6 +199,7 @@ final class ClientConversationSummary {
       archived: archived,
       pinned: pinned,
       group: group,
+      prismSessionId: prismSessionId,
       revision: revision,
       updatedAtUnixMs: updatedAtUnixMs,
       membershipCount: membershipCount,
@@ -219,6 +223,7 @@ final class ClientConversationSummary {
       archived: archived,
       pinned: pinned,
       group: group,
+      prismSessionId: prismSessionId,
       revision: revision,
       updatedAtUnixMs: updatedAtUnixMs,
       membershipCount: membershipCount,
@@ -244,6 +249,7 @@ final class ClientConversation {
     required this.archived,
     this.pinned = false,
     this.group = false,
+    this.prismSessionId = '',
     this.strategyRevision = '',
     this.assistantMembershipId = '',
     required this.revision,
@@ -261,6 +267,7 @@ final class ClientConversation {
         archived: json['archived'] == true,
         pinned: json['pinned'] == true,
         group: json['isGroup'] == true,
+        prismSessionId: (json['prismSessionId'] ?? '').toString().trim(),
         strategyRevision: (json['strategyRevision'] ?? '').toString(),
         assistantMembershipId: (json['assistantMembershipId'] ?? '').toString(),
         revision: _integer(json['revision']),
@@ -280,6 +287,7 @@ final class ClientConversation {
   final bool archived;
   final bool pinned;
   final bool group;
+  final String prismSessionId;
   final String strategyRevision;
   final String assistantMembershipId;
   final int revision;
@@ -446,6 +454,9 @@ final class ClientConversationEvent {
     required this.createdAtUnixMs,
     required this.finalized,
     required this.parts,
+    this.runtimeModel = '',
+    this.runtimeReasoningEffort = '',
+    this.runtimePermissionMode = '',
   });
 
   factory ClientConversationEvent.fromJson(Map<String, dynamic> json) =>
@@ -459,6 +470,13 @@ final class ClientConversationEvent {
         correlationId: (json['correlationId'] ?? '').toString(),
         createdAtUnixMs: _integer(json['createdAtUnixMs']),
         finalized: json['finalized'] == true,
+        runtimeModel: (json['runtimeModel'] ?? '').toString().trim(),
+        runtimeReasoningEffort: (json['runtimeReasoningEffort'] ?? '')
+            .toString()
+            .trim(),
+        runtimePermissionMode: (json['runtimePermissionMode'] ?? '')
+            .toString()
+            .trim(),
         parts: _maps(
           json['parts'],
         ).map(ClientConversationEventPart.fromJson).toList(growable: false),
@@ -473,6 +491,9 @@ final class ClientConversationEvent {
   final String correlationId;
   final int createdAtUnixMs;
   final bool finalized;
+  final String runtimeModel;
+  final String runtimeReasoningEffort;
+  final String runtimePermissionMode;
   final List<ClientConversationEventPart> parts;
 }
 

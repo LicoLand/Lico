@@ -20,7 +20,9 @@ final class AgentResourceUsageGatewayAdapter
   Future<AgentResourceUsageReport> scan({int? clientPid}) async {
     final targets = readKnownTargets?.call();
     final output = await runner.runCli([
-      'resource-usage',
+      'statistics',
+      'resource',
+      'usage',
       'scan',
       '--client-pid',
       '${clientPid ?? pid}',

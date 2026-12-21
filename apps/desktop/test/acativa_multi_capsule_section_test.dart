@@ -196,7 +196,7 @@ void main() {
       final custom = find.text('GPT-7');
       expect(tester.getTopLeft(astra).dy, lessThan(tester.getTopLeft(sol).dy));
       expect(tester.getTopLeft(sol).dy, lessThan(tester.getTopLeft(custom).dy));
-      for (final text in ['Low', 'Medium', 'High', 'Extra High', 'Max']) {
+      for (final text in ['Low', 'Medium', 'High', 'XHigh', 'Max']) {
         expect(find.text(text), findsOneWidget);
       }
       expect(find.textContaining('92'), findsNothing);

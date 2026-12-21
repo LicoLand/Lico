@@ -629,6 +629,29 @@ extension LicoStringsLabels on LicoStrings {
       isChinese ? '受邀专员' : 'Summoned specialist';
   String get dynamicRoomWorkcard => isChinese ? '驻场工位卡' : 'Stage Workcard';
   String get dynamicRoomWorking => isChinese ? '执勤中' : 'Working';
+  String get dynamicRoomQueued => isChinese ? '排队中' : 'Queued';
+  String get dynamicRoomVerifying => isChinese ? '正在校验' : 'Verifying';
+  String get dynamicRoomWaitingApproval =>
+      isChinese ? '等待确认' : 'Awaiting approval';
+  String get dynamicRoomCancelling => isChinese ? '正在取消…' : 'Cancelling…';
+  String get dynamicRoomCancelled => isChinese ? '已取消' : 'Cancelled';
+  String get dynamicRoomCancelRun => isChinese ? '取消' : 'Cancel';
+  String get dynamicRoomStalled => isChinese ? '响应迟缓' : 'Slow response';
+  String get dynamicRoomLiveThinking =>
+      isChinese ? '正在思考与分析…' : 'Thinking & analyzing…';
+  String get dynamicRoomLiveResponding =>
+      isChinese ? '正在生成回复…' : 'Writing response…';
+  String get dynamicRoomLivePreparing =>
+      isChinese ? '正在准备执行环境…' : 'Preparing workspace…';
+  String dynamicRoomReasoningEffortLabel(String effort) =>
+      switch (effort.trim().toLowerCase()) {
+        'xhigh' => 'XHigh',
+        'high' => 'High',
+        'medium' => 'Medium',
+        'low' => 'Low',
+        'minimal' => 'Minimal',
+        _ => effort.trim(),
+      };
   String get selectScannedModel =>
       isChinese ? '选择已扫描的模型（未指定）' : 'Select a scanned model (unspecified)';
   String get sharedBlackboard => isChinese ? '共享黑板' : 'Shared blackboard';
@@ -715,8 +738,14 @@ extension LicoStringsLabels on LicoStrings {
       isChinese ? '$count 位成员' : '$count ${count == 1 ? 'member' : 'members'}';
   String groupConversationMemberTag(int count) =>
       isChinese ? '$count 人' : '$count';
-  String memberPresenceStatus(String name, String status) =>
-      isChinese ? '$name$status' : '$name $status';
+  String memberPresenceStatus(String name, String status) {
+    if (!isChinese) return '$name $status';
+    final trimmed = name.trim();
+    final needsGap =
+        trimmed.isNotEmpty && RegExp(r'[A-Za-z0-9]$').hasMatch(trimmed);
+    return needsGap ? '$trimmed $status' : '$name$status';
+  }
+
   String get groupConversationMembershipChangeTitle =>
       isChinese ? '群成员变更' : 'Group membership change';
   String get groupConversationAvailabilityChangeTitle =>
@@ -1402,7 +1431,7 @@ extension LicoStringsLabels on LicoStrings {
       'low' => 'Low',
       'medium' => 'Medium',
       'high' => 'High',
-      'xhigh' || 'extra_high' || 'extra high' => 'Extra High',
+      'xhigh' || 'extra_high' || 'extra high' => 'XHigh',
       'max' => 'Max',
       'ultra' => 'Ultra',
       'minimal' => 'Minimal',

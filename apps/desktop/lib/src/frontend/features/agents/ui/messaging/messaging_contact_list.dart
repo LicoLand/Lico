@@ -388,10 +388,22 @@ class _MessagingContactListState extends State<MessagingContactList> {
       for (final group in groups)
         for (final member in group.members) ...[member.id, member.target],
     };
+    final scannedIneligibleAgentIds = <String>{
+      for (final target in widget.targets)
+        if (!target.isConversationAgent) ...[
+          target.id,
+          target.target,
+          agentConversationProductId(target.target),
+        ],
+    };
     for (final catalogEntry in widget.sessionsByAgent.entries) {
       final agentId = catalogEntry.key.trim();
       if (agentId.isEmpty ||
           coveredAgentIds.contains(agentId) ||
+          scannedIneligibleAgentIds.contains(agentId) ||
+          scannedIneligibleAgentIds.contains(
+            agentConversationProductId(agentId),
+          ) ||
           catalogEntry.value.isEmpty) {
         continue;
       }

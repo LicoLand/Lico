@@ -48,7 +48,7 @@ void main() {
       expect(await authorization.authorize(runner), isTrue);
 
       expect(runner.calls, [
-        const ['llm-gateway', 'credentials', 'authorize'],
+        const ['gateway', 'credentials', 'authorize'],
       ]);
       expect(authorization.authorizedCredentialIds, [
         '11111111-1111-4111-8111-111111111111',
@@ -64,7 +64,7 @@ void main() {
     expect(await authorization.authorizeExisting(runner), isFalse);
     expect(authorization.failure, LlmVaultAuthorizationFailure.noCredentials);
     expect(runner.calls, [
-      const ['llm-gateway', 'credentials', 'list'],
+      const ['gateway', 'credentials', 'list'],
     ]);
     authorization.dispose();
   });
@@ -81,7 +81,7 @@ void main() {
       LlmVaultAuthorizationFailure.keychainActionRequired,
     );
     expect(runner.calls, [
-      const ['llm-gateway', 'credentials', 'list'],
+      const ['gateway', 'credentials', 'list'],
     ]);
   });
 
@@ -118,8 +118,8 @@ void main() {
       expect(authorization.failure, isNull);
       expect(authorization.authorizedCredentialIds, [existingId]);
       expect(runner.calls, [
-        const ['llm-gateway', 'credentials', 'migrate'],
-        const ['llm-gateway', 'credentials', 'migrate'],
+        const ['gateway', 'credentials', 'migrate'],
+        const ['gateway', 'credentials', 'migrate'],
       ]);
     },
   );
@@ -154,8 +154,8 @@ void main() {
     // Create hot-reloads through one extra inventory refresh; update applies
     // its returned inventory without another read.
     expect(runner.calls, [
-      const ['llm-gateway', 'credentials', 'list'],
-      const ['llm-gateway', 'credentials', 'list'],
+      const ['gateway', 'credentials', 'list'],
+      const ['gateway', 'credentials', 'list'],
     ]);
   });
 
@@ -200,13 +200,7 @@ void main() {
         expect(authorization.isCredentialAuthorized(deniedId), isFalse);
         expect(authorization.busy, isFalse);
         expect(runner.calls, [
-          [
-            'llm-gateway',
-            'credentials',
-            'authorize',
-            '--credential-id',
-            deniedId,
-          ],
+          ['gateway', 'credentials', 'authorize', '--credential-id', deniedId],
         ]);
         expect(runner.stdinCalls, isEmpty);
         authorization.dispose();
@@ -300,7 +294,7 @@ void main() {
         );
         expect(runner.calls, hasLength(1));
         expect(runner.calls.single.take(3), [
-          'llm-gateway',
+          'gateway',
           'credentials',
           'authorize',
         ]);
@@ -392,8 +386,8 @@ void main() {
         expect(authorization.authorized, isFalse);
         expect(authorization.authorizedCredentialIds, isEmpty);
         expect(runner.calls, [
-          const ['llm-gateway', 'credentials', 'migrate'],
-          const ['llm-gateway', 'credentials', 'migrate'],
+          const ['gateway', 'credentials', 'migrate'],
+          const ['gateway', 'credentials', 'migrate'],
         ]);
         expect(runner.stdinCalls, isEmpty);
         expect(
@@ -426,7 +420,7 @@ void main() {
     expect(find.text('创建时间'), findsOneWidget);
     expect(find.text('到期时间'), findsOneWidget);
     expect(find.text('密钥清单未能载入。'), findsOneWidget);
-    expect(runner.calls.single, ['llm-gateway', 'credentials', 'list']);
+    expect(runner.calls.single, ['gateway', 'credentials', 'list']);
   });
 
   testWidgets('public inventory renders provider, name, and expiry columns', (
@@ -465,7 +459,7 @@ void main() {
     await _pumpCredentials(tester, runner);
     await tester.pumpAndSettle();
 
-    expect(runner.calls.single, ['llm-gateway', 'credentials', 'list']);
+    expect(runner.calls.single, ['gateway', 'credentials', 'list']);
     expect(find.byKey(const Key('credentials-table')), findsOneWidget);
     expect(find.text('模型服务商'), findsOneWidget);
     expect(find.text('密钥名称'), findsOneWidget);
@@ -625,7 +619,7 @@ void main() {
         runner.calls,
         contains(
           equals([
-            'llm-gateway',
+            'gateway',
             'credentials',
             'authorize',
             '--credential-id',
@@ -713,7 +707,7 @@ void main() {
       runner.calls,
       contains(
         equals([
-          'llm-gateway',
+          'gateway',
           'credentials',
           'clear',
           '--credential-id',
@@ -752,7 +746,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(runner.stdinCalls.single.args, [
-      'llm-gateway',
+      'gateway',
       'credentials',
       'create',
       '--stdin-json',
@@ -822,7 +816,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(runner.stdinCalls.single.args, [
-      'llm-gateway',
+      'gateway',
       'credentials',
       'update',
       id,
@@ -868,7 +862,7 @@ void main() {
 
     expect(runner.calls.first, [
       'gateway',
-      'service',
+      'llm',
       'status',
       '--port',
       '$gatewayRuntimeDefaultPort',
@@ -924,13 +918,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(authorization.authorized, isFalse);
-    expect(runner.calls, isNot(contains(equals(['llm-gateway', 'authorize']))));
+    expect(runner.calls, isNot(contains(equals(['gateway', 'authorize']))));
     expect(
       runner.calls,
       contains(
         equals([
           'gateway',
-          'service',
+          'llm',
           'start',
           '--port',
           '$gatewayRuntimeDefaultPort',
@@ -947,7 +941,7 @@ void main() {
 
     expect(
       runner.calls,
-      isNot(contains(equals(const ['gateway', 'service', 'usage']))),
+      isNot(contains(equals(const ['gateway', 'llm', 'usage']))),
     );
     expect(find.text('API 请求次数'), findsNothing);
     expect(find.text('暂无 Gateway API 请求'), findsNothing);
@@ -980,7 +974,7 @@ void main() {
       contains(
         equals([
           'gateway',
-          'service',
+          'llm',
           'start',
           '--port',
           '$gatewayRuntimeDefaultPort',
@@ -1006,7 +1000,7 @@ void main() {
       contains(
         equals([
           'gateway',
-          'service',
+          'llm',
           'stop',
           '--port',
           '$gatewayRuntimeDefaultPort',

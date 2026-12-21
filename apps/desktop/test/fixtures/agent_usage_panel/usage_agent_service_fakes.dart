@@ -19,7 +19,11 @@ class UsageAgentService extends AgentService {
     if (args.length >= 2 && args[0] == 'targets' && args[1] == 'scan') {
       return _targets(['claude-code', 'codex', 'opencode']);
     }
-    if (args.length >= 2 && args[0] == 'agent-usage' && args[1] == 'report') {
+    if (args.length >= 4 &&
+        args[0] == 'statistics' &&
+        args[1] == 'token' &&
+        args[2] == 'usage' &&
+        args[3] == 'report') {
       reportCalls += 1;
       return jsonDecode(
             jsonEncode({
@@ -121,7 +125,11 @@ class UsageAgentService extends AgentService {
           )
           as Map<String, dynamic>;
     }
-    if (args.length >= 2 && args[0] == 'agent-usage' && args[1] == 'scan') {
+    if (args.length >= 4 &&
+        args[0] == 'statistics' &&
+        args[1] == 'token' &&
+        args[2] == 'usage' &&
+        args[3] == 'scan') {
       scanCalls += 1;
       final agentId = _argValue(args, '--agent');
       final agents = agentId.isEmpty
@@ -282,7 +290,11 @@ class DelayedStaleUsageAgentService extends UsageAgentService {
 
   @override
   Future<Map<String, dynamic>> runCli(List<String> args) async {
-    if (args.length >= 2 && args[0] == 'agent-usage' && args[1] == 'report') {
+    if (args.length >= 4 &&
+        args[0] == 'statistics' &&
+        args[1] == 'token' &&
+        args[2] == 'usage' &&
+        args[3] == 'report') {
       reportRequests += 1;
       await _reportRelease.future;
     }
@@ -301,7 +313,11 @@ class DeltaUsageAgentService extends AgentService {
     if (args.length >= 2 && args[0] == 'targets' && args[1] == 'scan') {
       return _targets(['claude-code', 'codex']);
     }
-    if (args.length >= 2 && args[0] == 'agent-usage' && args[1] == 'report') {
+    if (args.length >= 4 &&
+        args[0] == 'statistics' &&
+        args[1] == 'token' &&
+        args[2] == 'usage' &&
+        args[3] == 'report') {
       reportCalls += 1;
       return jsonDecode(
             jsonEncode({
@@ -325,7 +341,11 @@ class DeltaUsageAgentService extends AgentService {
           )
           as Map<String, dynamic>;
     }
-    if (args.length >= 2 && args[0] == 'agent-usage' && args[1] == 'scan') {
+    if (args.length >= 4 &&
+        args[0] == 'statistics' &&
+        args[1] == 'token' &&
+        args[2] == 'usage' &&
+        args[3] == 'scan') {
       scanCalls += 1;
       final agentId = _argValue(args, '--agent');
       final agents = agentId.isEmpty

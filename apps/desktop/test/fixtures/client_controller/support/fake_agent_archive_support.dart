@@ -54,8 +54,14 @@ mixin FakeAgentArchiveSupport on AgentService, FakeAgentStateSupport {
   );
 
   Future<Map<String, dynamic>?> handleFakeAgentArchiveCli(
-    List<String> args,
+    List<String> rawArgs,
   ) async {
+    final args =
+        rawArgs.length >= 2 &&
+            rawArgs[0] == 'system' &&
+            rawArgs[1] == 'snapshots'
+        ? rawArgs.sublist(1)
+        : rawArgs;
     if (args.isNotEmpty && args.first == 'snapshots') {
       if (args.length >= 2 && args[1] == 'collect') {
         collectSnapshotsCalls++;

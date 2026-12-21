@@ -281,7 +281,7 @@ final class LlmGatewayLifecycleController extends ApplicationStateOwner {
   Future<Map<String, dynamic>> _runService(String operation) {
     return _agentService.runCli([
       'gateway',
-      'service',
+      'llm',
       operation,
       '--port',
       '$_port',

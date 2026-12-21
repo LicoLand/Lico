@@ -9,7 +9,7 @@ import 'package:stream_channel/stream_channel.dart';
 import 'native_cli_ports.dart';
 import 'stream_observation.dart';
 
-const stdioArguments = ['serve', '--stdio'];
+const stdioArguments = ['conversation', 'serve', '--stdio'];
 const exclusiveStdioArguments = [...stdioArguments, '--exclusive-data-home'];
 const maxRpcFrameBytes = 16 * 1024 * 1024;
 

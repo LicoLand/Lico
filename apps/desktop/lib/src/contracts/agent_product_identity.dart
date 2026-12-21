@@ -11,6 +11,16 @@ String agentProductId(String value) {
 bool isRetiredAgentProduct(String value) =>
     const {'lico-agent', 'cursor', 'kimi'}.contains(agentProductId(value));
 
+/// Host IDEs that are not standalone chat-compatible agent protocols (their
+/// agent conversations belong to underlying agent formats such as Copilot or
+/// Kilo Code).
+bool isNonChatHostProduct(String value) => const {
+  'code',
+  'vscode',
+  'vs-code',
+  'vs_code',
+}.contains(agentProductId(value));
+
 /// Canonical display name for a known agent id (for example both Codex CLI
 /// and Codex Desktop surface as "Codex"), or null when the id is not a
 /// recognized product.
@@ -28,7 +38,7 @@ String? agentProductDisplayName(String value) {
     // Human-readable name is "Kimi Code". Do not shorten to "Kimi"; that
     // label belonged to retired Kimi Desktop (`kimi` / `kimi-desktop`).
     'kimi-code' => 'Kimi Code',
-    'grok' || 'xai-grok' => 'Grok',
+    'grok' || 'grok-build' || 'xai-grok' => 'Grok Build',
     'command-code' || 'cmdc' => 'Command Code',
     'codebuddy' => 'CodeBuddy',
     'trae' || 'trae-agent' => 'Trae Agent',
@@ -82,7 +92,7 @@ String? canonicalAgentBrandKey(String value) {
     'openclaw' => 'openclaw',
     'opencode' => 'opencode',
     'pi' || 'pi-agent' || 'pi-coding-agent' => 'pi',
-    'grok' || 'xai-grok' => 'grok',
+    'grok' || 'grok-build' || 'xai-grok' => 'grok',
     'command-code' || 'cmdc' => 'command-code',
     'code' || 'vscode' => 'vscode',
     _ => null,

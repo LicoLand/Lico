@@ -25,21 +25,21 @@ final class DevicesService {
   final AgentCommandRunner _runner;
 
   Future<DevicesStatus> status() async =>
-      DevicesStatus.fromJson(await _run(const ['devices', 'status']));
+      DevicesStatus.fromJson(await _run(const ['network', 'status']));
 
   Future<void> enroll({
     required String station,
     required String invitation,
     String? caPem,
   }) => _runWithStdin(
-    const ['devices', 'enroll', '--stdin-json', 'true'],
+    const ['network', 'enroll', '--stdin-json', 'true'],
     {'station': station, 'invitation': invitation, 'ca': caPem},
   );
 
   Future<DevicePairingOffer> offerPairing({String label = ''}) async =>
       DevicePairingOffer.fromJson(
         await _run([
-          'devices',
+          'network',
           'pair',
           'offer',
           if (label.isNotEmpty) ...['--label', label],
@@ -48,15 +48,15 @@ final class DevicesService {
 
   Future<void> claimPairing({required String code, String label = ''}) =>
       _runWithStdin(
-        const ['devices', 'pair', 'claim', '--stdin-json', 'true'],
+        const ['network', 'pair', 'claim', '--stdin-json', 'true'],
         {'code': code, 'label': label.isEmpty ? null : label},
       );
 
   Future<void> cancelPairing(String pairingId) =>
-      _run(['devices', 'pair', 'cancel', '--pairing-id', pairingId]);
+      _run(['network', 'pair', 'cancel', '--pairing-id', pairingId]);
 
   Future<void> unpair(String peerId) =>
-      _run(['devices', 'unpair', '--peer-id', peerId]);
+      _run(['network', 'unpair', '--peer-id', peerId]);
 
   /// Sends one agent message to [agent] on the paired device [peerId] and
   /// returns the command id its result will carry.
@@ -68,7 +68,7 @@ final class DevicesService {
   }) async {
     final output = await _runWithStdin(
       [
-        'devices',
+        'network',
         'message',
         'send',
         '--peer-id',
@@ -89,7 +89,7 @@ final class DevicesService {
 
   Future<List<DeviceMessageResult>> messageResults() async =>
       deviceMessageResultsFromJson(
-        await _run(const ['devices', 'message', 'results']),
+        await _run(const ['network', 'message', 'results']),
       );
 
   Future<Map<String, dynamic>> _run(List<String> args) =>

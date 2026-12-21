@@ -155,9 +155,17 @@ void main() {
             );
             expect(refreshing, findsNothing);
             // Contact discovery also opens independent history readers.
-            expect(sandbox.starts.where((args) => args.first == 'serve'), [
-              ['serve', '--stdio'],
-            ]);
+            expect(
+              sandbox.starts.where(
+                (args) =>
+                    args.length >= 2 &&
+                    args[0] == 'conversation' &&
+                    args[1] == 'serve',
+              ),
+              [
+                ['conversation', 'serve', '--stdio'],
+              ],
+            );
             return event.id;
           } finally {
             await tester.pumpWidget(const SizedBox.shrink());

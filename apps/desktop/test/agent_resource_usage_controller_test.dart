@@ -197,15 +197,24 @@ void main() {
           readKnownTargets: () => known,
         );
         await gateway.scan();
-        expect(runner.args, ['resource-usage', 'scan', '--client-pid', '$pid']);
+        expect(runner.args, [
+          'statistics',
+          'resource',
+          'usage',
+          'scan',
+          '--client-pid',
+          '$pid',
+        ]);
         known.add({
           'target': 'codex',
           'label': 'Codex',
           'binaryPath': '/fixture/codex',
         });
         await gateway.scan(clientPid: 123);
-        expect(runner.args.take(5), [
-          'resource-usage',
+        expect(runner.args.take(7), [
+          'statistics',
+          'resource',
+          'usage',
           'scan',
           '--client-pid',
           '123',

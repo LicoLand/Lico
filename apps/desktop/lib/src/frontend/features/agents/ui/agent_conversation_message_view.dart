@@ -455,6 +455,9 @@ class AgentConversationMessageListState
             // A streamed reply changes one slot per frame. Without a repaint
             // boundary per slot the whole visible transcript repaints with it.
             wrapWithRepaintBoundary: true,
+            // 2.0 viewports pre-builds scroll runway for 120Hz flings while
+            // keeping ReadingPositionScrollController's anchor laid out across
+            // multi-message batch appends at the newest end.
             scrollCacheExtent: 2.0,
             padding: EdgeInsets.fromLTRB(
               LicoContentSpacing.item,

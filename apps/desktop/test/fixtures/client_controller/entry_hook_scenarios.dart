@@ -75,7 +75,7 @@ void registerClientEntryHookScenarios() {
       expect(controller.agentsCalls, 2);
       bool devicesStatusRead() => agentService.cliCalls.any(
         (call) =>
-            call.length == 2 && call[0] == 'devices' && call[1] == 'status',
+            call.length == 2 && call[0] == 'network' && call[1] == 'status',
       );
       expect(devicesStatusRead(), isFalse);
 

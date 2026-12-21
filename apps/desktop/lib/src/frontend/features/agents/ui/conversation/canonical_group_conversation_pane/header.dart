@@ -224,11 +224,18 @@ class CanonicalGroupConversationHeader extends StatelessWidget {
               ),
             ),
           ),
-          if (stage.hasExternalSpecialists) stageBar,
-          ?boardButton,
-          const SizedBox(
-            width: MessagingDesktopMetrics.conversationHeaderCapsuleButtonGap,
-          ),
+          if (stage.hasExternalSpecialists) ...[
+            stageBar,
+            const SizedBox(
+              width: MessagingDesktopMetrics.conversationHeaderCapsuleButtonGap,
+            ),
+          ],
+          if (boardButton != null) ...[
+            boardButton,
+            const SizedBox(
+              width: MessagingDesktopMetrics.conversationHeaderCapsuleButtonGap,
+            ),
+          ],
           LicoIconButton(
             key: const Key('canonical-group-members-toggle'),
             tooltip: rosterVisible

@@ -95,6 +95,8 @@ Iterable<AgentConversationMessage> _dynamicRoomMessages(
   final createdAt = _iso(event.createdAtUnixMs);
   if (kind == DynamicRoomHistory.promoted ||
       (pending && (posture == 'speech' || posture == 'workcard'))) {
+    final openWorkcard = posture == 'workcard' && history.isOpen(event.id);
+    if (pending && posture == 'workcard' && !openWorkcard) return;
     final files = metadata['promotedFiles'];
     yield AgentConversationMessage(
       id: event.id,
@@ -108,7 +110,7 @@ Iterable<AgentConversationMessage> _dynamicRoomMessages(
           ? strings.dynamicRoomSummonedSpeech(label)
           : strings.dynamicRoomSummonedWorkcard(label),
     );
-    if (posture != 'workcard' || !history.isOpen(event.id)) return;
+    if (!openWorkcard) return;
   }
   if (posture != 'speech' && posture != 'workcard') return;
   final failed = metadata['ok'] == false;
@@ -129,6 +131,15 @@ Iterable<AgentConversationMessage> _dynamicRoomMessages(
             .map((part) => part.content)
             .join()
             .trim();
+  final model = metadata['model'] is String
+      ? (metadata['model'] as String).trim()
+      : '';
+  final reasoningEffort = metadata['reasoningEffort'] is String
+      ? (metadata['reasoningEffort'] as String).trim()
+      : '';
+  final permissionMode = metadata['permissionMode'] is String
+      ? (metadata['permissionMode'] as String).trim()
+      : '';
   if (posture == 'speech') {
     yield AgentConversationMessage(
       id: event.id,
@@ -137,6 +148,9 @@ Iterable<AgentConversationMessage> _dynamicRoomMessages(
       participantAgentId: agent,
       participantLabel: label,
       participantRole: 'specialist',
+      runtimeModel: model,
+      runtimeReasoningEffort: reasoningEffort,
+      runtimePermissionMode: permissionMode,
       createdAt: createdAt,
       text: failureDetail.isNotEmpty
           ? failureDetail
@@ -157,9 +171,6 @@ Iterable<AgentConversationMessage> _dynamicRoomMessages(
       .last
       .trim()
       .replaceFirst(RegExp(r'^\d+ files? changed,?\s*'), '');
-  final model = metadata['model'] is String
-      ? (metadata['model'] as String).trim()
-      : '';
   final prismRunId = history.prismRunIdFor(metadata);
   final status = pending
       ? RoomWorkStatus.running
@@ -183,6 +194,8 @@ Iterable<AgentConversationMessage> _dynamicRoomMessages(
     role: 'event',
     cardType: 'dynamic-room.workcard',
     workcard: (model: model, status: status),
+    workcardReasoningEffort: reasoningEffort,
+    workcardPermissionMode: permissionMode,
     prismRunId: prismRunId,
     participantAgentId: agent,
     participantLabel: label,
@@ -512,6 +525,9 @@ AgentConversationSession canonicalGroupConversationSession(
               ? ''
               : author?.principal.displayName.trim() ?? '',
           participantRole: participantRole,
+          runtimeModel: user ? '' : event.runtimeModel,
+          runtimeReasoningEffort: user ? '' : event.runtimeReasoningEffort,
+          runtimePermissionMode: user ? '' : event.runtimePermissionMode,
           executionReference: executionReference,
           deliveryState: user && failedSourceEventIds.contains(event.id)
               ? AgentConversationMessageDeliveryState.failed
@@ -657,6 +673,9 @@ AgentConversationSession canonicalGroupConversationSession(
               ? ''
               : author?.principal.displayName.trim() ?? '',
           participantRole: participantRole,
+          runtimeModel: user ? '' : event.runtimeModel,
+          runtimeReasoningEffort: user ? '' : event.runtimeReasoningEffort,
+          runtimePermissionMode: user ? '' : event.runtimePermissionMode,
           executionReference: executionReference,
           deliveryState: user && failedSourceEventIds.contains(event.id)
               ? AgentConversationMessageDeliveryState.failed
@@ -684,6 +703,9 @@ AgentConversationSession canonicalGroupConversationSession(
             participantAgentId: author?.principal.agentId.trim() ?? '',
             participantLabel: author?.principal.displayName.trim() ?? '',
             participantRole: participantRole,
+            runtimeModel: event.runtimeModel,
+            runtimeReasoningEffort: event.runtimeReasoningEffort,
+            runtimePermissionMode: event.runtimePermissionMode,
             executionReference: executionReference,
           ),
         );
@@ -708,6 +730,9 @@ AgentConversationSession canonicalGroupConversationSession(
           participantAgentId: author?.principal.agentId.trim() ?? '',
           participantLabel: author?.principal.displayName.trim() ?? '',
           participantRole: participantRole,
+          runtimeModel: user ? '' : event.runtimeModel,
+          runtimeReasoningEffort: user ? '' : event.runtimeReasoningEffort,
+          runtimePermissionMode: user ? '' : event.runtimePermissionMode,
           executionReference: executionReference,
           replyTerminalState: terminalState,
         ),
@@ -735,6 +760,9 @@ AgentConversationSession canonicalGroupConversationSession(
               ? ''
               : author?.principal.displayName.trim() ?? '',
           participantRole: participantRole,
+          runtimeModel: user ? '' : event.runtimeModel,
+          runtimeReasoningEffort: user ? '' : event.runtimeReasoningEffort,
+          runtimePermissionMode: user ? '' : event.runtimePermissionMode,
           executionReference: executionReference,
         ),
       );

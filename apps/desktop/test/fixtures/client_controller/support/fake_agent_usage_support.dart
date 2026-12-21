@@ -32,8 +32,11 @@ mixin FakeAgentUsageSupport on AgentService, FakeAgentStateSupport {
   Future<Map<String, dynamic>?> handleFakeAgentUsageCli(
     List<String> args,
   ) async {
-    if (args.length >= 2 && args[0] == 'agent-usage') {
-      switch (args[1]) {
+    if (args.length >= 4 &&
+        args[0] == 'statistics' &&
+        args[1] == 'token' &&
+        args[2] == 'usage') {
+      switch (args[3]) {
         case 'scan':
           agentUsageScanCalls++;
           agentUsageAgent = fakeAgentArgValue(args, '--agent');

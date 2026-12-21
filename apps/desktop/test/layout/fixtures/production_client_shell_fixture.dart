@@ -334,14 +334,17 @@ final class _FixtureAgentService extends AgentService {
 
   @override
   Future<Map<String, dynamic>> runCli(List<String> args) async {
-    if (args.length >= 2 && args.first == 'agent-hub' && args[1] == 'catalog') {
+    if (args.length >= 3 &&
+        args.first == 'targets' &&
+        args[1] == 'hub' &&
+        args[2] == 'catalog') {
       return {
         'ok': true,
         'scanGeneration': 1,
         'cards': _fixtureAgentHubCards(),
       };
     }
-    if (args.length >= 2 && args.first == 'devices' && args[1] == 'status') {
+    if (args.length >= 2 && args.first == 'network' && args[1] == 'status') {
       return const {
         'ok': true,
         'enrolled': false,
@@ -352,7 +355,12 @@ final class _FixtureAgentService extends AgentService {
         'pairings': <Map<String, Object?>>[],
       };
     }
-    if (args.length >= 2 && args.first == 'agent-usage' && args[1] == 'scan') {
+    if (args.length >= 2 &&
+        args.length >= 4 &&
+        args[0] == 'statistics' &&
+        args[1] == 'token' &&
+        args[2] == 'usage' &&
+        args[3] == 'scan') {
       return {
         'schemaVersion': AgentUsageReport.currentSchemaVersion,
         'mode': AgentUsageReport.currentMode,

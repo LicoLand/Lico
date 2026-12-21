@@ -199,7 +199,10 @@ final class _DesktopDockBarState extends State<DesktopDockBar> {
         icon(
           key: Key('desktop-dock-plugin-${widget.plugins[index].id}'),
           item: DesktopWorkPlugin(widget.plugins[index].id),
-          glyph: _DockMonogram(name: widget.plugins[index].name),
+          glyph: KeyedSubtree(
+            key: Key('plugin-nav-${widget.plugins[index].id}'),
+            child: _DockMonogram(name: widget.plugins[index].name),
+          ),
           label: widget.plugins[index].name,
         ),
       ],

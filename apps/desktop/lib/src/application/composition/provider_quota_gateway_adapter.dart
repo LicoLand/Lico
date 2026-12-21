@@ -14,7 +14,7 @@ final class ProviderQuotaGatewayAdapter implements ProviderQuotaGateway {
     String agentId = '',
     bool forceRefresh = false,
   }) async {
-    final args = ['provider-quota', 'snapshot'];
+    final args = ['statistics', 'quota', 'snapshot'];
     if (agentId.trim().isNotEmpty) {
       args.addAll(['--agent', agentId.trim()]);
     }

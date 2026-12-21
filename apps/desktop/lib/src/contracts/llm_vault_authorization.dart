@@ -134,7 +134,7 @@ final class LlmVaultAuthorization extends ChangeNotifier {
 
   Future<void> _refreshInventory(AgentCommandRunner runner) async {
     final inventory = await runner.runCli(const [
-      'llm-gateway',
+      'gateway',
       'credentials',
       'list',
     ]);
@@ -164,7 +164,7 @@ final class LlmVaultAuthorization extends ChangeNotifier {
     notifyListeners();
     try {
       final result = await runner.runCli(const [
-        'llm-gateway',
+        'gateway',
         'credentials',
         'migrate',
       ]);
@@ -201,7 +201,7 @@ final class LlmVaultAuthorization extends ChangeNotifier {
     _failure = null;
     notifyListeners();
     try {
-      final args = <String>['llm-gateway', 'credentials', 'authorize'];
+      final args = <String>['gateway', 'credentials', 'authorize'];
       if (credentialId != null) {
         args
           ..add('--credential-id')
@@ -243,7 +243,7 @@ final class LlmVaultAuthorization extends ChangeNotifier {
     _failure = null;
     notifyListeners();
     try {
-      final args = <String>['llm-gateway', 'credentials', 'clear'];
+      final args = <String>['gateway', 'credentials', 'clear'];
       if (credentialId != null) {
         args
           ..add('--credential-id')

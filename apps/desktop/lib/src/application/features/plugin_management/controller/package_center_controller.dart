@@ -109,6 +109,7 @@ final class PackageCenterController extends ApplicationStateOwner {
     try {
       final planned = PackageInstallPlan.fromJson(
         await _runner.runCli([
+          'extensions',
           'package',
           'install-plan',
           _dataRoot,
@@ -117,6 +118,7 @@ final class PackageCenterController extends ApplicationStateOwner {
         ]),
       );
       final confirmed = await _runner.runCli([
+        'extensions',
         'package',
         'install-confirm',
         _dataRoot,
@@ -132,6 +134,7 @@ final class PackageCenterController extends ApplicationStateOwner {
         return false;
       }
       final applied = await _runner.runCli([
+        'extensions',
         'package',
         'install-apply',
         _dataRoot,
@@ -179,6 +182,7 @@ final class PackageCenterController extends ApplicationStateOwner {
   }) => _enqueue(() async {
     try {
       final output = await _runner.runCli([
+        'extensions',
         'package',
         'resource-select',
         _dataRoot,
@@ -214,6 +218,7 @@ final class PackageCenterController extends ApplicationStateOwner {
   }) => _enqueue(() async {
     try {
       final output = await _runner.runCli([
+        'extensions',
         'package',
         enabled ? 'enable' : 'disable',
         _dataRoot,
@@ -257,6 +262,7 @@ final class PackageCenterController extends ApplicationStateOwner {
   }) => _enqueue(() async {
     try {
       final preview = await _runner.runCli([
+        'extensions',
         'package',
         'uninstall-preview',
         _dataRoot,
@@ -270,6 +276,7 @@ final class PackageCenterController extends ApplicationStateOwner {
         return false;
       }
       final drain = await _runner.runCli([
+        'extensions',
         'package',
         'uninstall-drain',
         _dataRoot,
@@ -283,6 +290,7 @@ final class PackageCenterController extends ApplicationStateOwner {
         return false;
       }
       final collect = await _runner.runCli([
+        'extensions',
         'package',
         'uninstall-collect',
         _dataRoot,
@@ -324,7 +332,12 @@ final class PackageCenterController extends ApplicationStateOwner {
       return false;
     }
     try {
-      final output = await _runner.runCli(['package', 'catalog', _dataRoot]);
+      final output = await _runner.runCli([
+        'extensions',
+        'package',
+        'catalog',
+        _dataRoot,
+      ]);
       _catalog = PackageCenterCatalog.fromJson(output);
       _loaded = true;
       _lastErrorCode = '';

@@ -102,7 +102,7 @@ void main() {
       final engine = NativeAgentHubEngine(
         invoke: (arguments) async {
           calls.add(List<String>.from(arguments));
-          expect(arguments.first, 'agent-hub');
+          expect(arguments.take(2), ['targets', 'hub']);
           return <String, dynamic>{
             'ok': true,
             'scanGeneration': 4,
@@ -160,7 +160,7 @@ void main() {
         AgentHubAdaptationDepth.pendingEvaluation,
       );
       expect(calls, [
-        ['agent-hub', 'catalog'],
+        ['targets', 'hub', 'catalog'],
       ]);
     },
   );
@@ -185,14 +185,14 @@ void main() {
     await engine.catalog(live: true);
 
     expect(calls, [
-      ['agent-hub', 'catalog'],
-      ['agent-hub', 'catalog', '--stdin-json', '{"liveLookup":true}'],
+      ['targets', 'hub', 'catalog'],
+      ['targets', 'hub', 'catalog', '--stdin-json', '{"liveLookup":true}'],
     ]);
     // A per-card id is still available for a targeted refresh, and it is the
     // only form that adds a command beyond the root pair.
     await engine.catalog(recipeId: 'codex');
     expect(calls, hasLength(3));
-    expect(calls.last, ['agent-hub', 'catalog', '--agent-id', 'codex']);
+    expect(calls.last, ['targets', 'hub', 'catalog', '--agent-id', 'codex']);
   });
 
   test(
@@ -200,7 +200,7 @@ void main() {
     () async {
       final engine = NativeAgentHubEngine(
         invoke: (arguments) async {
-          expect(arguments, ['agent-hub', 'catalog']);
+          expect(arguments, ['targets', 'hub', 'catalog']);
           return <String, dynamic>{
             'ok': true,
             'scanGeneration': 1,
@@ -286,11 +286,12 @@ void main() {
       final stdinPayloads = <Map<String, dynamic>>[];
       final engine = NativeAgentHubEngine(
         invoke: (arguments) async {
-          if (arguments[1] == 'catalog') {
+          if (arguments[2] == 'catalog') {
             return <String, dynamic>{'ok': true, 'cards': _nativeCards()};
           }
-          expect(arguments.take(4).toList(), [
-            'agent-hub',
+          expect(arguments.take(5).toList(), [
+            'targets',
+            'hub',
             'plan',
             '--agent-id',
             'codex',
@@ -329,10 +330,10 @@ void main() {
     String? appliedConfirmation;
     final engine = NativeAgentHubEngine(
       invoke: (arguments) async {
-        if (arguments[1] == 'catalog') {
+        if (arguments[2] == 'catalog') {
           return <String, dynamic>{'ok': true, 'cards': _nativeCards()};
         }
-        if (arguments[1] == 'plan') {
+        if (arguments[2] == 'plan') {
           return <String, dynamic>{
             'ok': true,
             'status': 'planned',
@@ -340,7 +341,7 @@ void main() {
             'ownership': 'none',
           };
         }
-        expect(arguments[1], 'apply');
+        expect(arguments[2], 'apply');
         appliedConfirmation =
             arguments[arguments.indexOf('--confirmation') + 1];
         return <String, dynamic>{
@@ -420,7 +421,7 @@ void main() {
     var catalogCalls = 0;
     final engine = NativeAgentHubEngine(
       invoke: (arguments) async {
-        expect(arguments, ['agent-hub', 'catalog']);
+        expect(arguments, ['targets', 'hub', 'catalog']);
         catalogCalls += 1;
         return <String, dynamic>{
           'ok': true,
@@ -461,8 +462,8 @@ void main() {
       await engine.catalog();
       final live = await engine.catalog(recipeId: 'codex');
       expect(calls, [
-        ['agent-hub', 'catalog'],
-        ['agent-hub', 'catalog', '--agent-id', 'codex'],
+        ['targets', 'hub', 'catalog'],
+        ['targets', 'hub', 'catalog', '--agent-id', 'codex'],
       ]);
       expect(live.recipes, hasLength(_ids.length));
       final codex = live.recipes.singleWhere((recipe) => recipe.id == 'codex');
@@ -479,7 +480,7 @@ void main() {
     Map<String, dynamic>? payload;
     final engine = NativeAgentHubEngine(
       invoke: (arguments) async {
-        if (arguments[1] == 'catalog') {
+        if (arguments[2] == 'catalog') {
           return <String, dynamic>{'ok': true, 'cards': _nativeCards()};
         }
         payload =
@@ -509,7 +510,7 @@ void main() {
     var applyCalls = 0;
     final engine = NativeAgentHubEngine(
       invoke: (arguments) async {
-        if (arguments[1] == 'catalog') {
+        if (arguments[2] == 'catalog') {
           final cards = _nativeCards();
           cards[2]['present'] = true;
           cards[2]['ownership'] = 'external';
@@ -517,7 +518,7 @@ void main() {
           cards[2]['primaryAction'] = 'open';
           return <String, dynamic>{'ok': true, 'cards': cards};
         }
-        if (arguments[1] == 'plan') {
+        if (arguments[2] == 'plan') {
           return <String, dynamic>{
             'ok': true,
             'status': 'external_protected',
@@ -554,7 +555,13 @@ void main() {
       var catalogCalls = 0;
       final engine = NativeAgentHubEngine(
         invoke: (arguments) async {
-          expect(arguments, ['agent-hub', 'catalog', '--agent-id', 'codex']);
+          expect(arguments, [
+            'targets',
+            'hub',
+            'catalog',
+            '--agent-id',
+            'codex',
+          ]);
           catalogCalls += 1;
           final cards = _nativeCards();
           cards[0]['present'] = true;
@@ -599,10 +606,10 @@ void main() {
     String? appliedConfirmation;
     final engine = NativeAgentHubEngine(
       invoke: (arguments) async {
-        if (arguments[1] == 'catalog') {
+        if (arguments[2] == 'catalog') {
           return <String, dynamic>{'ok': true, 'cards': _nativeCards()};
         }
-        if (arguments[1] == 'plan') {
+        if (arguments[2] == 'plan') {
           expect(arguments[arguments.indexOf('--operation') + 1], 'update');
           operations.add('plan');
           return <String, dynamic>{
@@ -612,7 +619,7 @@ void main() {
             'ownership': 'owned',
           };
         }
-        expect(arguments[1], 'apply');
+        expect(arguments[2], 'apply');
         expect(arguments[arguments.indexOf('--operation') + 1], 'update');
         operations.add('apply');
         appliedConfirmation =
@@ -644,10 +651,10 @@ void main() {
     var applyCalls = 0;
     final engine = NativeAgentHubEngine(
       invoke: (arguments) async {
-        if (arguments[1] == 'catalog') {
+        if (arguments[2] == 'catalog') {
           return <String, dynamic>{'ok': true, 'cards': _nativeCards()};
         }
-        if (arguments[1] == 'plan') {
+        if (arguments[2] == 'plan') {
           return <String, dynamic>{
             'ok': false,
             'status': 'external_protected',

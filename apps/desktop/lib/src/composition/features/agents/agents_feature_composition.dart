@@ -512,15 +512,34 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
         : Map<String, dynamic>.unmodifiable(profile);
     _assistantProfileConversationId = conversation.id;
     _assistantProfileMembershipId = membership.id;
-    final modelId = (profile?['preferredModel'] ?? '').toString().trim();
-    final effort = (profile?['preferredReasoningEffort'] ?? '')
-        .toString()
-        .trim();
-    final permissionMode = _assistantPermissionMode(
-      agentId,
-      (profile?['preferredPermissionMode'] ?? '').toString(),
-    );
+    var modelId = (profile?['preferredModel'] ?? '').toString().trim();
+    var effort = (profile?['preferredReasoningEffort'] ?? '').toString().trim();
+    final rawStoredPerm = (profile?['preferredPermissionMode'] ?? '')
+        .toString();
+    var permissionMode = _assistantPermissionMode(agentId, rawStoredPerm);
     final sourceId = (profile?['preferredSourceId'] ?? '').toString().trim();
+    if (modelId.isEmpty && agentId.isNotEmpty) {
+      final inherited = _resolveInheritedAssistantDefaults(agentId);
+      if (inherited.modelId.isNotEmpty) {
+        modelId = inherited.modelId;
+        if (effort.isEmpty) effort = inherited.reasoningEffort;
+        if (rawStoredPerm.trim().isEmpty && permissionMode.isNotEmpty) {
+          // Persist the inherited defaults once so backend DB becomes the
+          // single durable source of truth.
+        }
+        unawaited(
+          _persistInheritedAssistantProfileIfUnset(
+            conversationId: conversation.id,
+            membershipId: membership.id,
+            agentId: agentId,
+            profile: profile,
+            modelId: modelId,
+            reasoningEffort: effort,
+            permissionMode: permissionMode,
+          ),
+        );
+      }
+    }
     _projection.setAssistantProfile(
       AcativaAssistantProjection(
         conversationId: conversation.id,
@@ -536,6 +555,83 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
       ),
       trace: trace,
     );
+  }
+
+  ({String modelId, String reasoningEffort}) _resolveInheritedAssistantDefaults(
+    String agentId,
+  ) {
+    // Inherit only from persisted Acativa actor assignments (never auto-bind
+    // the first catalog model when an agent has zero persisted configuration).
+    final assignments =
+        _projection.current.acativa.inspection?.assignments ?? const <Never>[];
+    for (final item in assignments) {
+      if (item.agentId.trim() == agentId && item.modelId.trim().isNotEmpty) {
+        return (
+          modelId: item.modelId.trim(),
+          reasoningEffort: item.reasoningEffort.trim(),
+        );
+      }
+    }
+    return (modelId: '', reasoningEffort: '');
+  }
+
+  Future<void> _persistInheritedAssistantProfileIfUnset({
+    required String conversationId,
+    required String membershipId,
+    required String agentId,
+    required Map<String, dynamic>? profile,
+    required String modelId,
+    required String reasoningEffort,
+    required String permissionMode,
+  }) async {
+    if (modelId.trim().isEmpty) return;
+    final controller = _controller.clientConversationController;
+    final current = controller.selectedConversation;
+    if (current == null || current.id != conversationId) return;
+    final effectiveProfile = profile ?? const <String, dynamic>{'revision': 0};
+    if ((effectiveProfile['preferredModel'] ?? '')
+        .toString()
+        .trim()
+        .isNotEmpty) {
+      return;
+    }
+    try {
+      final rawEnv = (effectiveProfile['preferredEnvironment'] ?? '')
+          .toString()
+          .trim();
+      final rawSource = (effectiveProfile['preferredSourceId'] ?? '')
+          .toString()
+          .trim();
+      await controller.updateMembershipProfileIntent(
+        membershipId: membershipId,
+        expectedRevision: (effectiveProfile['revision'] as num?)?.toInt() ?? 0,
+        intent: {
+          'requiredCapabilities': _profileStringList(
+            effectiveProfile['requiredCapabilities'],
+          ),
+          'preferredCapabilities': _profileStringList(
+            effectiveProfile['preferredCapabilities'],
+          ),
+          'skillReferences': _profileStringList(
+            effectiveProfile['skillReferences'],
+          ),
+          'preferredModel': modelId.trim(),
+          'preferredReasoningEffort': reasoningEffort.trim().isEmpty
+              ? null
+              : reasoningEffort.trim(),
+          'preferredEnvironment': rawEnv.isEmpty ? null : rawEnv,
+          'preferredPermissionMode': _persistedPermissionMode(
+            agentId: agentId,
+            requested: permissionMode.trim().isEmpty ? null : permissionMode,
+            profile: effectiveProfile,
+          ),
+          'preferredSourceId': rawSource.isEmpty ? null : rawSource,
+        },
+      );
+      await _loadAssistantProfile(trace: null);
+    } on Object {
+      // Concurrent update already populated the profile.
+    }
   }
 
   /// Resolve the persisted permission mode against the agent's executable
@@ -604,10 +700,10 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
         ? _assistantProfile
         : null;
     profile ??= await controller.membershipProfile(membership.id);
-    if (profile == null) {
-      _rejectProfileUpdate('acativa_profile_unavailable', trace);
-      return false;
-    }
+    profile ??= const <String, dynamic>{'revision': 0};
+    final rawEnv = (profile['preferredEnvironment'] ?? '').toString().trim();
+    final resolvedSourceId =
+        (sourceId ?? (profile['preferredSourceId'] ?? '').toString()).trim();
     await controller.updateMembershipProfileIntent(
       membershipId: membership.id,
       expectedRevision: (profile['revision'] as num?)?.toInt() ?? 0,
@@ -623,13 +719,13 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
         'preferredReasoningEffort': reasoningEffort.trim().isEmpty
             ? null
             : reasoningEffort.trim(),
-        'preferredEnvironment': profile['preferredEnvironment'],
+        'preferredEnvironment': rawEnv.isEmpty ? null : rawEnv,
         'preferredPermissionMode': _persistedPermissionMode(
           agentId: normalizedAgentId,
           requested: permissionMode,
           profile: profile,
         ),
-        'preferredSourceId': sourceId ?? profile['preferredSourceId'],
+        'preferredSourceId': resolvedSourceId.isEmpty ? null : resolvedSourceId,
       },
     );
     await _loadAssistantProfile(trace: trace);

@@ -54,7 +54,10 @@ done
       [1, 2],
     );
     expect(frames.last['event'], 'done');
-    expect(context.startedArguments, everyElement(['serve', '--stdio']));
+    expect(
+      context.startedArguments,
+      everyElement(['conversation', 'serve', '--stdio']),
+    );
     expect(context.startCount, 2);
   });
 }

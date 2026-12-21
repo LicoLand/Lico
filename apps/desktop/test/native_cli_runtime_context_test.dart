@@ -47,6 +47,7 @@ void main() {
         'true',
         '--include-history-model-catalog',
         'false',
+        '--json',
       ]);
       expect(capturedEnv?['LICOUP_HOME'], portableDir.path);
       expect(capturedEnv?['LICOUP_CLIENT_PID'], '$pid');
@@ -61,7 +62,13 @@ void main() {
 
     test('addTarget passes LICOUP_HOME', () async {
       await service.addTarget(target: 'opencode');
-      expect(capturedArgs, ['targets', 'add', '--target', 'opencode']);
+      expect(capturedArgs, [
+        'targets',
+        'add',
+        '--target',
+        'opencode',
+        '--json',
+      ]);
       expect(capturedEnv?['LICOUP_HOME'], portableDir.path);
     });
 
@@ -75,31 +82,59 @@ void main() {
         'true',
         '--enable-agent-cli-model-lookup',
         'true',
+        '--json',
       ]);
       expect(capturedEnv?['LICOUP_HOME'], portableDir.path);
     });
 
     test('restoreSnapshot passes LICOUP_HOME', () async {
       await service.restoreSnapshot('snap-1');
-      expect(capturedArgs, ['snapshots', 'restore', 'snap-1']);
+      expect(capturedArgs, [
+        'system',
+        'snapshots',
+        'restore',
+        'snap-1',
+        '--json',
+      ]);
       expect(capturedEnv?['LICOUP_HOME'], portableDir.path);
     });
 
     test('listSnapshots passes LICOUP_HOME', () async {
       await service.listSnapshots(target: 'opencode');
-      expect(capturedArgs, ['snapshots', 'list', '--target', 'opencode']);
+      expect(capturedArgs, [
+        'system',
+        'snapshots',
+        'list',
+        '--target',
+        'opencode',
+        '--json',
+      ]);
       expect(capturedEnv?['LICOUP_HOME'], portableDir.path);
     });
 
     test('listPairings passes LICOUP_HOME', () async {
       await service.listPairings(agent: 'codex');
-      expect(capturedArgs, ['agents', 'pair', 'list', '--agent', 'codex']);
+      expect(capturedArgs, [
+        'targets',
+        'pair',
+        'list',
+        '--agent',
+        'codex',
+        '--json',
+      ]);
       expect(capturedEnv?['LICOUP_HOME'], portableDir.path);
     });
 
     test('listSkills passes LICOUP_HOME', () async {
       await service.listSkills(agent: 'codex');
-      expect(capturedArgs, ['skill', 'list', '--agent', 'codex']);
+      expect(capturedArgs, [
+        'targets',
+        'skills',
+        'list',
+        '--agent',
+        'codex',
+        '--json',
+      ]);
       expect(capturedEnv?['LICOUP_HOME'], portableDir.path);
     });
 

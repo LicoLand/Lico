@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
+import 'package:licoup/src/platform/native_client/native_conversation_command_policy.dart';
 
 class NativeOneShotCommandExecutor implements NativeCommandExecutor {
   NativeOneShotCommandExecutor({
@@ -40,7 +41,12 @@ class NativeOneShotCommandExecutor implements NativeCommandExecutor {
 
     late ProcessResult result;
     try {
-      result = await _runCliExecutable(cli.path, arguments, environment);
+      final effectiveArguments = ensureJsonFlagForIsolatedDomain(arguments);
+      result = await _runCliExecutable(
+        cli.path,
+        effectiveArguments,
+        environment,
+      );
     } on Object {
       throw Exception('licoup command could not be completed.');
     }

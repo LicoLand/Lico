@@ -38,6 +38,7 @@ void main() {
 
       expect(runner.commands, [
         [
+          'extensions',
           'collaboration',
           'workflow',
           'local-deployment',
@@ -52,6 +53,7 @@ void main() {
           'true',
         ],
         [
+          'extensions',
           'collaboration',
           'workflow',
           'local-deployment',
@@ -74,6 +76,7 @@ void main() {
           'true',
         ],
         [
+          'extensions',
           'collaboration',
           'workflow',
           'cancel',
@@ -111,8 +114,9 @@ void main() {
     );
 
     expect(runner.commands, [
-      ['collaboration', 'local-server', 'status'],
+      ['extensions', 'collaboration', 'local-server', 'status'],
       [
+        'extensions',
         'collaboration',
         'local-server',
         'start',
@@ -124,6 +128,7 @@ void main() {
         'true',
       ],
       [
+        'extensions',
         'collaboration',
         'local-server',
         'stop',
@@ -135,6 +140,7 @@ void main() {
         'true',
       ],
       [
+        'extensions',
         'collaboration',
         'local-server',
         'uninstall',
@@ -168,6 +174,7 @@ void main() {
       final exactDestinations = jsonEncode([destination.toConfirmedJson()]);
       expect(runner.commands, [
         [
+          'extensions',
           'collaboration',
           'workflow',
           'mcp-install',
@@ -180,6 +187,7 @@ void main() {
           exactDestinations,
         ],
         [
+          'extensions',
           'collaboration',
           'workflow',
           'mcp-install',
@@ -210,44 +218,48 @@ final class _WorkflowRunner implements AgentCommandRunner {
   @override
   Future<Map<String, dynamic>> runCli(List<String> args) async {
     commands.add(List.unmodifiable(args));
-    final command = args.take(4).join(' ');
-    if (command == 'collaboration workflow local-deployment plan') {
+    final command = args.take(5).join(' ');
+    if (command == 'extensions collaboration workflow local-deployment plan') {
       return _localPlanJson();
     }
-    if (command == 'collaboration workflow local-deployment apply') {
+    if (command == 'extensions collaboration workflow local-deployment apply') {
       return _localApplyJson();
     }
-    if (command == 'collaboration workflow mcp-install plan') {
+    if (command == 'extensions collaboration workflow mcp-install plan') {
       return _mcpPlanJson();
     }
-    if (command == 'collaboration workflow mcp-install apply') {
+    if (command == 'extensions collaboration workflow mcp-install apply') {
       return _mcpApplyJson();
     }
-    if (args.take(3).join(' ') == 'collaboration workflow cancel') {
+    if (args.take(4).join(' ') == 'extensions collaboration workflow cancel') {
       return _cancelJson();
     }
-    if (args.take(3).join(' ') == 'collaboration local-server status') {
+    if (args.take(4).join(' ') ==
+        'extensions collaboration local-server status') {
       return {
         'ok': true,
         'status': 'loaded',
         'servers': [_localServer()],
       };
     }
-    if (args.take(3).join(' ') == 'collaboration local-server start') {
+    if (args.take(4).join(' ') ==
+        'extensions collaboration local-server start') {
       return {
         'ok': true,
         'status': 'deployment-started',
         'server': _localServer(status: 'running'),
       };
     }
-    if (args.take(3).join(' ') == 'collaboration local-server stop') {
+    if (args.take(4).join(' ') ==
+        'extensions collaboration local-server stop') {
       return {
         'ok': true,
         'status': 'deployment-stopped',
         'server': _localServer(),
       };
     }
-    if (args.take(3).join(' ') == 'collaboration local-server uninstall') {
+    if (args.take(4).join(' ') ==
+        'extensions collaboration local-server uninstall') {
       return {
         'ok': true,
         'status': 'uninstalled',

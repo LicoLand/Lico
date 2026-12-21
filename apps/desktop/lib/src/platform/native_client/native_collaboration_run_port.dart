@@ -38,7 +38,8 @@ final class NativeCollaborationRunPort implements CollaborationRunPort {
     try {
       final root = await _dataRoot();
       final raw = await _executor.execute([
-        'extension-host',
+        'extensions',
+        'host',
         'collaboration-runs',
         root,
         '--conversation-id',
@@ -73,7 +74,8 @@ final class NativeCollaborationRunPort implements CollaborationRunPort {
     try {
       final root = await _dataRoot();
       final raw = await _executor.execute([
-        'extension-host',
+        'extensions',
+        'host',
         'collaboration-runs',
         root,
         '--run-id',
@@ -99,7 +101,8 @@ final class NativeCollaborationRunPort implements CollaborationRunPort {
     try {
       final root = await _dataRoot();
       final raw = await _executor.execute([
-        'extension-host',
+        'extensions',
+        'host',
         'collaboration-runs',
         root,
         '--run-id',
