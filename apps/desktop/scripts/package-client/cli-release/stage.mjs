@@ -5,7 +5,12 @@ import process from "node:process";
 import { assertCliReleaseEnvironment, packageClientRuntime, packageFailure } from "../cli-policy.mjs";
 import { readArchiveMembers, writeArtifact } from "./release-archive.mjs";
 import { signedCliArchive } from "./signed-release.mjs";
-import { CLI_RELEASE_BINARIES, cliReleaseTargetFor, cliReleaseVersion } from "./targets.mjs";
+import {
+  CLI_RELEASE_ARCHIVE_BINARY_NAMES,
+  CLI_RELEASE_BINARIES,
+  cliReleaseTargetFor,
+  cliReleaseVersion,
+} from "./targets.mjs";
 
 const CONTRACT_MEMBER = "contract.json";
 
@@ -34,17 +39,21 @@ export async function stageCliRelease({
         metadataToken: environment.GITHUB_ACTIONS === "true" ? environment.CLI_RELEASE_METADATA_TOKEN : undefined,
       });
   const suffix = platform === "windows" ? ".exe" : "";
-  const members = readArchiveMembers(archive, [
-    ...CLI_RELEASE_BINARIES.map((name) => `${name}${suffix}`),
-    CONTRACT_MEMBER,
-  ]);
-  const contract = parseContract(members.get(CONTRACT_MEMBER));
+  const binaryCandidates = CLI_RELEASE_ARCHIVE_BINARY_NAMES.map((name) => `${name}${suffix}`);
+  const members = readArchiveMembers(archive, [CONTRACT_MEMBER], binaryCandidates);
+  const presentBinaries = binaryCandidates.filter((name) => members.has(name));
+  if (presentBinaries.length === 0) packageFailure("cli_release_archive_member_missing");
+  if (presentBinaries.length > 1) packageFailure("cli_release_archive_invalid");
+  const binaryBytes = members.get(presentBinaries[0]);
+  const contractBytes = members.get(CONTRACT_MEMBER);
+  const contract = parseContract(contractBytes);
   if (contract.cliVersion !== version) packageFailure("cli_release_version_mismatch");
   if (contract.target !== target) packageFailure("cli_release_target_mismatch");
 
   mkdirSync(stagingDirectory, { recursive: true });
-  for (const [name, bytes] of members) {
-    writeArtifact(path.join(stagingDirectory, name), bytes, name === CONTRACT_MEMBER ? 0o644 : 0o755);
+  writeArtifact(path.join(stagingDirectory, CONTRACT_MEMBER), contractBytes, 0o644);
+  for (const name of CLI_RELEASE_BINARIES) {
+    writeArtifact(path.join(stagingDirectory, `${name}${suffix}`), binaryBytes, 0o755);
   }
   return Object.freeze({
     cliVersion: contract.cliVersion,

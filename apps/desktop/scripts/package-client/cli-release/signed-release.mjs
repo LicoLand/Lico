@@ -12,7 +12,7 @@ import { packageClientRuntime, packageFailure } from "../cli-policy.mjs";
 import { writeArtifact } from "./release-archive.mjs";
 import { cliReleaseArchiveName, isCliReleaseTarget } from "./targets.mjs";
 
-const REPO = "LicoLand/LicoUp-CLI";
+const REPO = "LicoLand/Lico-CLI";
 const MANIFEST = "licoup-update-manifest.json";
 const MANIFEST_SCHEMA = "licoup-cli-update-1";
 const DIGEST = /^[a-f0-9]{64}$/iu;

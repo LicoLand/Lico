@@ -5,11 +5,19 @@ import { packageClientRuntime, packageFailure } from "../cli-policy.mjs";
 import { clientProductIdentity } from "../product-identity.mjs";
 
 /**
- * The one binary every CLI release archive carries: `licoup` provides the
- * client CLI, the gateway service, the Lico Agent runtime and the migration
- * tool through its process entries.
+ * The staged sidecar binary name expected by Desktop packaging: it provides
+ * the client CLI, the gateway service, the Lico Agent runtime and the
+ * migration tool through its process entries.
  */
 export const CLI_RELEASE_BINARIES = Object.freeze(["licoup"]);
+
+/**
+ * Archive executable member names accepted from a signed CLI release archive.
+ * Current CLI releases ship `lico` (and legacy releases ship `licoup`);
+ * staging validates that exactly one is present and writes it to the Desktop's
+ * staged sidecar path.
+ */
+export const CLI_RELEASE_ARCHIVE_BINARY_NAMES = Object.freeze(["lico", "licoup"]);
 
 /** The staged binary that provides `licoup migrate`, never bundled as a
  * separate migration-tool asset. */
