@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'support/native_launch.dart';
+
 import 'package:licoup/src/platform/native_client/agent_service.dart';
 import 'package:licoup/src/backend/features/agents/services/agent_usage_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +13,8 @@ void main() {
   test('scans agent usage through licoup agent-usage scan', () async {
     final captured = <List<String>>[];
     final agentService = AgentService(
-      runCliExecutable: (executable, args, env) async {
+      runCliExecutable: (executable, launch, env) async {
+        final args = nativeCommand(launch);
         captured.add(List<String>.from(args));
         return ProcessResult(
           0,
@@ -75,7 +78,8 @@ void main() {
   test('manual scan requests a cache-aware forced refresh', () async {
     final captured = <List<String>>[];
     final agentService = AgentService(
-      runCliExecutable: (executable, args, env) async {
+      runCliExecutable: (executable, launch, env) async {
+        final args = nativeCommand(launch);
         captured.add(List<String>.from(args));
         return ProcessResult(
           0,
@@ -188,7 +192,8 @@ void main() {
   test('bounds a manually selected history window to 90 days', () async {
     final captured = <List<String>>[];
     final agentService = AgentService(
-      runCliExecutable: (executable, args, env) async {
+      runCliExecutable: (executable, launch, env) async {
+        final args = nativeCommand(launch);
         captured.add(List<String>.from(args));
         return ProcessResult(
           0,
@@ -220,7 +225,8 @@ void main() {
   test('loads retained agent usage reports through licoup', () async {
     final captured = <List<String>>[];
     final agentService = AgentService(
-      runCliExecutable: (executable, args, env) async {
+      runCliExecutable: (executable, launch, env) async {
+        final args = nativeCommand(launch);
         captured.add(List<String>.from(args));
         return ProcessResult(
           0,

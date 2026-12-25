@@ -63,8 +63,8 @@ final class _OptionalCollaborationRunnerTrustSectionState
             const SizedBox(height: 6),
             Text(
               widget.isChinese
-                  ? '信任根只用于验证指定 GitHub 仓库中、固定 identity 的 LicoUp runner。导入不会下载、安装、组装或启动 runner。'
-                  : 'This trust root verifies only the fixed-identity LicoUp runner from the named GitHub repository. Import does not download, install, assemble, or start a runner.',
+                  ? '信任根只用于验证指定 GitHub 仓库中、固定 identity 的 Lico runner。导入不会下载、安装、组装或启动 runner。'
+                  : 'This trust root verifies only the fixed-identity Lico runner from the named GitHub repository. Import does not download, install, assemble, or start a runner.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 10),

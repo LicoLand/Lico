@@ -1,4 +1,6 @@
 import 'dart:io';
+
+import 'support/native_launch.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/platform/native_client/agent_service.dart';
 
@@ -10,7 +12,8 @@ void main() {
     setUp(() {
       capturedArgs = [];
       service = AgentService(
-        runCliExecutable: (executable, args, env) async {
+        runCliExecutable: (executable, launch, env) async {
+          final args = nativeCommand(launch);
           capturedArgs = args;
           // Return a dummy successful JSON response to satisfy the JSON decoder
           if (args.contains('list')) {

@@ -1,4 +1,4 @@
-# LicoUp Desktop Client
+# Lico Desktop Client
 
 [English (normative)](README.md) · 简体中文本地化
 
@@ -22,16 +22,16 @@
 - `Conversations`：检索、管理并备份全部或关键词命中的原生对话；
 - `Skill Hub`：按智能体发现和展示本机已有技能、统计调用频率，并把选中的技能移入系统废纸篓；
 - `Usage`：按智能体或模型统计 Token，用最近 30 天作为默认窗口；
-- `Devices`：enroll 与配对桌面端点，并通过客户端自有 `licoarc-client` 线路
+- `Devices`：enroll 与配对桌面端点，并通过客户端自有 `cordinary-client` 线路
   交换受保护的会话消息；
 - `Settings`：本机设置、平台授权和外部传输审批。
 
 ACP 与 MCP 是内置协议适配基础，不占用独立导航入口。
 
-`Devices` 会话通过 `licoarc-client` 和候选子协议 `licoarc.mailbox.v1` 连接到
-显式配置的 `BadTower.js` 通讯站。Lico Arc Protocol 拥有线上可观测的
+`Devices` 会话通过 `cordinary-client` 和候选子协议 `cordinary.mailbox.v1` 连接到
+显式配置的 `BadTower.js` 通讯站。Cordinary Protocol 拥有线上可观测的
 Pairwise Protection、Generic Message、Reliable Exchange、协商与 Transport
-Profile 语义；LicoUp 继续拥有自己的私钥、Provider 配置、明文、历史、备份、
+Profile 语义；Lico 继续拥有自己的私钥、Provider 配置、明文、历史、备份、
 信任决定、审批和本地效果。
 
 当前打包目标包括 Antigravity、Claude Code、Codex、DeepSeek Harness、
@@ -56,7 +56,7 @@ adapter 必须保持 fail closed。
 支持执行中注入，客户端可以实时回显当前轮过程，但必须等该轮完成后再启动下一轮。
 
 所有打包桌面适配器都把已接受轮次交给当前客户端数据根唯一的本机 CLI 宿主。关闭
-LicoUp 只会移除 GUI 观察者，不会取消、steer、截断活动轮次或让它超时。替换后的客户端
+Lico 只会移除 GUI 观察者，不会取消、steer、截断活动轮次或让它超时。替换后的客户端
 或 stdio 代理使用进程内游标（GUI 完整重启后从零开始）重新附着同一个 Conversation 作用域
 轮次句柄，按序重放已提交帧，再继续接收实时输出。宿主只使用客户端私有的本机 IPC；
 canonical Conversation Event 是持久重放权威，每个活动轮次的 16 MiB 可丢弃缓存只保存热尾部，游标

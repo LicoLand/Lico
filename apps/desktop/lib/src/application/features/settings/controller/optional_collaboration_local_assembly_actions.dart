@@ -104,8 +104,8 @@ final class OptionalCollaborationLocalAssemblyActions {
       context.replaceLocalServer(server);
       context.localDeploymentPlan = null;
       context.reportAction(
-        'LicoUp 组件已完成本机组装，当前等待单独部署确认；受签名 runner 尚未执行。',
-        'The LicoUp components are assembled and awaiting separate deployment approval; the signed runner has not executed.',
+        'Lico 组件已完成本机组装，当前等待单独部署确认；受签名 runner 尚未执行。',
+        'The Lico components are assembled and awaiting separate deployment approval; the signed runner has not executed.',
       );
       return true;
     } catch (_) {

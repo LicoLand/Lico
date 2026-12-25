@@ -115,6 +115,8 @@ final class ShellProjectionProducer {
       id: config.id,
       label: config.labelFor(),
       modeId: config.mode.id,
+      lightPresetId: config.lightPresetId,
+      darkPresetId: config.darkPresetId,
       tokens: tokens,
     );
   }
@@ -162,6 +164,8 @@ AppearanceProjection resolveAppearanceProjection(
   fontPreference: appearance.fontPreference,
   reduceMotion: appearance.reduceMotion,
   loadingEffectId: appearance.loadingEffectId,
+  wallpaperId: appearance.wallpaperId,
+  wallpaper: appearance.wallpaper,
   planTokens: appearance.planAppearance?.tokens ?? const <String, String>{},
   planFallbackReason: appearance.planAppearance?.fallbackReason,
   presets: appearance.presets.map(

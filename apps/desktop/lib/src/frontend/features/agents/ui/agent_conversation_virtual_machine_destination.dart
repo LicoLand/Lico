@@ -42,7 +42,7 @@ class ConversationVirtualMachineDestinationChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.dns_outlined, size: 13, color: colors.accent),
+              Icon(Icons.dns_outlined, size: 13, color: colors.selectionInk),
               const SizedBox(width: 5),
               Flexible(
                 child: Text(
@@ -50,7 +50,7 @@ class ConversationVirtualMachineDestinationChip extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: colors.accent,
+                    color: colors.selectionInk,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),

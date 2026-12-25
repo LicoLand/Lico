@@ -25,6 +25,7 @@ void main() {
 
       final preview = await actions.previewHttpTransfer(request);
       expect(runner.lastArgs, const [
+        'conversation',
         'mcp',
         'http',
         'preview',
@@ -39,6 +40,14 @@ void main() {
       expect(privatePreview['messageJson'], contains('tools/call'));
 
       await actions.executeHttpTransfer(preview, confirmed: true);
+      expect(runner.lastArgs, const [
+        'conversation',
+        'mcp',
+        'http',
+        'execute',
+        '--stdin-json',
+        'true',
+      ]);
       final privateExecution =
           jsonDecode(runner.lastStdin) as Map<String, dynamic>;
       expect(privateExecution['planId'], preview.planId);

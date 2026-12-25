@@ -33,7 +33,7 @@ class MessagingAgentAvatar extends StatelessWidget {
     final colors = context.licoColors;
     final activityColor = switch (activity) {
       AgentConversationTabActivity.needsApproval => colors.warning,
-      AgentConversationTabActivity.workFinished => colors.accent,
+      AgentConversationTabActivity.workFinished => colors.selectionInk,
       AgentConversationTabActivity.none => null,
     };
     final resolvedTarget = target;

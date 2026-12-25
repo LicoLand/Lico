@@ -3,7 +3,9 @@ import 'dart:collection';
 import 'appearance_resource_state.dart';
 import 'layout_profile.dart';
 import 'layout_style.dart';
+import 'loading_effect_preference.dart';
 import 'reduce_motion_preference.dart';
+import 'wallpaper_preference.dart';
 
 export 'reduce_motion_preference.dart' show ReduceMotionPreference;
 
@@ -27,7 +29,8 @@ final class PresentationPreferences {
     required String appearancePresetId,
     required String localePreference,
     ReduceMotionPreference reduceMotion = ReduceMotionPreference.system,
-    String loadingEffectId = 'spinner',
+    String loadingEffectId = LoadingEffectIds.theme,
+    String wallpaperId = WallpaperIds.theme,
     Map<LayoutProfileId, LayoutStyleId> layoutStyleIds = const {},
     Map<String, PresentationResourceSelection> resourceSelections = const {},
   }) {
@@ -45,6 +48,7 @@ final class PresentationPreferences {
       localePreference: locale,
       reduceMotion: reduceMotion,
       loadingEffectId: loadingEffectId,
+      wallpaperId: wallpaperId,
       layoutStyleIds: UnmodifiableMapView(
         Map<LayoutProfileId, LayoutStyleId>.of(layoutStyleIds),
       ),
@@ -103,7 +107,11 @@ final class PresentationPreferences {
       reduceMotion: ReduceMotionPreference.parse(rawReduceMotion),
       loadingEffectId: json['loadingEffectId'] is String
           ? json['loadingEffectId']! as String
-          : 'spinner',
+          : LoadingEffectIds.theme,
+      wallpaperId: switch (json['wallpaperId']) {
+        final String id when id.trim().isNotEmpty => id,
+        _ => WallpaperIds.theme,
+      },
       layoutStyleIds: layoutStyleIds,
       resourceSelections: readResourceSelections(json['resourceSelections']),
     );
@@ -126,11 +134,26 @@ final class PresentationPreferences {
     required this.localePreference,
     required this.reduceMotion,
     required this.loadingEffectId,
+    required this.wallpaperId,
     required this.layoutStyleIds,
     required this.resourceSelections,
   });
 
   static const schemaVersion = 1;
+
+  /// Every top-level member this build writes. Anything else in a stored
+  /// document belongs to another build and is carried along unchanged.
+  static const fields = {
+    'schemaVersion',
+    'layoutProfileId',
+    'appearancePresetId',
+    'localePreference',
+    'reduceMotion',
+    'loadingEffectId',
+    'wallpaperId',
+    'layoutStyleIds',
+    'resourceSelections',
+  };
 
   /// Read-side one-time id aliases for documents persisted before the
   /// dashboard/desktop profile rename.
@@ -158,7 +181,12 @@ final class PresentationPreferences {
   final String appearancePresetId;
   final String localePreference;
   final ReduceMotionPreference reduceMotion;
+
+  /// How "still working" is drawn; see [LoadingEffectIds].
   final String loadingEffectId;
+
+  /// What sits behind the client's surfaces; see [WallpaperIds].
+  final String wallpaperId;
 
   /// Per-profile column-style choices. Entries for profiles that declare no
   /// styles are inert: the effective style always comes from the profile's
@@ -184,6 +212,7 @@ final class PresentationPreferences {
     String? localePreference,
     ReduceMotionPreference? reduceMotion,
     String? loadingEffectId,
+    String? wallpaperId,
     Map<LayoutProfileId, LayoutStyleId>? layoutStyleIds,
     Map<String, PresentationResourceSelection>? resourceSelections,
   }) {
@@ -193,6 +222,7 @@ final class PresentationPreferences {
       localePreference: localePreference ?? this.localePreference,
       reduceMotion: reduceMotion ?? this.reduceMotion,
       loadingEffectId: loadingEffectId ?? this.loadingEffectId,
+      wallpaperId: wallpaperId ?? this.wallpaperId,
       layoutStyleIds: layoutStyleIds ?? this.layoutStyleIds,
       resourceSelections: resourceSelections ?? this.resourceSelections,
     );
@@ -224,6 +254,9 @@ final class PresentationPreferences {
     'localePreference': localePreference,
     'reduceMotion': reduceMotion.name,
     'loadingEffectId': loadingEffectId,
+    // Omitted at its default, so a document that never chose a wallpaper keeps
+    // the shape the previous release wrote.
+    if (wallpaperId != WallpaperIds.theme) 'wallpaperId': wallpaperId,
     'layoutStyleIds': {
       for (final entry in layoutStyleIds.entries)
         entry.key.value: entry.value.value,
@@ -246,6 +279,7 @@ final class PresentationPreferences {
           other.localePreference == localePreference &&
           other.reduceMotion == reduceMotion &&
           other.loadingEffectId == loadingEffectId &&
+          other.wallpaperId == wallpaperId &&
           _sameStyleIdMap(other.layoutStyleIds, layoutStyleIds) &&
           _sameResourceSelections(other.resourceSelections, resourceSelections);
 
@@ -256,6 +290,7 @@ final class PresentationPreferences {
     localePreference,
     reduceMotion,
     loadingEffectId,
+    wallpaperId,
     Object.hashAllUnordered(
       layoutStyleIds.entries.map(
         (entry) => Object.hash(entry.key, entry.value),
@@ -326,6 +361,8 @@ abstract interface class PresentationPreferencesRepository {
   );
 
   Future<PresentationPreferences> setLoadingEffect(String id);
+
+  Future<PresentationPreferences> setWallpaper(String id);
 
   Future<PresentationPreferences> setResourceSelection(
     PresentationResourceKind kind,

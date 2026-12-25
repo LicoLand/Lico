@@ -782,7 +782,7 @@ AgentConversationSession canonicalGroupConversationSession(
     adapterId: 'canonical-conversation',
     sourceKind: 'canonical-conversation',
     sourceClient: 'licoup',
-    sourceClientLabel: 'LicoUp',
+    sourceClientLabel: 'Lico',
     native: false,
     readOnly: false,
     messageCount: conversation.eventCount,

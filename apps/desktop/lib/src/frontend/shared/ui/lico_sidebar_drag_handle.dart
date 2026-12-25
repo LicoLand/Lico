@@ -458,22 +458,23 @@ class _PlacementSchematicState extends State<_PlacementSchematic> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = context.licoColors;
+    final isDark = colors.isDark;
     final tileFill = widget.active
         ? (isDark
               ? Colors.white.withValues(alpha: 0.16)
-              : Colors.black.withValues(alpha: 0.09))
+              : colors.selectedSurface)
         : _hovered
-        ? (isDark
-              ? Colors.white.withValues(alpha: 0.09)
-              : Colors.black.withValues(alpha: 0.05))
+        ? (isDark ? Colors.white.withValues(alpha: 0.09) : colors.hoverOverlay)
         : Colors.transparent;
     final ink = widget.active || _hovered
-        ? (isDark ? const Color(0xFFF2F2F7) : const Color(0xFF1F1A16))
-        : (isDark ? const Color(0xB8EBEBF5) : const Color(0x993B2A1F));
-    final dimPane = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : Colors.black.withValues(alpha: 0.07);
+        ? (isDark
+              ? const Color(0xFFF2F2F7)
+              : widget.active
+              ? colors.selectionInk
+              : colors.text)
+        : (isDark ? const Color(0xB8EBEBF5) : colors.textMuted);
+    final dimPane = isDark ? Colors.white.withValues(alpha: 0.10) : colors.line;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
@@ -581,6 +582,7 @@ class _SidebarDragOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.maybeOf(context)?.size ?? Size.zero;
+    final ink = context.licoColors.selectionInk;
     const inset = 12.0;
     const zoneWidth = 300.0;
     final zone = Rect.fromLTWH(
@@ -600,9 +602,9 @@ class _SidebarDragOverlay extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
-                  color: const Color(0x227B5CC9),
+                  color: ink.withValues(alpha: 0.13),
                   border: Border.all(
-                    color: const Color(0xAA8B6CE0),
+                    color: ink.withValues(alpha: 0.6),
                     width: 1.5,
                   ),
                 ),

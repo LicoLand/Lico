@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:licoup/src/frontend/layout/layout_destination_presentation.dart';
 import 'package:licoup/src/frontend/layout/layout_palette.dart';
+import 'package:licoup/src/frontend/layout/profiles/dashboard/desktop/tokens/dashboard_desktop_tokens.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/conversation_material_scope.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_window_ground.dart';
@@ -127,7 +128,8 @@ final class DashboardPlainSettingsPresentation
   bool get indexHostedByNavigation => true;
 
   @override
-  EdgeInsetsGeometry get contentPadding => EdgeInsets.zero;
+  EdgeInsetsGeometry get contentPadding =>
+      DashboardPlainMetrics.mainViewPadding.copyWith(left: 0, right: 0);
 
   @override
   EdgeInsetsGeometry get indexPadding =>

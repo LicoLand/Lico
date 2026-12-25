@@ -1,4 +1,4 @@
-# LicoUp 架构
+# Lico 架构
 
 | 关联文档 | 语言 / 路径 | 权威职责 |
 |:---|:---|:---|
@@ -12,7 +12,7 @@
 
 [安全与数据边界](SECURITY-AND-DATA-BOUNDARY.zh-CN.md) 负责详细机制；本入口保留以下跨文档不变量：
 
-- 不可信的通讯站只承担传输。Devices 使用候选子协议 `licoarc.mailbox.v1`；对端身份、新鲜性、重放拒绝与经认证的最终回执仍由端点判定。
+- 不可信的通讯站只承担传输。Devices 使用候选子协议 `cordinary.mailbox.v1`；对端身份、新鲜性、重放拒绝与经认证的最终回执仍由端点判定。
 - 本地路径、日志、历史、用量记录、凭据和原始运行时数据留在设备上。只有已批准的受保护对端内容与协议所需的最小路由字段可跨越通讯站边界。
 - 当前平台密钥保管在可用时使用操作系统安全存储，否则明确使用仅内存保管。调用方参数和普通状态文件都不能证明用户已经批准；受保护效果需要平台持有的授权会话。
 - 对已批准的端到端传输，发送方在任何网络 I/O 前完成加密；通讯站永远拿不到明文或端点密钥。
@@ -26,11 +26,11 @@ Agent 对话继续由 Rust 宿主管理。新会话和原生续接会话在进�
 
 ## 水平分层与垂直领域切片
 
-LicoUp 的整体系统由 **水平平台分层（Horizontal Tiers）** 与 **垂直业务切片（Vertical Domain Slices）** 共同构成：
+Lico 的整体系统由 **水平平台分层（Horizontal Tiers）** 与 **垂直业务切片（Vertical Domain Slices）** 共同构成：
 
 ### 1. 水平平台四层体系
 1. **第 1 层：Flutter 用户外观层（Flutter Presentation / Shell Layer）** — 纯用户外观与交互呈现，不承担核心业务处理逻辑（现有残留逻辑后续逐步下移剥离）。
-2. **第 2 层：Bridging Contract 桥接协议层（Bridging Contract / RPC Protocol Layer）** — 负责 Flutter 与 Rust 间结构化 RPC 交互（桌面端通过 `licoup serve --stdio` 使用 JSON-RPC 2.0）。功能组件不直接构造 CLI 参数数组。
+2. **第 2 层：Bridging Contract 桥接协议层（Bridging Contract / RPC Protocol Layer）**：负责 Flutter 与 Rust 间结构化 RPC 交互（桌面端通过 `lico [--data-home <dir>] --owner-pid <pid> conversation serve --stdio` 使用 JSON-RPC 2.0）。功能组件不直接构造 CLI 参数数组。
 3. **第 3 层：Rust 功能核心与基础设施层（Rust Functional Core & Infrastructure Layer）** — 内部清晰划分为：
    - **Rust 业务领域（Domain Core）**：包含 `Canonical Conversation`（调度门与轮次宿主）、`Acativa`（策略 Graph 与路由决策）以及 `Agent Adapters`（注册表所列智能体协议与运行时调度）。
    - **Rust 基础设施与对外交互层（Infrastructure & External Boundary）**：作为应用内外部世界的清晰交界线，包含 **数据库存储（SQLite WAL）**、**动态配置文件**、**密钥管理门面（叠加在原生层之上）**、**网络通信与传输** 以及 **PTY/TTY 伪终端与子进程管理** 五大底层对外模块。
@@ -39,7 +39,7 @@ LicoUp 的整体系统由 **水平平台分层（Horizontal Tiers）** 与 **垂
 ### 2. 垂直业务切片（Vertical Slices）
 如 **Conversation（智能体对话）** 本身是一个端到端的垂直架构，纵向贯穿了 Flutter 界面交互、桥接协议、Rust 领域调度、底层数据库/网络/PTY 基础设施以及操作系统底层环境。
 
-稳定端点线路语义由 Lico Arc Protocol 而不是本客户端仓库负责。
+稳定端点线路语义由 Cordinary Protocol 而不是本客户端仓库负责。
 
 ---
 
@@ -147,7 +147,7 @@ flowchart TB
 | **安全与数据边界** | 第 3 层：功能核心层 | [SECURITY-AND-DATA-BOUNDARY.zh-CN.md](SECURITY-AND-DATA-BOUNDARY.zh-CN.md) | 虚拟机探测隔离、端点保护预览、平台密钥保管与数据零信任 |
 | **扩展平台** | 第 3 层：功能核心层 | [EXTENSION-PLATFORM.md](EXTENSION-PLATFORM.md) | 扩展契约、Profile、载体、生命周期、内核决定与包自描述兼容列表 |
 | **部署 Profile** | 第 3 层：功能核心层 | [DEPLOYMENT-PROFILES.md](DEPLOYMENT-PROFILES.md) | 安装 Profile、安装闭包、能力归属与第一方包规则 |
-| **原生系统平台桥接** | 第 4 层：原生适配层 | `crates/licoup/src/platform/`（LicoUp-CLI） | macOS、Windows、Linux 底层 OS API 与工具链实现 |
+| **原生系统平台桥接** | 第 4 层：原生适配层 | `crates/lico/src/platform/`（Lico-CLI） | macOS、Windows、Linux 底层 OS API 与工具链实现 |
 
 ---
 
@@ -162,11 +162,11 @@ flowchart TB
 | `tools/` | 可复用的构建与验证工具 |
 | `docs/` | 架构、功能、协议与工作流文档 |
 
-Rust workspace——`crates/licoup/`（Rust 客户端核心、命令与平台桥接，
+Rust workspace——`crates/lico/`（Rust 客户端核心、命令与平台桥接，
 第 3 层与第 4 层）以及 gateway、workflow、conversation、agent-runtime、
 platform-bridge、endpoint-core、protocol-binding、client-state、adapter 与
 convergence crate——位于组件仓库
-[LicoUp-CLI](https://github.com/LicoLand/LicoUp-CLI)。本仓库消费其交付的
+[Lico-CLI](https://github.com/LicoLand/Lico-CLI)。本仓库消费其交付的
 二进制与包载荷，不携带也不构建 Rust 源码。
 
 计划、临时脚本、本地技能、原始证据和运行时数据属于本地工作材料，不进入公开源码。
@@ -256,7 +256,7 @@ Application 状态；一次 resize 只发布一次 Environment 更新，并触�
 
 ### Flutter 渲染性能——维护要求
 
-LicoUp 是桌面级智能体会话客户端，含流式内容、实时状态更新与复杂布局。
+Lico 是桌面级智能体会话客户端，含流式内容、实时状态更新与复杂布局。
 Flutter 渲染性能是一等架构关注点。
 
 #### 强制实践

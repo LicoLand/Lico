@@ -7,11 +7,11 @@ Updated: 2026-09-30
 | **规范版本** | [English (Normative)](RUST-INFRASTRUCTURE-LAYER.md) | 基础设施与对外交互层英文规范 |
 | **架构主文档** | [docs/architecture/README.zh-CN.md](README.zh-CN.md) | 四层顶层客户端架构与总览 |
 | **Conversation 垂直领域** | [CONVERSATION-DOMAIN.zh-CN.md](CONVERSATION-DOMAIN.zh-CN.md) | 统一聊天存储、Membership 与调度门 |
-| **共享基础组件** | `crates/licoup-foundation/`（LicoUp-CLI） | 词法路径、私有文件与归档操作、有界队列、ACP 报文编解码、ANSI 清理与严格 URL 校验 |
-| **原生系统适配** | `crates/licoup/src/platform/`（LicoUp-CLI） | 操作系统专用 API、原生进程、驱动与平台脚本 |
+| **共享基础组件** | `crates/lico-foundation/`（Lico-CLI） | 词法路径、私有文件与归档操作、有界队列、ACP 报文编解码、ANSI 清理与严格 URL 校验 |
+| **原生系统适配** | `crates/lico/src/platform/`（Lico-CLI） | 操作系统专用 API、原生进程、驱动与平台脚本 |
 | **安全与数据边界** | [SECURITY-AND-DATA-BOUNDARY.zh-CN.md](SECURITY-AND-DATA-BOUNDARY.zh-CN.md) | 数据流动规则与零信任通信边界 |
 
-本文档定义 **第 3 层：Rust 功能核心层** 中的「基础设施与对外交互层（Infrastructure & External Boundary Layer）」。这一层直接与底层操作系统、文件系统、终端设备、网络或外部进程环境交互，构成了 LicoUp 应用内部核心业务与外部物理世界的**清晰交界线**。本层的 Rust 源码位于 LicoUp-CLI 仓库，Rust workspace 归其所有。
+本文档定义 **第 3 层：Rust 功能核心层** 中的「基础设施与对外交互层（Infrastructure & External Boundary Layer）」。这一层直接与底层操作系统、文件系统、终端设备、网络或外部进程环境交互，构成了 Lico 应用内部核心业务与外部物理世界的**清晰交界线**。本层的 Rust 源码位于 Lico-CLI 仓库，Rust workspace 归其所有。
 
 ---
 
@@ -54,7 +54,7 @@ flowchart TB
 ## 2. 五大核心底层模块规范
 
 ### 模块一：数据库存储（Database Storage）
-- **核心职责**：负责 LicoUp 所有业务事实（统一 Conversation 聊天事实、Membership 席位、Event/EventPart、工作流运行日志、用量统计）的本地 ACID 持久化。
+- **核心职责**：负责 Lico 所有业务事实（统一 Conversation 聊天事实、Membership 席位、Event/EventPart、工作流运行日志、用量统计）的本地 ACID 持久化。
 - **技术实现**：
   - 基于 SQLite 引擎与 WAL（Write-Ahead Logging）模式，实现并发读写与高吞吐；
   - 提供强类型的迁移（Migration）流水线，确保模式升级的一致性；
@@ -87,7 +87,7 @@ flowchart TB
 - **技术实现**：
   - **HTTP / SSE Client**：高吞吐、支持反压的流式 HTTP 客户端，用于接收 Agent 厂商 SSE 帧与 API 通信；
   - **安全批处理 SSH 隧道**：以 Batch 模式启动系统原生 SSH（`ssh -o BatchMode=yes -o StrictHostKeyChecking=yes`），用于虚拟机与远程 Agent 接入；
-  - **P2P 加密信封传输**：Devices 使用 `licoarc-client` 和 `licoarc.mailbox.v1` 子协议，经不可信的候选通讯站交换受保护消息。
+  - **P2P 加密信封传输**：Devices 使用 `cordinary-client` 和 `cordinary.mailbox.v1` 子协议，经不可信的候选通讯站交换受保护消息。
 - **边界约束**：
   - 传输层只负责有界字节/帧 IO 与连接生命周期管理，不参与报文内容语义解析或业务状态机决策。
 

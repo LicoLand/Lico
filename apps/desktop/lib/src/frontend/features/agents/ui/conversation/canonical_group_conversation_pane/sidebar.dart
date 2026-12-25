@@ -248,6 +248,9 @@ class _CanonicalGroupSidebarRow extends StatelessWidget {
     final title = conversation.title.trim().isEmpty
         ? strings.groupConversation
         : conversation.title.trim();
+    final selectedInk = selected
+        ? LicoSelectionLight.contentInk(context)
+        : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
       child: Material(
@@ -271,9 +274,9 @@ class _CanonicalGroupSidebarRow extends StatelessWidget {
                   Icon(
                     Icons.groups_2_rounded,
                     size: 20,
-                    color: selected && !LicoSelectionLight.isStarlight(context)
-                        ? colors.selectionInk
-                        : ConversationVisualTokens.groupIdentityMark(colors),
+                    color:
+                        selectedInk ??
+                        ConversationVisualTokens.groupIdentityMark(colors),
                   ),
                   const SizedBox(width: 9),
                   Expanded(
@@ -285,22 +288,9 @@ class _CanonicalGroupSidebarRow extends StatelessWidget {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style:
-                              (selected &&
-                                          !LicoSelectionLight.isStarlight(
-                                            context,
-                                          )
-                                      ? ramp.childTitleSelected
-                                      : ramp.childTitle)
-                                  .copyWith(
-                                    color:
-                                        selected &&
-                                            !LicoSelectionLight.isStarlight(
-                                              context,
-                                            )
-                                        ? null
-                                        : colors.text,
-                                  ),
+                          style: selectedInk != null
+                              ? ramp.childTitleSelected
+                              : ramp.childTitle.copyWith(color: colors.text),
                         ),
                         Text(
                           activeSeats > 0
@@ -310,22 +300,14 @@ class _CanonicalGroupSidebarRow extends StatelessWidget {
                               : strings.dynamicRoomSidebarSubtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style:
-                              (selected &&
-                                          !LicoSelectionLight.isStarlight(
-                                            context,
-                                          )
-                                      ? ramp.childMetaSelected
-                                      : ramp.childMeta)
-                                  .copyWith(
-                                    color:
-                                        selected &&
-                                            !LicoSelectionLight.isStarlight(
-                                              context,
-                                            )
-                                        ? null
-                                        : colors.textMuted,
+                          style: selectedInk != null
+                              ? ramp.childMetaSelected
+                              : ramp.childMeta.copyWith(
+                                  color: LicoSelectionLight.supportingInk(
+                                    colors,
+                                    selected: selected,
                                   ),
+                                ),
                         ),
                       ],
                     ),

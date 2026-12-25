@@ -14,5 +14,5 @@
 
 These documents explain
 implemented client behavior and link to the code, schemas, catalogs, and
-verifiers that own detailed current implementation facts. Lico Arc Protocol,
+verifiers that own detailed current implementation facts. Cordinary Protocol,
 not these client documents, owns stable endpoint wire semantics.

@@ -218,7 +218,7 @@ class MessagingDetailsPanelBody extends StatelessWidget {
   }
 }
 
-/// Canonical ID shown in Details and accepted by LicoUp conversation MCP get.
+/// Canonical ID shown in Details and accepted by Lico conversation MCP get.
 String messagingDetailsConversationId(AgentConversationSession session) {
   final localId = session.id.trim();
   final nativeId = session.nativeSessionId.trim();

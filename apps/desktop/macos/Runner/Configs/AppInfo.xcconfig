@@ -5,10 +5,11 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = LicoUp
+PRODUCT_NAME = Lico
 
-// The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = land.lico.licoup
+// The application's bundle identifier. land.lico.licoup is retired in favor of
+// land.lico.desktop for dedicated Lico signing and Keychain access groups.
+PRODUCT_BUNDLE_IDENTIFIER = land.lico.desktop
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 LicoLand. All rights reserved.

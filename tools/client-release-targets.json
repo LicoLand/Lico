@@ -896,7 +896,7 @@
         "templates": [
           "apps/desktop/packaging/linux/appimage/AppRun",
           "apps/desktop/packaging/linux/appimage/LicoUp.desktop",
-          "apps/desktop/packaging/linux/appimage/land.lico.licoup.metainfo.xml"
+          "apps/desktop/packaging/linux/appimage/land.lico.desktop.metainfo.xml"
         ]
       }
     },
@@ -960,7 +960,7 @@
         "templates": [
           "apps/desktop/packaging/linux/appimage/AppRun",
           "apps/desktop/packaging/linux/appimage/LicoUp.desktop",
-          "apps/desktop/packaging/linux/appimage/land.lico.licoup.metainfo.xml"
+          "apps/desktop/packaging/linux/appimage/land.lico.desktop.metainfo.xml"
         ]
       }
     }

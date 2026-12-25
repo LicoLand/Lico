@@ -6,7 +6,7 @@ import 'package:licoup/main.dart' as app;
 /// Kept outside `lib/` so release builds never link `flutter_driver` and
 /// `lib/` stays free of `dev_dependencies` imports. Launch via:
 /// `flutter run -d macos -t test_driver/app_driver.dart`
-void main() {
+void main(List<String> arguments) {
   enableFlutterDriverExtension();
-  app.main();
+  app.main(arguments);
 }

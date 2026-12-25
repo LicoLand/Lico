@@ -8,10 +8,11 @@ import 'dart:io';
 
 import 'package:licoup/src/contracts/target_candidate.dart';
 
+import 'fixture_prism.dart';
+
 var _fixtureSeq = 0;
 
 String _synth(String label) => '$label-${_fixtureSeq++}';
-
 
 /// Design-bench home under the OS temp dir (no machine-absolute literal).
 String get fixtureHome => '${Directory.systemTemp.path}/licoup-design-home';
@@ -267,7 +268,11 @@ final List<Map<String, dynamic>> fixtureGroupEvents = [
 
 /// `conversation.events.page` result for the group.
 Map<String, dynamic> fixtureEventPage() => {
-  'events': fixtureGroupEvents,
+  'events': [
+    ...fixtureGroupEvents,
+    if (fixturePrismEnabled)
+      ...FixturePrismRoom.history(fixtureGroupEventsTotal),
+  ],
   'nextCursor': '',
   'totalCount': fixtureGroupEvents.length,
   'hasEarlier': false,

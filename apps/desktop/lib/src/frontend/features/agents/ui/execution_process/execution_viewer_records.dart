@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shared/ui/apple_buttons.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
@@ -103,6 +104,7 @@ class ExecutionViewerRecords extends StatelessWidget {
                     ? LicoPaneGlass.contentInnerCardFill
                     : colors.surfaceRaised),
                 foregroundColor: colors.text,
+                backgroundBuilder: AppleControlButtons.flatBackground,
               ),
             ),
           ),
@@ -204,8 +206,14 @@ class ExecutionViewerRecords extends StatelessWidget {
           style: TextStyle(
             backgroundColor: index == matchIndex
                 ? colors.primary
-                : colors.accentSurface,
-            color: index == matchIndex ? colors.selectionInk : colors.text,
+                : colors.isDark
+                ? colors.accentSurface
+                : colors.selectedSurface,
+            color: index != matchIndex
+                ? colors.text
+                : colors.isDark
+                ? colors.selectionInk
+                : colors.textOnPrimary,
           ),
         ),
       );

@@ -11,6 +11,7 @@ final class NativeApprovalRequest {
     required this.adapterCallbackTokenRef,
     required this.pendingOperationId,
     required this.summary,
+    this.inGroupTurn = false,
     Iterable<String> requestedTools = const <String>[],
   }) : requestedTools = List<String>.unmodifiable(requestedTools);
 
@@ -20,5 +21,9 @@ final class NativeApprovalRequest {
   final String adapterCallbackTokenRef;
   final String pendingOperationId;
   final String summary;
+
+  /// Whether a group turn parked the request. The group shows it, so the
+  /// agent's own conversation is not the one waiting.
+  final bool inGroupTurn;
   final List<String> requestedTools;
 }

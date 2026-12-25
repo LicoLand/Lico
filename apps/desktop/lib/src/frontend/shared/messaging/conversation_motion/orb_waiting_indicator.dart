@@ -115,19 +115,21 @@ class _OrbWaitingIndicatorState extends State<OrbWaitingIndicator>
   Widget build(BuildContext context) {
     if (!widget.active) return const SizedBox.shrink();
     final colors = context.licoColors;
-    final secondary = HSLColor.fromColor(
-      colors.accent,
-    ).withHue((HSLColor.fromColor(colors.accent).hue + 48) % 360).toColor();
-    final tertiary = HSLColor.fromColor(colors.accentStrong)
-        .withHue((HSLColor.fromColor(colors.accentStrong).hue + 320) % 360)
+    final secondary = HSLColor.fromColor(colors.selectionInk)
+        .withHue((HSLColor.fromColor(colors.selectionInk).hue + 48) % 360)
         .toColor();
+    final strong = HSLColor.fromColor(
+      colors.isDark ? colors.accentStrong : colors.selectionInk,
+    );
+    final tertiary = strong.withHue((strong.hue + 320) % 360).toColor();
     return ExcludeSemantics(
       child: RepaintBoundary(
         child: CustomPaint(
           painter: OrbWaitingPainter(
             phase: _controller,
-            palette: [colors.accent, secondary, tertiary],
-            halo: colors.accent,
+            palette: [colors.selectionInk, secondary, tertiary],
+            halo: colors.selectionInk,
+            body: colors.isDark ? null : colors.primary,
             reducedMotion: context.motion(LicoMotion.loopLong) == Duration.zero,
           ),
           size: Size(widget.size * 1.6, widget.size),
@@ -142,6 +144,7 @@ class OrbWaitingPainter extends CustomPainter {
     required this.phase,
     required this.palette,
     required this.halo,
+    this.body,
     this.reducedMotion = false,
   }) : assert(palette.length == 3),
        super(repaint: phase);
@@ -153,6 +156,11 @@ class OrbWaitingPainter extends CustomPainter {
 
   /// Halo and rim tint.
   final Color halo;
+
+  /// Fills the sphere before its light is added. The currents only ever add
+  /// light, so on a light ground, where there is none left to add, a clear
+  /// sphere washes out to gray.
+  final Color? body;
   final bool reducedMotion;
 
   static const _system = OrbSystem();
@@ -185,6 +193,9 @@ class OrbWaitingPainter extends CustomPainter {
 
     canvas.save();
     canvas.clipRect(Rect.fromCircle(center: center, radius: radius));
+    if (body case final body?) {
+      canvas.drawCircle(center, radius, Paint()..color = body);
+    }
     // Deep base wash so the currents have something to glow against.
     canvas.drawCircle(
       center,
@@ -242,6 +253,7 @@ class OrbWaitingPainter extends CustomPainter {
   bool shouldRepaint(OrbWaitingPainter oldDelegate) =>
       phase != oldDelegate.phase ||
       halo != oldDelegate.halo ||
+      body != oldDelegate.body ||
       reducedMotion != oldDelegate.reducedMotion ||
       !listEquals(palette, oldDelegate.palette);
 }

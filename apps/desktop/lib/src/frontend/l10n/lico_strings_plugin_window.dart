@@ -63,7 +63,7 @@ extension LicoStringsPluginWindow on LicoStrings {
         PluginClipboardAccess.allow => isChinese ? '允许' : 'Allowed',
       };
   String get pluginWindowCapabilities =>
-      isChinese ? 'LicoUp 能力' : 'LicoUp capabilities';
+      isChinese ? 'Lico 能力' : 'Lico capabilities';
   String get pluginWindowNone => isChinese ? '无' : 'None';
 
   String get pluginWindowMore => isChinese ? '更多' : 'More';

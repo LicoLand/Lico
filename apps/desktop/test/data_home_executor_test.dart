@@ -8,18 +8,6 @@ import 'package:licoup/src/platform/native_client/data_home_executor.dart';
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
 
 void main() {
-  test('dedicated relocation environment drops inherited root selections', () {
-    final environment = environmentWithoutInheritedRoot({
-      'LICOUP_HOME': '/old/root',
-      'LICOUP_PORTABLE_DIR': '/stale/root',
-      'PATH': '/synthetic/bin',
-    });
-
-    expect(environment['LICOUP_HOME'], '');
-    expect(environment['LICOUP_PORTABLE_DIR'], '');
-    expect(environment['PATH'], '/synthetic/bin');
-  });
-
   test(
     'recovery builds its process environment without resolving the root',
     () async {
@@ -31,13 +19,15 @@ void main() {
       expect(context.normalEnvironmentBuilds, 0);
       expect(context.dataHomeEnvironmentBuilds, 1);
       expect(context.startedArguments, [
+        '--owner-pid',
+        '$pid',
         'conversation',
         'serve',
         '--stdio',
         '--exclusive-data-home',
       ]);
-      expect(context.startedEnvironment?['LICOUP_HOME'], '');
-      expect(context.startedEnvironment?['LICOUP_PORTABLE_DIR'], '');
+      expect(context.startedEnvironment?['LICOUP_HOME'], isNull);
+      expect(context.startedEnvironment?['LICOUP_PORTABLE_DIR'], isNull);
       expect(context.startedEnvironment?['PATH'], '/synthetic/bin');
     },
   );
@@ -69,7 +59,15 @@ void main() {
     final process = _DataHomeProcess();
     final context = _ProcessContext(process);
     await DataHomeExecutor(context).status();
-    expect(context.startedArguments, ['conversation', 'serve', '--stdio']);
+    expect(context.startedArguments, [
+      '--data-home',
+      '/old/root',
+      '--owner-pid',
+      '$pid',
+      'conversation',
+      'serve',
+      '--stdio',
+    ]);
     expect(context.normalEnvironmentBuilds, 1);
     expect(process.request['method'], 'data.home.status');
   });
@@ -83,12 +81,16 @@ void main() {
         'args': ['backup', 'export', '--json'],
       });
       expect(context.startedArguments, [
+        '--data-home',
+        '/old/root',
+        '--owner-pid',
+        '$pid',
         'conversation',
         'serve',
         '--stdio',
         '--exclusive-data-home',
       ]);
-      expect(context.startedEnvironment?['LICOUP_HOME'], '/old/root');
+      expect(context.startedEnvironment?['LICOUP_HOME'], isNull);
       expect(process.request['method'], 'cli.execute');
     },
   );
@@ -139,7 +141,10 @@ Future<Object?> _captureError<T>(Future<T> operation) async {
 }
 
 final class _ProcessContext
-    implements NativeCliProcessContext, NativeCliDataHomeMutationContext {
+    implements
+        NativeCliProcessContext,
+        NativeCliDataHomeMutationContext,
+        NativeCliLaunchRoot {
   _ProcessContext(this.process);
 
   final _DataHomeProcess process;
@@ -154,17 +159,16 @@ final class _ProcessContext
   @override
   Future<Map<String, String>?> buildEnvironment() async {
     normalEnvironmentBuilds += 1;
-    return const {'LICOUP_HOME': '/old/root'};
+    return const {};
   }
+
+  @override
+  Future<String?> launchDataHome() async => '/old/root';
 
   @override
   Future<Map<String, String>?> buildDataHomeMutationEnvironment() async {
     dataHomeEnvironmentBuilds += 1;
-    return const {
-      'LICOUP_HOME': '/old/root',
-      'LICOUP_PORTABLE_DIR': '/older/root',
-      'PATH': '/synthetic/bin',
-    };
+    return const {'PATH': '/synthetic/bin'};
   }
 
   @override

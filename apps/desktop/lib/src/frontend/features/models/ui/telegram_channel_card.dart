@@ -1,3 +1,4 @@
+import 'package:licoup/src/frontend/shared/ui/apple_buttons.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 import 'package:flutter/material.dart';
@@ -194,7 +195,7 @@ final class _TelegramChannelCardState extends State<TelegramChannelCard> {
                   key: const Key('telegram-channel-clear-token'),
                   style: colors.isDark
                       ? FilledButton.styleFrom(foregroundColor: colors.error)
-                      : null,
+                      : AppleControlButtons.lightSecondary(colors),
                   onPressed: _busy || !state.configured
                       ? null
                       : () => widget.intents.send(const ClearTelegramToken()),
@@ -417,7 +418,7 @@ final class _PairingTile extends StatelessWidget {
                 key: primaryKey,
                 style: colors.isDark
                     ? FilledButton.styleFrom(foregroundColor: colors.error)
-                    : null,
+                    : AppleControlButtons.lightSecondary(colors),
                 onPressed: onPrimary,
                 child: Text(primaryLabel),
               )

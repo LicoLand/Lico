@@ -9,13 +9,13 @@
 | **命令身份 ADR** | [docs/adrs/0007-user-terminal-agent-command-identity.md](../adrs/0007-user-terminal-agent-command-identity.md) | 用户终端命令发现与启动绑定决策 |
 | **Rust 基础设施层** | [RUST-INFRASTRUCTURE-LAYER.zh-CN.md](RUST-INFRASTRUCTURE-LAYER.zh-CN.md) | PTY/TTY、网络传输与动态配置 |
 
-本文档定义 LicoUp 中 **各个智能体（Agent）适配器的分类体系、协议适配方案、报文解析归一化与运行时调度架构**。这些适配器的 Rust 源码位于 LicoUp-CLI 仓库，Rust workspace 归其所有。
+本文档定义 Lico 中 **各个智能体（Agent）适配器的分类体系、协议适配方案、报文解析归一化与运行时调度架构**。这些适配器的 Rust 源码位于 Lico-CLI 仓库，Rust workspace 归其所有。
 
 ---
 
 ## 1. 智能体适配方案两大阵营
 
-LicoUp 针对主流智能体的底层协议特征，将打包驱动划分为 **标准/开放行业协议方案** 与 **厂商私有/专属接口方案** 两大阵营：
+Lico 针对主流智能体的底层协议特征，将打包驱动划分为 **标准/开放行业协议方案** 与 **厂商私有/专属接口方案** 两大阵营：
 
 ```mermaid
 flowchart TB
@@ -60,10 +60,10 @@ flowchart TB
 
 ## 3. 核心架构机制与归一化设计
 
-无论底层是标准 ACP、命令行 PTY，还是 Codex / OpenCode 的私有协议，LicoUp 均通过以下四层机制实现架构解耦与归一：
+无论底层是标准 ACP、命令行 PTY，还是 Codex / OpenCode 的私有协议，Lico 均通过以下四层机制实现架构解耦与归一：
 
 ### ① 报文边界单点解析（ADR 0008）
-- **每个智能体都拥有独立解析器**：内核仍持有的智能体把解析器放在 `crates/licoup/src/platform/native_agent_parser/adapters/<agent>/`（LicoUp-CLI）；协议已迁入适配器包的智能体把解析器放在该包内（`crates/licoup-agent-<agent>/src/parser.rs`，LicoUp-CLI），组合处只引用该包，不保留第二份拷贝；
+- **每个智能体都拥有独立解析器**：内核仍持有的智能体把解析器放在 `crates/lico-runtime-adapters/src/platform/native_agent_parser/adapters/<agent>/`（Lico-CLI）；协议已迁入适配器包的智能体把解析器放在该包内（`crates/lico-agent-<agent>/src/parser.rs`，Lico-CLI），组合处只引用该包，不保留第二份拷贝；
 - 原始返回帧（无论 JSON-RPC、NDJSON、SSE 还是 ANSI 字符串）**只进入一次**该解析器；
 - 解析器输出且仅输出封闭的 `Typed Transition`：
   - `ThinkingDelta` / `Reasoning`（思考推理步骤）；
@@ -91,9 +91,9 @@ flowchart TB
 
 1. **禁止在 Flutter 端解析厂商原始协议**：Flutter 永远只消费 Rust 持久化后的 `ClientConversationEvent` 与 `EventPart`，不感知任何 ACP、SSE 或 App Server 细节。
 2. **禁止驱动擅自判定完成**：禁止驱动自行推测完成（如依赖 100ms 静默），完成判定必须由 L1 解析器根据协议显式信号或传输 EOF 独占裁决。
-3. **私有协议隔离演进**：Codex、Antigravity 与 DeepSeek Harness 的私有协议变化只影响其适配器包（`crates/licoup-agent-<agent>/src/`，LicoUp-CLI）；内核仍持有的智能体的协议变化只影响其 `adapters/<agent>/` 目录。两者都不扩散至统一 Conversation 领域层。
-4. **用户终端环境等价**：LicoUp 调起的 CLI 子智能体，其可见环境必须与用户从自身 ZSH 登录终端启动同一 CLI 时完全一致——代理变量、PATH、登录态、工作目录设置均不缺失、不增加、不筛选。禁止通过全局 shell export 或 `launchctl setenv` 实现该等价；等价本身是铁律，而非注入某个子集。
-5. **禁止强制回复格式**：LicoUp 只按 Agent 原本产出的样子显示它的回复。不下发任何要求 Agent 自身文本形状的 schema、响应格式或输出契约；纯自然语言的回复，不会因为没有格式就被判成无效、空回复或弃权。宿主需要什么，都从 Agent 说了什么里得出。
+3. **私有协议隔离演进**：Codex、Antigravity 与 DeepSeek Harness 的私有协议变化只影响其适配器包（`crates/lico-agent-<agent>/src/`，Lico-CLI）；内核仍持有的智能体的协议变化只影响其 `adapters/<agent>/` 目录。两者都不扩散至统一 Conversation 领域层。
+4. **用户终端环境等价**：Lico 调起的 CLI 子智能体，其可见环境必须与用户从自身 ZSH 登录终端启动同一 CLI 时完全一致——代理变量、PATH、登录态、工作目录设置均不缺失、不增加、不筛选。禁止通过全局 shell export 或 `launchctl setenv` 实现该等价；等价本身是铁律，而非注入某个子集。
+5. **禁止强制回复格式**：Lico 只按 Agent 原本产出的样子显示它的回复。不下发任何要求 Agent 自身文本形状的 schema、响应格式或输出契约；纯自然语言的回复，不会因为没有格式就被判成无效、空回复或弃权。宿主需要什么，都从 Agent 说了什么里得出。
 
 ---
 
@@ -105,7 +105,7 @@ Codex、Antigravity 与 Claude Code 还会以 Membership 作用域 target 身份
 
 客户端为 Antigravity 与 Claude Code 把 caller 注册写进这些 Agent 各自的用户
 MCP 配置，每次写入都需要 digest 绑定的一次性批准。对于 Codex，ensure 接口不支持自动向用户配置安装插件（返回
-`unsupported`），Codex 通过通用本地 MCP 入口（`licoup mcp stdio` 与可选的
+`unsupported`），Codex 通过通用本地 MCP 入口（`lico mcp stdio` 与可选的
 `org.licoland.feature.mcp` 服务）连接。
 
 ```mermaid
@@ -120,7 +120,7 @@ flowchart LR
   T --> E["Canonical Event / Part"]
 ```
 
-独立的 `licoup-public-gateway` crate（LicoUp-CLI）负责 MCP 协议，并通过公开原生 CLI 转发已准入的 subagent
+独立的 `lico-public-gateway` crate（Lico-CLI）负责 MCP 协议，并通过公开原生 CLI 转发已准入的 subagent
 操作。`SubagentApplication` 负责原生委派。`McpCallerIntegration` 与
 `SubagentRuntimeAdapter` 是唯一供应商 port。caller
 身份与服务器自有父谱系来自已认证请求 context，绝不作为工具参数。任何 adapter

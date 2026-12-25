@@ -5,7 +5,7 @@ import 'package:path/path.dart' as p;
 
 import 'package:licoup/src/platform/storage/portable_data_root.dart';
 
-/// Enforces one running LicoUp client instance per machine.
+/// Enforces one running Lico client instance per machine.
 ///
 /// Desktop uses an exclusive operating-system lock beside the boot locator,
 /// so changing roots or recovering an unavailable volume cannot admit a

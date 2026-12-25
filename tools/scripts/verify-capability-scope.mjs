@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { resolveLocalCliBinary } from "../../apps/desktop/scripts/run-macos-client.mjs";
+import { createDesktopTestHomes } from "../../apps/desktop/scripts/desktop-test-environment.mjs";
 import { adapterOwners, shippedAdapters } from "./lib/adapter-owners.mjs";
 import { liveTurn, resolveLocalModelId, resolveLocalModelOrigin, smokeAdapter } from "./lib/capability-live.mjs";
 
@@ -252,13 +253,26 @@ async function main() {
   const results = [];
   for (const command of plan.commands) {
     const home = mkdtempSync(path.join(os.tmpdir(), "licoup-verify-"));
-    const env = { ...process.env, LICOUP_HOME: home };
     try {
+      const { env, dataHome } = createDesktopTestHomes(home);
+      for (const key of [
+        "PATH", "PATHEXT", "SystemRoot", "ComSpec", "WINDIR", "LANG", "LC_ALL", "LC_CTYPE",
+        "TMPDIR", "TEMP", "TMP", "FLUTTER_ROOT", "DART_SDK", "PUB_CACHE", "DEVELOPER_DIR",
+        "RUSTUP_HOME", "RUSTUP_TOOLCHAIN", "CARGO_HOME", "CARGO_TARGET_DIR", "CARGO_BUILD_JOBS",
+        "LICOUP_CLI_BIN", "CI", "FLUTTER_SUPPRESS_ANALYTICS",
+      ]) {
+        if (process.env[key]) env[key] = process.env[key];
+      }
+      if (process.env.HOME) {
+        env.PUB_CACHE ||= path.join(process.env.HOME, ".pub-cache");
+        env.RUSTUP_HOME ||= path.join(process.env.HOME, ".rustup");
+        env.CARGO_HOME ||= path.join(process.env.HOME, ".cargo");
+      }
       if (command.agent && !adapterPattern.test(command.agent)) throw Error("Invalid adapter id");
       let detail;
       if (command.check) {
         const binary = resolveLocalCliBinary(env, { repoRoot: root, siblingRepo: cliRepo });
-        if (command.check === "local-model-stdio") detail = await liveTurn(binary, home, command);
+        if (command.check === "local-model-stdio") detail = await liveTurn(binary, dataHome, command, env);
         else detail = await smokeAdapter(binary, home, root, command.agent, cacheHome(process.env.LICOUP_HOME, home), cliRepo);
       } else {
         if (cliRepo) env.LICOUP_CLI_REPO = cliRepo;
@@ -266,7 +280,11 @@ async function main() {
         if (command.argv[0] === "flutter" && command.argv.includes("test/native_json_rpc_cli_contract_test.dart")) {
           env.LICOUP_CLI_BIN = resolveLocalCliBinary(env, { repoRoot: root, siblingRepo: cliRepo });
         }
-        const result = spawnSync(command.argv[0], command.argv.slice(1), {
+        const args = command.argv.slice(1);
+        if (command.argv[0] === "flutter" && args[0] === "test") {
+          args.splice(1, 0, `--dart-define=LICOUP_TEST_DATA_HOME=${dataHome}`);
+        }
+        const result = spawnSync(command.argv[0], args, {
           env, stdio: "inherit", cwd: command.cwd === "cli" ? cliRepo : path.join(root, command.cwd),
         });
         if (result.error || result.status !== 0) throw Error(result.error?.message ?? `exit ${result.status ?? result.signal}`);

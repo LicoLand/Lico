@@ -153,7 +153,7 @@ class _AgentConversationSubagentCardBlockState
                 children: [
                   Icon(
                     Icons.account_tree_outlined,
-                    color: colors.accent.withAlpha(200),
+                    color: colors.selectionInk.withAlpha(200),
                     size: 18,
                   ),
                   const SizedBox(width: 10),

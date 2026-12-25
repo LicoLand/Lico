@@ -441,14 +441,35 @@ sealed class CollaborationGateReview {
         'escalated' => CollaborationGateEscalated(
           _reqString(map, 'assistantNote'),
         ),
-        'assistant_approved' => CollaborationGateAssistantApproved(
-          _reqString(map, 'reason'),
+        'user_decided' || 'user_approved' => CollaborationGateUserDecided(
+          _optString(map, 'optionId') ?? _reqString(map, 'reason'),
         ),
+        'assistant_approved' => _parseGateApprovalAttribution(map),
         _ => _invalid(),
       };
     }
     return _invalid();
   }
+}
+
+CollaborationGateReview _parseGateApprovalAttribution(
+  Map<String, dynamic> map,
+) {
+  final by = _optString(map, 'by') ?? _optString(map, 'decidedBy');
+  if (by == 'user' || by == 'owner') {
+    return CollaborationGateUserDecided(
+      _optString(map, 'optionId') ?? _reqString(map, 'reason'),
+    );
+  }
+  final reason = _reqString(map, 'reason');
+  // The extension-host decideGate bridge stamps human choices as
+  // `reason: "user:<optionId>"` under `assistant_approved`; never attribute
+  // a direct human decision to Assistant proxy approval.
+  if (reason.startsWith('user:')) {
+    final optionId = reason.substring('user:'.length).trim();
+    return CollaborationGateUserDecided(optionId.isEmpty ? reason : optionId);
+  }
+  return CollaborationGateAssistantApproved(reason);
 }
 
 final class CollaborationGateWaitingUser extends CollaborationGateReview {
@@ -467,6 +488,13 @@ final class CollaborationGateAssistantApproved extends CollaborationGateReview {
   const CollaborationGateAssistantApproved(this.reason);
 
   final String reason;
+}
+
+/// The human user resolved the decision gate directly.
+final class CollaborationGateUserDecided extends CollaborationGateReview {
+  const CollaborationGateUserDecided(this.optionId);
+
+  final String optionId;
 }
 
 final class CollaborationGateOption {

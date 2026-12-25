@@ -4,8 +4,8 @@ Status: implemented and verified (2026-08-07) · Authority: this record links to
 
 ## Context
 
-LicoUp converses with agent CLIs through per-agent drivers that all share one
-shape (`execute` in `crates/licoup/src/platform/*_driver/`). The Antigravity lane
+Lico converses with agent CLIs through per-agent drivers that all share one
+shape (`execute` in `crates/lico-agent-drivers/` in Lico-CLI). The Antigravity lane
 relied on argv-passed prompts and pipes:
 
 - **Antigravity** (`antigravity_driver/`) launched `agy --print=<prompt>` with
@@ -112,7 +112,7 @@ fallback keeps the change bounded and reviewable.
 
 ## Implementation evidence
 
-- PTY module (now `crates/licoup-foundation/src/platform/pty_transport.rs` in LicoUp-CLI) with 11 unit
+- PTY module (now `crates/lico-foundation/src/platform/pty_transport.rs` in Lico-CLI) with 11 unit
   tests (stripper state machine, incremental streaming, byte-cap truncation,
   EOF/EIO semantics, terminate unblock, stdin write, winsize default).
 - `antigravity_driver/` — 12 tests, including
@@ -122,7 +122,7 @@ fallback keeps the change bounded and reviewable.
 - `runtime_adapters/tests/registry.rs` — profile test asserts
   `capabilityMatrix.streaming == true` for Antigravity and the registry JSON
   keeps `lifecycleEvidence.processing == false`.
-These are Rust tests in LicoUp-CLI, not npm scripts in the desktop checkout.
+These are Rust tests in Lico-CLI, not npm scripts in the desktop checkout.
 
 Current technical facts remain owned by code and the driver registry:
 the desktop projection is [`tools/agent-conversation-drivers.json`](../../tools/agent-conversation-drivers.json).

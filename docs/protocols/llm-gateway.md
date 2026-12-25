@@ -1,11 +1,11 @@
-# LicoUp Local LLM Gateway
+# Lico Local LLM Gateway
 
 English (normative) · [简体中文](llm-gateway.zh-CN.md)
 
 The LLM Gateway is the **lower layer** of the Gateway Runtime. Authority for
-this layer is `crates/licoup-private-gateway/src/model/llm_gateway.rs`,
-`crates/licoup-private-gateway/src/http/transport.rs`, and the `licoup` binary's `gateway run` entry
-process (`crates/licoup-private-gateway/src/runtime`), all in the LicoUp-CLI
+this layer is `crates/lico-private-gateway/src/model/llm_gateway.rs`,
+`crates/lico-private-gateway/src/http/transport.rs`, and the `lico` binary's `gateway run` entry
+process (`crates/lico-private-gateway/src/runtime`), all in the Lico-CLI
 repository, which owns the Rust workspace. The layer
 binds only to loopback and routes by the exact client-protocol/requested-model
 pair; there is no global active provider. Messaging channels are documented in
@@ -23,7 +23,7 @@ pair; there is no global active provider. Messaging channels are documented in
   Inventory responses contain no secret suffix or value.
 - Owner authorization (Touch ID whenever usable, with a system password only
   when biometry is unavailable) unlocks
-  credentials in the long-lived `licoup` process. A cold Gateway start
+  credentials in the long-lived `lico` process. A cold Gateway start
   hands the unlocked session to the sidecar over an inherited file descriptor;
   the sidecar never reads the Keychain itself. While a managed Gateway is
   already running, authorize and clear hot-apply the updated lease over a
@@ -90,7 +90,7 @@ Gateway endpoint directly without an embedded model list.
 The one-click OpenCode/Pi helpers refuse to apply an empty snapshot.
 
 The configuration must be an absolute regular file no larger than 1 MiB. Run
-`licoup gateway run --config <absolute-path> --check` before starting the
+`lico gateway run --config <absolute-path> --check` before starting the
 sidecar. It listens on `127.0.0.1:`gateway_runtime.default_port`` by default. Non-loopback HTTP
 endpoints, redirects, unknown providers, unnamespaced dynamic models, and
 unknown fields fail closed.
@@ -176,7 +176,7 @@ registry. OpenCode and Pi apply receive the plan's exact model snapshot through
 private stdin, so upstream catalog drift after preview cannot change confirmed
 content.
 
-From a LicoUp-CLI checkout, run the helper for your agent:
+From a Lico-CLI checkout, run the helper for your agent:
 
 ```bash
 node tools/scripts/opencode-add-licoup-gateway.mjs  # OpenCode

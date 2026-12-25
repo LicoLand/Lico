@@ -2,8 +2,8 @@ import { spawnSync } from "node:child_process";
 import { createPrivateKey } from "node:crypto";
 
 export const UPDATE_SIGNING_KEYCHAIN_SERVICES = Object.freeze({
-  offlineRoot: "land.lico.licoup.release-update.offline-root",
-  onlineSigning: "land.lico.licoup.release-update.online-signing",
+  offlineRoot: "land.lico.desktop.release-update.offline-root",
+  onlineSigning: "land.lico.desktop.release-update.online-signing",
 });
 
 function privateKeyFromKeychain(service) {

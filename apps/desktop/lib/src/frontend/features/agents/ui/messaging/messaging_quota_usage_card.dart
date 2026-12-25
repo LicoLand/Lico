@@ -233,7 +233,7 @@ class _QuotaWindowBar extends StatelessWidget {
         ? colors.error
         : usedPercent >= 50
         ? colors.warning
-        : colors.accent;
+        : colors.selectionInk;
     final fill = isStale
         ? base.withAlpha(MessagingDesktopMetrics.quotaCardBarStaleAlpha)
         : base;

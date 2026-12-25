@@ -29,6 +29,28 @@ final class SetLoadingEffectPreference extends SettingsIntent {
   final String id;
 }
 
+final class SetWallpaperPreference extends SettingsIntent {
+  const SetWallpaperPreference(this.id, {super.trace});
+  final String id;
+}
+
+final class ImportWallpaper extends SettingsIntent {
+  const ImportWallpaper(this.sourcePath, {super.trace});
+  final String sourcePath;
+}
+
+/// Puts [text], written for an Agent, on the clipboard.
+final class CopyAgentBrief extends SettingsIntent {
+  const CopyAgentBrief(this.text, {super.trace});
+
+  final String text;
+}
+
+final class RemoveWallpaper extends SettingsIntent {
+  const RemoveWallpaper(this.id, {super.trace});
+  final String id;
+}
+
 final class SetLayoutPreference extends SettingsIntent {
   const SetLayoutPreference(this.profileId, {super.trace});
   final String profileId;

@@ -71,7 +71,7 @@ void main() {
       agentId: 'opencode',
     );
     expect(fallback, isNotEmpty);
-    expect(fallback.endsWith('/.lico-up/agent-workspace'), isTrue);
+    expect(fallback.endsWith('/.lico/agent-workspace'), isTrue);
     expect(
       localConversationWorkingDirectoryFallback(agentId: 'codex'),
       fallback,

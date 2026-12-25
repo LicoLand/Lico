@@ -355,6 +355,8 @@ final class _ExpressionCell extends StatefulWidget {
 }
 
 final class _ExpressionCellState extends State<_ExpressionCell> {
+  static const double _extent = 56;
+
   bool _hovered = false;
 
   @override
@@ -392,9 +394,10 @@ final class _ExpressionCellState extends State<_ExpressionCell> {
                 child: Center(
                   child: MascotExpressionMotion(
                     expressionId: widget.expressionId,
+                    size: _extent,
                     child: MascotImage.expression(
                       widget.expressionId,
-                      size: 56,
+                      size: _extent,
                       semanticLabel: name,
                     ),
                   ),

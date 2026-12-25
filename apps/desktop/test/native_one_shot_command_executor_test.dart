@@ -1,10 +1,35 @@
 import 'dart:io';
 
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
+import 'package:licoup/src/platform/native_client/native_cli_runtime_context.dart';
 import 'package:licoup/src/platform/native_client/native_one_shot_command_executor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('one-shot process does not inherit the ambient home', () async {
+    expect(Platform.environment.containsKey('HOME'), isTrue);
+    final home = await Directory.systemTemp.createTemp('native-launch-');
+    addTearDown(() => home.delete(recursive: true));
+    final cli = File('${home.path}/licoup');
+    await cli.writeAsString(r'''#!/bin/sh
+test "$1" = --data-home && test "$2" = "${0%/*}" || exit 1
+test "$3" = --owner-pid && test "$5" = targets && test "$6" = scan && test "$7" = --json || exit 1
+printf '{"home":"%s","pid":"%s"}' "${HOME+inherited}${LICOUP_HOME+x}${LICOUP_PORTABLE_DIR+x}${LICOUP_CLIENT_PID+x}" "$4"
+''');
+    expect((await Process.run('chmod', ['+x', cli.path])).exitCode, 0);
+    final executor = NativeOneShotCommandExecutor(
+      processContext: NativeCliRuntimeContext(
+        environment: const {},
+        resolveCliBinary: () async => cli,
+        dataDirectory: () async => home.path,
+      ),
+    );
+    expect(await executor.execute(const ['targets', 'scan']), {
+      'home': '',
+      'pid': '$pid',
+    });
+  }, skip: Platform.isWindows);
+
   test('one-shot executor returns only decoded JSON projections', () async {
     final executor = NativeOneShotCommandExecutor(
       processContext: _FakeProcessContext(),
@@ -56,7 +81,7 @@ void main() {
       caught = error;
     }
 
-    expect(caught.toString(), contains('licoup command failed'));
+    expect(caught.toString(), contains('lico command failed'));
     expect(caught.toString(), contains('state_newer_than_binary'));
     expect(caught.toString(), contains('exit code 1'));
   });
@@ -84,7 +109,7 @@ void main() {
       caught = error;
     }
 
-    expect(caught.toString(), contains('licoup command failed'));
+    expect(caught.toString(), contains('lico command failed'));
     expect(caught.toString(), isNot(contains(fakeHome)));
     expect(caught.toString(), isNot(contains('panicked')));
   });

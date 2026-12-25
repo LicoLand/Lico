@@ -9,8 +9,10 @@ import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_membe
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/shared/messaging/messaging_self_avatar.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
+import 'package:licoup/src/frontend/shared/ui/conversation_visual_tokens.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_status_dot.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/presentation/conversation/conversation_projection.dart';
 
@@ -492,7 +494,7 @@ final class _CanonicalGroupMemberRowState
                 const SizedBox(height: 1),
                 Row(
                   children: [
-                    _CanonicalGroupMemberStatusDot(
+                    LicoStatusDot(
                       color: dotColor,
                       pulsing:
                           widget.status == CanonicalGroupMemberStatus.working,
@@ -560,81 +562,16 @@ final class _CanonicalGroupMemberTag extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            color: assistant ? colors.accent : colors.textSecondary,
+            color: ConversationVisualTokens.identityTagInk(
+              colors,
+              assistant: assistant,
+            ),
             fontSize: 10,
             fontWeight: FontWeight.w700,
             height: 1.1,
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The 6 px status dot. A working member's dot breathes; reduced motion
-/// holds it still.
-final class _CanonicalGroupMemberStatusDot extends StatefulWidget {
-  const _CanonicalGroupMemberStatusDot({
-    required this.color,
-    required this.pulsing,
-  });
-
-  final Color color;
-  final bool pulsing;
-
-  @override
-  State<_CanonicalGroupMemberStatusDot> createState() =>
-      _CanonicalGroupMemberStatusDotState();
-}
-
-final class _CanonicalGroupMemberStatusDotState
-    extends State<_CanonicalGroupMemberStatusDot>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: LicoMotion.loopShort,
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(covariant _CanonicalGroupMemberStatusDot oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _sync();
-  }
-
-  void _sync() {
-    final animate = widget.pulsing && context.allowsAmbientMotion;
-    if (animate && !_controller.isAnimating) {
-      _controller.repeat(reverse: true);
-    } else if (!animate && _controller.isAnimating) {
-      _controller
-        ..stop()
-        ..value = 0;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final dot = Container(
-      width: 6,
-      height: 6,
-      decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
-    );
-    if (!widget.pulsing) return dot;
-    return FadeTransition(
-      opacity: Tween<double>(begin: 1, end: 0.45).animate(_controller),
-      child: dot,
     );
   }
 }

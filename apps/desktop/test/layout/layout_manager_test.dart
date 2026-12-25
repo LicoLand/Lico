@@ -745,6 +745,12 @@ final class FakePreferencesRepository
       });
 
   @override
+  Future<PresentationPreferences> setWallpaper(String id) => _enqueue(() async {
+    preferences = preferences.copyWith(wallpaperId: id);
+    return preferences;
+  });
+
+  @override
   Future<PresentationPreferences> setAppearancePreset(String id) =>
       _enqueue(() async {
         preferences = preferences.copyWith(appearancePresetId: id);

@@ -2,12 +2,12 @@
 
 English (normative) · [简体中文](lico-agent.zh-CN.md)
 
-Authority: `licoup-agent-targets`' `domain/lico_agent/`,
-`licoup-agent-lico-agent`'s `driver/`, the shared `platform/process_sandbox/`
-primitive, and the `licoup agent run` process entry of the `licoup` binary. Update this projection when
+Authority: `lico-agent-targets`' `domain/lico_agent/`,
+`lico-agent-lico-agent`'s `driver/`, the shared `platform/process_sandbox/`
+primitive, and the `lico agent run` process entry of the `lico` binary. Update this projection when
 those implementations or their verification change.
 
-Lico Agent is a **first-party** LicoUp-owned runtime. It appears in the agent
+Lico Agent is a **first-party** Lico-owned runtime. It appears in the agent
 list as one ordinary option (`lico-agent`), peer to third-party adapters such as
 Pi or Codex. It is not a special Conversation, role, or orchestration owner.
 

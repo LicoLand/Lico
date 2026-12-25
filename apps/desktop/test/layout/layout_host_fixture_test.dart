@@ -544,6 +544,12 @@ final class MemoryPreferencesRepository
   }
 
   @override
+  Future<PresentationPreferences> setWallpaper(String id) async {
+    value = value.copyWith(wallpaperId: id);
+    return value;
+  }
+
+  @override
   Future<PresentationPreferences> setResourceSelection(
     PresentationResourceKind kind,
     PresentationResourceSelection? selection,

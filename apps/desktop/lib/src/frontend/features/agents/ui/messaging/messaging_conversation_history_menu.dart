@@ -381,12 +381,16 @@ final class _HistoryLoadMoreRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         child: Row(
           children: [
-            Icon(Icons.expand_more_rounded, size: 15, color: colors.accent),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 15,
+              color: colors.selectionInk,
+            ),
             const SizedBox(width: 8),
             Text(
               strings.isChinese ? '加载更多对话' : 'Load more',
               style: TextStyle(
-                color: colors.accent,
+                color: colors.selectionInk,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w500,
               ),
@@ -416,7 +420,7 @@ final class _HistoryNewConversationRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
-              Icon(Icons.edit_square, size: 16, color: colors.accent),
+              Icon(Icons.edit_square, size: 16, color: colors.selectionInk),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -489,6 +493,13 @@ final class _HistorySessionRow extends StatelessWidget {
       session.preview,
       chinese: strings.isChinese,
     );
+    final selectedInk = selected
+        ? LicoSelectionLight.contentInk(context)
+        : null;
+    final supportingInk = LicoSelectionLight.supportingInk(
+      colors,
+      selected: selected,
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       child: Material(
@@ -523,11 +534,7 @@ final class _HistorySessionRow extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color:
-                                selected &&
-                                    !LicoSelectionLight.isStarlight(context)
-                                ? colors.selectionInk
-                                : colors.text,
+                            color: selectedInk ?? colors.text,
                             fontSize: 13,
                             fontWeight: selected
                                 ? FontWeight.w600
@@ -542,10 +549,7 @@ final class _HistorySessionRow extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color:
-                                  selected &&
-                                      !LicoSelectionLight.isStarlight(context)
-                                  ? colors.selectionInk.withAlpha(180)
-                                  : colors.textMuted,
+                                  selectedInk?.withAlpha(180) ?? supportingInk,
                               fontSize: 11.5,
                               fontWeight: FontWeight.w400,
                             ),
@@ -562,7 +566,7 @@ final class _HistorySessionRow extends StatelessWidget {
                       height: 7,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: selected ? colors.selectionInk : colors.accent,
+                        color: colors.selectionInk,
                       ),
                     ),
                   ],
@@ -571,9 +575,9 @@ final class _HistorySessionRow extends StatelessWidget {
                     conversationSessionRelativeUpdatedAtLabel(session),
                     maxLines: 1,
                     style: TextStyle(
-                      color: selected
+                      color: selected && colors.isDark
                           ? colors.selectionInk.withAlpha(180)
-                          : colors.textMuted,
+                          : supportingInk,
                       fontSize: 11,
                       fontWeight: FontWeight.w400,
                     ),

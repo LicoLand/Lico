@@ -9,7 +9,7 @@ import { clientProductIdentity } from "../product-identity.mjs";
  * the client CLI, the gateway service, the Lico Agent runtime and the
  * migration tool through its process entries.
  */
-export const CLI_RELEASE_BINARIES = Object.freeze(["licoup"]);
+export const CLI_RELEASE_BINARIES = Object.freeze(["lico"]);
 
 /**
  * Archive executable member names accepted from a signed CLI release archive.
@@ -19,9 +19,9 @@ export const CLI_RELEASE_BINARIES = Object.freeze(["licoup"]);
  */
 export const CLI_RELEASE_ARCHIVE_BINARY_NAMES = Object.freeze(["lico", "licoup"]);
 
-/** The staged binary that provides `licoup migrate`, never bundled as a
+/** The staged binary that provides `lico migrate`, never bundled as a
  * separate migration-tool asset. */
-export const CLI_RELEASE_MIGRATION_TOOL = "licoup";
+export const CLI_RELEASE_MIGRATION_TOOL = "lico";
 
 /**
  * The CLI release targets the Desktop can consume, keyed by

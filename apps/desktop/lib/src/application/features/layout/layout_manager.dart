@@ -268,6 +268,12 @@ final class LayoutManager {
         cause: cause,
       );
 
+  Future<bool> setWallpaper(String id, {ApplicationCause? cause}) =>
+      _updatePresentationPreferences(
+        () => _preferencesRepository.setWallpaper(id),
+        cause: cause,
+      );
+
   Future<bool> _updatePresentationPreferences(
     Future<PresentationPreferences> Function() update, {
     ApplicationCause? cause,
@@ -277,22 +283,21 @@ final class LayoutManager {
         !await _waitForLayoutCommit()) {
       return false;
     }
-    final canonicalLayoutId = _state.committedId;
     return _enqueuePreferenceOperation(() async {
       try {
         var saved = await update().timeout(persistenceTimeout);
         if (_disposed) {
           return false;
         }
-        if (saved.layoutProfileId != canonicalLayoutId) {
+        if (!_catalog.containsProfile(saved.layoutProfileId)) {
           saved = await _preferencesRepository
-              .setLayoutProfile(canonicalLayoutId)
+              .setLayoutProfile(_state.committedId)
               .timeout(persistenceTimeout);
           if (_disposed) {
             return false;
           }
         }
-        _preferences = saved;
+        _adopt(saved, cause: cause);
         _needsCanonicalPersistence = false;
         if (_state.status == LayoutSelectionStatus.error) {
           final epoch = _beginOperation();
@@ -303,6 +308,48 @@ final class LayoutManager {
         return false;
       }
     });
+  }
+
+  /// Reads the stored document again after something other than this client
+  /// changed it, applies its layout, and returns it for the owners of the other
+  /// preferences. Throws, and changes nothing, when it cannot be read.
+  Future<PresentationPreferences> reload({ApplicationCause? cause}) {
+    _requireInitialized();
+    return _enqueuePreferenceOperation(() async {
+      final loaded = await _preferencesRepository.load().timeout(
+        persistenceTimeout,
+      );
+      final stored = loaded.preferences;
+      // A layout this build does not have is left in the document and ignored.
+      final adopted = _catalog.containsProfile(stored.layoutProfileId)
+          ? stored
+          : stored.copyWith(layoutProfileId: _state.committedId);
+      if (!_disposed) _adopt(adopted, cause: cause);
+      return stored;
+    });
+  }
+
+  /// Takes [next] as the stored preferences. A layout choice being committed
+  /// right now outranks the one [next] was read with.
+  void _adopt(PresentationPreferences next, {ApplicationCause? cause}) {
+    _preferences = next;
+    if (_state.status == LayoutSelectionStatus.committing) return;
+    final layout = next.layoutProfileId;
+    final style = _effectiveStyleFor(layout);
+    if (layout == _state.committedId && style == _state.effectiveStyleId) {
+      return;
+    }
+    final epoch = _beginOperation();
+    _emit(
+      LayoutPreferenceState(
+        committedId: layout,
+        effectiveId: layout,
+        status: LayoutSelectionStatus.stable,
+        operationEpoch: epoch,
+        effectiveStyleId: style,
+      ),
+      cause: cause,
+    );
   }
 
   Future<bool> _waitForLayoutCommit() async {

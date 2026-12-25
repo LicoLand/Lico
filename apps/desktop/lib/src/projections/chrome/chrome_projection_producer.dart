@@ -87,7 +87,7 @@ final class ChromeProjectionProducer
         for (final item in controller.messagingNotificationCenter.items)
           PresentationNotice(
             id: item.id,
-            title: 'LicoUp',
+            title: 'Lico',
             message: item.messageEnglish,
             severity: _severity(item.tone),
             reasonCode: item.code,

@@ -19,6 +19,7 @@ import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_glass
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_group_mosaic_avatar.dart';
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_member_profile_card.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_status_dot.dart';
 import 'package:licoup/src/frontend/shell/panel_recovery.dart';
 import 'package:licoup/src/frontend/layout/layout_destination_presentation.dart';
 import 'package:licoup/src/frontend/shared/client_platform_ports.dart';
@@ -1254,7 +1255,7 @@ class _MessagingCanonicalGroupRow extends StatelessWidget {
             )
             .toSet()
             .length;
-    final ramp = LicoListTypeRamp.of(context);
+    final ramp = LicoListTypeRamp.of(context, selected: selected);
     final title = historySessionDisplayTitle(
       conversation.title,
       fallback: strings.groupConversation,
@@ -1280,8 +1281,6 @@ class _MessagingCanonicalGroupRow extends StatelessWidget {
                 horizontal: MessagingDesktopMetrics.sidebarRowHorizontalInset,
               ),
               decoration: BoxDecoration(
-                // Selected rows fill with the Demo's violet surface; foreground
-                // content keeps its normal tones on top.
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(LicoRadius.floating),
               ),
@@ -1324,12 +1323,10 @@ class _MessagingCanonicalGroupRow extends StatelessWidget {
                                               ? ramp.titleUnread
                                               : ramp.title)
                                           .copyWith(
-                                            color:
-                                                selected &&
-                                                    !LicoSelectionLight.isStarlight(
-                                                      context,
-                                                    )
-                                                ? colors.selectionInk
+                                            color: selected
+                                                ? LicoSelectionLight.contentInk(
+                                                    context,
+                                                  )
                                                 : null,
                                           ),
                                 ),
@@ -1459,7 +1456,7 @@ final class _MessagingAvatarTileState extends State<_MessagingAvatarTile> {
     // Selected: 1.5 accent ring at 85% plus an accent-glow halo; hover on an
     // unselected tile paints a quiet white ring.
     final ring = selected
-        ? colors.accent.withValues(alpha: 0.85)
+        ? colors.selectionInk.withValues(alpha: 0.85)
         : _hovered
         ? colors.line
         : Colors.transparent;
@@ -1497,7 +1494,7 @@ final class _MessagingAvatarTileState extends State<_MessagingAvatarTile> {
                       borderRadius: BorderRadius.circular(999),
                       stroke: ring,
                       strokeWidth: ringWidth,
-                      shadows: selected
+                      shadows: selected && colors.isDark
                           ? [
                               BoxShadow(
                                 color: colors.accentGlow,
@@ -1517,7 +1514,7 @@ final class _MessagingAvatarTileState extends State<_MessagingAvatarTile> {
                         width: 9,
                         height: 9,
                         decoration: continuousHairlineDecoration(
-                          color: colors.accent,
+                          color: colors.selectionInk,
                           borderRadius: BorderRadius.circular(999),
                           // Matches the pane surface behind the avatar so
                           // the badge reads as a cutout, not a ring.
@@ -1769,7 +1766,7 @@ class _MessagingContactRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.licoColors;
     final strings = LicoStrings.of(context);
-    final ramp = LicoListTypeRamp.of(context);
+    final ramp = LicoListTypeRamp.of(context, selected: selected);
     final latest = entry.latestSession;
     String subtitle;
     if (latest == null) {
@@ -1819,8 +1816,6 @@ class _MessagingContactRow extends StatelessWidget {
                 horizontal: MessagingDesktopMetrics.sidebarRowHorizontalInset,
               ),
               decoration: BoxDecoration(
-                // Selected rows fill with the Demo's violet surface; foreground
-                // content keeps its normal tones on top.
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(LicoRadius.floating),
               ),
@@ -1861,12 +1856,10 @@ class _MessagingContactRow extends StatelessWidget {
                                               ? ramp.titleUnread
                                               : ramp.title)
                                           .copyWith(
-                                            color:
-                                                selected &&
-                                                    !LicoSelectionLight.isStarlight(
-                                                      context,
-                                                    )
-                                                ? colors.selectionInk
+                                            color: selected
+                                                ? LicoSelectionLight.contentInk(
+                                                    context,
+                                                  )
                                                 : null,
                                           ),
                                 ),
@@ -1977,7 +1970,7 @@ class _MessagingContactRow extends StatelessWidget {
         return _MessagingRowStatus(
           key: const Key('messaging-row-status-finished'),
           label: strings.agentTabWorkFinished,
-          color: colors.accent,
+          color: colors.selectionInk,
         );
       case AgentConversationTabActivity.none:
         return null;
@@ -2012,18 +2005,22 @@ final class _MessagingRowTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2.5),
       decoration: BoxDecoration(
-        color: helper
-            ? (colors.isDark
-                  ? Colors.white.withValues(alpha: 0.10)
-                  : colors.text.withValues(alpha: 0.06))
-            : colors.brandSurface,
+        color: !helper
+            ? colors.brandSurface
+            : colors.isDark
+            ? Colors.white.withValues(alpha: 0.10)
+            : colors.accentSurface,
         borderRadius: BorderRadius.circular(5),
       ),
       child: Text(
         label,
         maxLines: 1,
         style: ramp.tag.copyWith(
-          color: helper ? colors.textSecondary : colors.primaryStrong,
+          color: !helper
+              ? colors.primaryStrong
+              : colors.isDark
+              ? colors.textSecondary
+              : colors.accentStrong,
         ),
       ),
     );
@@ -2070,7 +2067,7 @@ final class _MessagingUnreadBadge extends StatelessWidget {
 
 /// Demo `.conv-status`: a small status readout under the timestamp — a 6px
 /// dot plus an 11px label; [pulsing] replays the Demo's `pulse-dot` beat.
-final class _MessagingRowStatus extends StatefulWidget {
+final class _MessagingRowStatus extends StatelessWidget {
   const _MessagingRowStatus({
     super.key,
     required this.label,
@@ -2083,80 +2080,14 @@ final class _MessagingRowStatus extends StatefulWidget {
   final bool pulsing;
 
   @override
-  State<_MessagingRowStatus> createState() => _MessagingRowStatusState();
-}
-
-class _MessagingRowStatusState extends State<_MessagingRowStatus>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulse = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _syncPulse();
-  }
-
-  @override
-  void didUpdateWidget(covariant _MessagingRowStatus oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.pulsing != widget.pulsing) _syncPulse();
-  }
-
-  void _syncPulse() {
-    if (widget.pulsing && !MediaQuery.disableAnimationsOf(context)) {
-      if (!_pulse.isAnimating) _pulse.repeat(reverse: true);
-    } else if (_pulse.isAnimating) {
-      _pulse.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final dot = Container(
-      width: 6,
-      height: 6,
-      decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
-    );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        widget.pulsing
-            ? FadeTransition(
-                opacity: _pulse
-                    .drive(CurveTween(curve: Curves.easeInOut))
-                    .drive(Tween(begin: 1.0, end: 0.45)),
-                child: ScaleTransition(
-                  scale: _pulse
-                      .drive(CurveTween(curve: Curves.easeInOut))
-                      .drive(Tween(begin: 1.0, end: 0.8)),
-                  child: dot,
-                ),
-              )
-            : dot,
-        const SizedBox(width: 4),
-        Text(
-          widget.label,
-          maxLines: 1,
-          style: LicoListTypeRamp.of(context).status,
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      LicoStatusDot(color: color, pulsing: pulsing),
+      const SizedBox(width: 4),
+      Text(label, maxLines: 1, style: LicoListTypeRamp.of(context).status),
+    ],
+  );
 }
 
 /// Slim, low-key scrollbar for the contact list: thin 3px thumb that fades

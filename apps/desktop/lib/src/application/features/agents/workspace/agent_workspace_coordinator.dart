@@ -162,6 +162,10 @@ abstract class AgentWorkspaceCoordinator extends ApplicationStateOwner {
   /// Pending operations whose decision is being delivered.
   Set<String> resolvingNativeApprovals = const <String>{};
 
+  /// Callback tokens this client already answered. Attaching to a turn again
+  /// replays its earlier events, including requests that are settled.
+  final Set<String> settledNativeApprovalTokens = <String>{};
+
   /// The stable code of the last approval resolution that failed, or empty.
   String nativeApprovalErrorCode = '';
   Map<String, String> _newConversationDraftTokensByAgent = const {};

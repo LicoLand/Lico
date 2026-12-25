@@ -15,7 +15,7 @@ class RuntimePlatformBridge implements DirectoryOpener {
 
   String get localHostname {
     final value = Platform.localHostname.trim();
-    return value.isEmpty ? 'LicoUp' : value;
+    return value.isEmpty ? 'Lico' : value;
   }
 
   @override

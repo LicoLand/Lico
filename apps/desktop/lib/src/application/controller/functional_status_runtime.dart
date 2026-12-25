@@ -5,7 +5,7 @@ final class FunctionalStatusRuntime extends ApplicationStateOwner {
   FunctionalStatusRuntime({
     String messageChinese = '等待扫描目标适配器。',
     String messageEnglish = 'Waiting to scan target adapters.',
-    String caption = 'LicoUp client',
+    String caption = 'Lico client',
   }) : _messageSource = messageChinese,
        _messageChinese = messageChinese,
        _messageEnglish = messageEnglish,

@@ -24,7 +24,7 @@ abstract final class ProblemCodeCopy {
     final safeComponent = _safeToken(component);
     final safeRecovery = _safeToken(recovery);
     final lines = <String>[
-      'LicoUp problem',
+      'Lico problem',
       if (occurrenceId.trim().isNotEmpty) 'ref: ${occurrenceId.trim()}',
       if (code.isNotEmpty) 'problemCode: ${resolved.wire}',
       if (code.isNotEmpty) 'code: $code',

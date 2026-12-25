@@ -19,11 +19,9 @@ final class AgentUsageSegmentedTrack extends StatelessWidget {
     final colors = context.licoColors;
     return Container(
       decoration: continuousHairlineDecoration(
-        color: colors.isDark
-            ? Colors.white.withAlpha(8)
-            : Colors.black.withAlpha(10),
+        color: colors.isDark ? Colors.white.withAlpha(8) : colors.surfaceLow,
         borderRadius: BorderRadius.circular(9),
-        stroke: colors.line.withAlpha(70),
+        stroke: colors.isDark ? colors.line.withAlpha(70) : colors.line,
         strokeWidth: 0.5,
       ),
       child: Row(
@@ -83,18 +81,18 @@ final class _AgentUsageSegmentState extends State<AgentUsageSegment> {
             color: widget.selected
                 ? (colors.isDark
                       ? Colors.white.withValues(alpha: 0.14)
-                      : Colors.white.withValues(alpha: 0.88))
+                      : colors.selectedSurface)
                 : _hovered && enabled
                 ? (colors.isDark
                       ? Colors.white.withAlpha(8)
-                      : Colors.black.withAlpha(8))
+                      : colors.hoverOverlay)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(LicoRadius.chip),
             border: widget.selected
                 ? Border.all(
                     color: colors.isDark
                         ? Colors.white.withValues(alpha: 0.10)
-                        : Colors.black.withValues(alpha: 0.08),
+                        : colors.brandBorder,
                     width: 0.5,
                   )
                 : null,

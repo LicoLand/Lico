@@ -87,9 +87,20 @@ final class LayoutProfileSelector extends StatelessWidget {
                 key: const ValueKey<String>('layout-selector-loading'),
                 label: strings.layoutLoading,
                 progress: true,
-                color: colors.accent,
+                color: colors.selectionInk,
               )
             else ...[
+              Padding(
+                padding: presentation.selectorGridPadding.add(
+                  const EdgeInsets.only(bottom: LicoContentSpacing.compact),
+                ),
+                child: ExcludeSemantics(
+                  child: Text(
+                    strings.layoutProfile,
+                    style: settingsRowTitleStyle(context),
+                  ),
+                ),
+              ),
               if (settings.layoutFailureReasonCode case final errorCode
                   when errorCode.isNotEmpty)
                 _LayoutSelectorStatus(
@@ -105,7 +116,8 @@ final class LayoutProfileSelector extends StatelessWidget {
                     builder: (context, constraints) {
                       const gap = LicoContentSpacing.item;
                       final gridPadding = presentation.selectorGridPadding
-                          .resolve(Directionality.of(context));
+                          .resolve(Directionality.of(context))
+                          .copyWith(top: 0, bottom: LicoContentSpacing.item);
                       final available =
                           constraints.maxWidth - gridPadding.horizontal;
                       final columnCount = _layoutColumnCapacity(
@@ -186,27 +198,15 @@ final class LayoutProfileSelector extends StatelessWidget {
                 for (final profile in profiles)
                   if (choices[profile.id.value]!.selected &&
                       profile.styles.isNotEmpty)
-                    Padding(
+                    _LayoutStyleSelector(
                       key: const ValueKey<String>('layout-style-selector'),
-                      padding: EdgeInsets.fromLTRB(
-                        presentation.selectorGridPadding
-                            .resolve(Directionality.of(context))
-                            .left,
-                        LicoContentSpacing.item,
-                        presentation.selectorGridPadding
-                            .resolve(Directionality.of(context))
-                            .right,
-                        0,
-                      ),
-                      child: _LayoutStyleSelector(
-                        label: strings.layoutColumns,
-                        profile: profile,
-                        choices: settings.layoutStyleChoices,
-                        languageCode: strings.locale.languageCode,
-                        enabled: !committing,
-                        onChanged: (styleId) => binding.intents.send(
-                          SetLayoutStyle(profile.id.value, styleId.value),
-                        ),
+                      label: strings.layoutPanelStyle,
+                      profile: profile,
+                      choices: settings.layoutStyleChoices,
+                      languageCode: strings.locale.languageCode,
+                      enabled: !committing,
+                      onChanged: (styleId) => binding.intents.send(
+                        SetLayoutStyle(profile.id.value, styleId.value),
                       ),
                     ),
               // Sidebar placement belongs to the arrangement, not the theme:
@@ -219,32 +219,19 @@ final class LayoutProfileSelector extends StatelessWidget {
                       (profile.id.value == 'desktop' ||
                           _previewStyleFor(profile, settings, choices) !=
                               BuiltInLayoutSpec.dashboardPlainStyleId))
-                    Padding(
+                    _SidebarPlacementRow(
                       key: const ValueKey<String>(
                         'layout-sidebar-placement-selector',
                       ),
-                      padding: EdgeInsets.fromLTRB(
-                        presentation.selectorGridPadding
-                            .resolve(Directionality.of(context))
-                            .left,
-                        LicoContentSpacing.item,
-                        presentation.selectorGridPadding
-                            .resolve(Directionality.of(context))
-                            .right,
-                        0,
-                      ),
-                      child: _SidebarPlacementRow(
-                        defaultRight: false,
-                        strings: strings,
-                      ),
+                      defaultRight: false,
+                      strings: strings,
                     ),
-              const SizedBox(height: LicoContentSpacing.item),
               if (committing)
                 _LayoutSelectorStatus(
                   key: const ValueKey<String>('layout-selector-committing'),
                   label: strings.layoutCommitting,
                   progress: true,
-                  color: colors.accent,
+                  color: colors.selectionInk,
                 ),
             ],
           ],
@@ -286,6 +273,7 @@ LayoutStyleId? _previewStyleFor(
 /// committed profile declares styles on the desktop surface.
 final class _LayoutStyleSelector extends StatelessWidget {
   const _LayoutStyleSelector({
+    super.key,
     required this.label,
     required this.profile,
     required this.choices,
@@ -333,16 +321,20 @@ final class _LayoutStyleSelector extends StatelessWidget {
       container: true,
       explicitChildNodes: true,
       label: label,
-      child: SettingsSegmentedControl<LayoutStyleId>(
-        key: const ValueKey<String>('layout-style-segments'),
-        segments: [
-          for (final style in profile.styles)
-            (value: style.id, label: style.label.resolve(languageCode)),
-        ],
-        selected: resolved,
-        disabledSegments: disabled,
-        enabled: enabled,
-        onChanged: onChanged,
+      child: SettingsControlRow(
+        title: label,
+        control: SettingsSegmentedControl<LayoutStyleId>(
+          key: const ValueKey<String>('layout-style-segments'),
+          segments: [
+            for (final style in profile.styles)
+              (value: style.id, label: style.label.resolve(languageCode)),
+          ],
+          selected: resolved,
+          disabledSegments: disabled,
+          enabled: enabled,
+          width: settingsControlWidth,
+          onChanged: onChanged,
+        ),
       ),
     );
   }
@@ -464,10 +456,10 @@ final class _LayoutProfileOption extends StatelessWidget {
             curve: Curves.easeOutCubic,
             decoration: continuousHairlineDecoration(
               color: selected
-                  ? colors.surface
-                  : (colors.isDark
-                        ? LicoPaneGlass.contentInnerCardFill
-                        : colors.surfaceLow),
+                  ? colors.selectedSurface
+                  : colors.isDark
+                  ? LicoPaneGlass.contentInnerCardFill
+                  : colors.surface,
               stroke: borderColor,
               borderRadius: BorderRadius.circular(LicoRadius.floating),
             ),
@@ -518,7 +510,7 @@ final class _LayoutProfileOption extends StatelessWidget {
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(
                                     color: committed
-                                        ? colors.text
+                                        ? colors.selectionInk
                                         : colors.textSecondary,
                                     fontWeight: FontWeight.w500,
                                     height: 1.3,
@@ -531,7 +523,7 @@ final class _LayoutProfileOption extends StatelessWidget {
                               child: Icon(
                                 Icons.check_circle,
                                 size: 16,
-                                color: colors.accent,
+                                color: colors.selectionInk,
                                 semanticLabel: currentLabel,
                               ),
                             ),
@@ -595,6 +587,7 @@ final class _LayoutSelectorStatus extends StatelessWidget {
 /// right through the shared presentation channel both shells read.
 final class _SidebarPlacementRow extends StatefulWidget {
   const _SidebarPlacementRow({
+    super.key,
     required this.defaultRight,
     required this.strings,
   });
@@ -628,35 +621,25 @@ final class _SidebarPlacementRowState extends State<_SidebarPlacementRow> {
   @override
   Widget build(BuildContext context) {
     final scope = LayoutScope.maybeOf(context);
-    final colors = context.licoColors;
     final onRight =
         _onRight ??
         readSidebarOnRight(scope?.state, defaultRight: widget.defaultRight);
     final strings = widget.strings;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Text(
-            strings.sidebarPlacementLabel,
-            style: TextStyle(fontSize: 13, color: colors.textSecondary),
-          ),
-        ),
-        SettingsSegmentedControl<bool>(
-          key: const ValueKey<String>('layout-sidebar-placement-segments'),
-          width: double.infinity,
-          segments: [
-            (value: false, label: strings.sidebarLeft),
-            (value: true, label: strings.sidebarRight),
-          ],
-          selected: onRight,
-          onChanged: (value) {
-            setState(() => _onRight = value);
-            writeSidebarOnRight(scope?.state, value);
-          },
-        ),
-      ],
+    return SettingsControlRow(
+      title: strings.sidebarPlacementLabel,
+      control: SettingsSegmentedControl<bool>(
+        key: const ValueKey<String>('layout-sidebar-placement-segments'),
+        width: settingsControlWidth,
+        segments: [
+          (value: false, label: strings.sidebarLeft),
+          (value: true, label: strings.sidebarRight),
+        ],
+        selected: onRight,
+        onChanged: (value) {
+          setState(() => _onRight = value);
+          writeSidebarOnRight(scope?.state, value);
+        },
+      ),
     );
   }
 }

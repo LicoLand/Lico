@@ -29,7 +29,9 @@
 		33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F42044A3C60003C045 /* MainMenu.xib */; };
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
 		A4C81B2E7F394D6A9C1E5B81 /* MacStatusBarPresence.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C81B2E7F394D6A9C1E5B80 /* MacStatusBarPresence.swift */; };
+		B7D20C3F81A54E7BAD2F6C91 /* WallpaperVideoHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7D20C3F81A54E7BAD2F6C90 /* WallpaperVideoHost.swift */; };
 		A4C81B2E7F394D6A9C1E5B82 /* MacStatusBarPresence.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C81B2E7F394D6A9C1E5B80 /* MacStatusBarPresence.swift */; };
+		B7D20C3F81A54E7BAD2F6C92 /* WallpaperVideoHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7D20C3F81A54E7BAD2F6C90 /* WallpaperVideoHost.swift */; };
 		7E8F5CA8B8A7A5FBCF72BC13 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C57C69BC74715C801C0243FD /* Pods_RunnerTests.framework */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 /* End PBXBuildFile section */
@@ -70,13 +72,14 @@
 		331C80D7294CF71000263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		333000ED22D3DE5D00554162 /* Warnings.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Warnings.xcconfig; sourceTree = "<group>"; };
 		335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeneratedPluginRegistrant.swift; sourceTree = "<group>"; };
-		33CC10ED2044A3C60003C045 /* LicoUp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LicoUp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		33CC10ED2044A3C60003C045 /* Lico.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lico.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		33CC10F02044A3C60003C045 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		33CC10F22044A3C60003C045 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Runner/Assets.xcassets; sourceTree = "<group>"; };
 		33CC10F52044A3C60003C045 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		33CC10F72044A3C60003C045 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Runner/Info.plist; sourceTree = "<group>"; };
 		33CC11122044BFA00003C045 /* MainFlutterWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainFlutterWindow.swift; sourceTree = "<group>"; };
 		A4C81B2E7F394D6A9C1E5B80 /* MacStatusBarPresence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacStatusBarPresence.swift; sourceTree = "<group>"; };
+		B7D20C3F81A54E7BAD2F6C90 /* WallpaperVideoHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperVideoHost.swift; sourceTree = "<group>"; };
 		33CEB47222A05771004F2AC0 /* Flutter-Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Flutter-Debug.xcconfig"; sourceTree = "<group>"; };
 		33CEB47422A05771004F2AC0 /* Flutter-Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Flutter-Release.xcconfig"; sourceTree = "<group>"; };
 		33CEB47722A0578A004F2AC0 /* Flutter-Generated.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = "Flutter-Generated.xcconfig"; path = "ephemeral/Flutter-Generated.xcconfig"; sourceTree = "<group>"; };
@@ -150,7 +153,7 @@
 		33CC10EE2044A3C60003C045 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				33CC10ED2044A3C60003C045 /* LicoUp.app */,
+				33CC10ED2044A3C60003C045 /* Lico.app */,
 				331C80D5294CF71000263BE5 /* RunnerTests.xctest */,
 			);
 			name = Products;
@@ -184,6 +187,7 @@
 			children = (
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
 				A4C81B2E7F394D6A9C1E5B80 /* MacStatusBarPresence.swift */,
+				B7D20C3F81A54E7BAD2F6C90 /* WallpaperVideoHost.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
@@ -251,7 +255,7 @@
 				33CC10EB2044A3C60003C045 /* Resources */,
 				33CC110E2044A8840003C045 /* Bundle Framework */,
 				3399D490228B24CF009A79C7 /* ShellScript */,
-				7C4D6A202E0FF12000C0D3AA /* Bundle licoup */,
+				7C4D6A202E0FF12000C0D3AA /* Bundle lico */,
 				938324C1C8945BF7F72D2938 /* [CP] Embed Pods Frameworks */,
 			);
 			buildRules = (
@@ -261,7 +265,7 @@
 			);
 			name = Runner;
 			productName = Runner;
-			productReference = 33CC10ED2044A3C60003C045 /* LicoUp.app */;
+			productReference = 33CC10ED2044A3C60003C045 /* Lico.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -398,7 +402,7 @@
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 			showEnvVarsInLog = 0;
 		};
-		7C4D6A202E0FF12000C0D3AA /* Bundle licoup */ = {
+		7C4D6A202E0FF12000C0D3AA /* Bundle lico */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -407,18 +411,18 @@
 			inputFileListPaths = (
 			);
 			inputPaths = (
-				"$(PROJECT_DIR)/../../../build/native-artifacts/macos-arm64/licoup",
+				"$(PROJECT_DIR)/../../../build/native-artifacts/macos-arm64/lico",
 				"$(PROJECT_DIR)/CustodyHelper/Info.plist",
 			);
-			name = "Bundle LicoUp";
+			name = "Bundle Lico";
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(TARGET_BUILD_DIR)/$CONTENTS_FOLDER_PATH/Helpers/LicoUpCustody.app/Contents/MacOS/licoup",
+				"$(TARGET_BUILD_DIR)/$CONTENTS_FOLDER_PATH/Helpers/LicoCustody.app/Contents/MacOS/lico",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\n\nif [ \"${ACTION:-}\" = \"clean\" ]; then\n  exit 0\nfi\n\nif [ \"${LICO_CLIENT_SKIP_XCODE_SIDECAR_BUNDLE:-}\" = \"1\" ]; then\n  rm -rf \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/LicoUpCustody.app\"\n  exit 0\nfi\n\nREPO_ROOT=\"$(cd \"$PROJECT_DIR/../../..\" && pwd)\"\nARTIFACTS_DIR=\"${LICO_CLI_ARTIFACTS_DIR:-$REPO_ROOT/build/native-artifacts/macos-arm64}\"\n\nCLI_SOURCE=\"$ARTIFACTS_DIR/licoup\"\nif [ ! -x \"$CLI_SOURCE\" ]; then\n  echo \"error: delivered licoup artifact is missing or not executable: $CLI_SOURCE\" >&2\n  echo \"error: stage the signed LicoUp-CLI release with npm run client:stage:cli.\" >&2\n  exit 1\nfi\n\nCONTENTS_DIR=\"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nHELPER_APP=\"$CONTENTS_DIR/Helpers/LicoUpCustody.app\"\nmkdir -p \"$HELPER_APP/Contents/MacOS\"\nsed -e \"s/\\$(PRODUCT_VERSION)/${MARKETING_VERSION:-1.0}/g\" -e \"s/\\$(BUILD_NUMBER)/${CURRENT_PROJECT_VERSION:-1}/g\" \"$PROJECT_DIR/CustodyHelper/Info.plist\" > \"$HELPER_APP/Contents/Info.plist\"\ninstall -m 755 \"$CLI_SOURCE\" \"$HELPER_APP/Contents/MacOS/licoup\"\n";
+			shellScript = "set -eu\n\nif [ \"${ACTION:-}\" = \"clean\" ]; then\n  exit 0\nfi\n\nif [ \"${LICO_CLIENT_SKIP_XCODE_SIDECAR_BUNDLE:-}\" = \"1\" ]; then\n  rm -rf \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/LicoCustody.app\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/LicoUpCustody.app\"\n  exit 0\nfi\n\nREPO_ROOT=\"$(cd \"$PROJECT_DIR/../../..\" && pwd)\"\nARTIFACTS_DIR=\"${LICO_CLI_ARTIFACTS_DIR:-$REPO_ROOT/build/native-artifacts/macos-arm64}\"\n\nCLI_SOURCE=\"$ARTIFACTS_DIR/lico\"\nif [ ! -x \"$CLI_SOURCE\" ] && [ -x \"$ARTIFACTS_DIR/licoup\" ]; then\n  CLI_SOURCE=\"$ARTIFACTS_DIR/licoup\"\nfi\nif [ ! -x \"$CLI_SOURCE\" ]; then\n  echo \"error: delivered lico artifact is missing or not executable: $ARTIFACTS_DIR/lico\" >&2\n  echo \"error: stage the signed Lico-CLI release with npm run client:stage:cli.\" >&2\n  exit 1\nfi\n\nCONTENTS_DIR=\"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nrm -rf \"$CONTENTS_DIR/Helpers/LicoUpCustody.app\"\nHELPER_APP=\"$CONTENTS_DIR/Helpers/LicoCustody.app\"\nmkdir -p \"$HELPER_APP/Contents/MacOS\"\nsed -e \"s/\\$(PRODUCT_VERSION)/${MARKETING_VERSION:-1.0}/g\" -e \"s/\\$(BUILD_NUMBER)/${CURRENT_PROJECT_VERSION:-1}/g\" \"$PROJECT_DIR/CustodyHelper/Info.plist\" > \"$HELPER_APP/Contents/Info.plist\"\ninstall -m 755 \"$CLI_SOURCE\" \"$HELPER_APP/Contents/MacOS/lico\"\n";
 		};
 		938324C1C8945BF7F72D2938 /* [CP] Embed Pods Frameworks */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -468,6 +472,7 @@
 			files = (
 				331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */,
 				A4C81B2E7F394D6A9C1E5B82 /* MacStatusBarPresence.swift in Sources */,
+				B7D20C3F81A54E7BAD2F6C92 /* WallpaperVideoHost.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -477,6 +482,7 @@
 			files = (
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				A4C81B2E7F394D6A9C1E5B81 /* MacStatusBarPresence.swift in Sources */,
+				B7D20C3F81A54E7BAD2F6C91 /* WallpaperVideoHost.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);
@@ -518,10 +524,10 @@
 				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.3.0;
-				PRODUCT_BUNDLE_IDENTIFIER = land.lico.licoup.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = land.lico.desktop.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LicoUp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LicoUp";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Lico.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Lico";
 			};
 			name = Debug;
 		};
@@ -533,10 +539,10 @@
 				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.3.0;
-				PRODUCT_BUNDLE_IDENTIFIER = land.lico.licoup.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = land.lico.desktop.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LicoUp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LicoUp";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Lico.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Lico";
 			};
 			name = Release;
 		};
@@ -548,10 +554,10 @@
 				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.3.0;
-				PRODUCT_BUNDLE_IDENTIFIER = land.lico.licoup.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = land.lico.desktop.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LicoUp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LicoUp";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Lico.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Lico";
 			};
 			name = Profile;
 		};

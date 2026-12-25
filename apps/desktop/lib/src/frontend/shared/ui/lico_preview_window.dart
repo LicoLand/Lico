@@ -32,6 +32,13 @@ final class LicoPreviewWindow extends StatelessWidget {
         ),
       );
 
+  /// A line of heading text, and one of body text. They stand for text rather
+  /// than carry it, so both stay well under real text ink.
+  static Color titleBar(LayoutPalette colors) =>
+      colors.text.withValues(alpha: colors.isDark ? 0.5 : 0.34);
+  static Color textBar(LayoutPalette colors) =>
+      colors.textMuted.withValues(alpha: colors.isDark ? 0.36 : 0.24);
+
   /// The miniature pane/card fill — the shared clear-pane veil in dark,
   /// the cream surface in light.
   static Decoration pane(LayoutPalette colors, {double radius = 6}) =>

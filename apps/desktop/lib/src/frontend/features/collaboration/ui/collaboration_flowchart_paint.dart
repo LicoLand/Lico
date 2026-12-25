@@ -393,12 +393,14 @@ final class CollaborationMinimapPainter extends CustomPainter {
         CollaborationMinimapTone.idle =>
           isDark
               ? Colors.white.withValues(alpha: 0.18)
-              : Colors.black.withValues(alpha: 0.14),
+              : colors.lineStrong.withValues(alpha: 0.4),
         CollaborationMinimapTone.done =>
           isDark
               ? Colors.white.withValues(alpha: 0.30)
-              : Colors.black.withValues(alpha: 0.25),
-        CollaborationMinimapTone.active => colors.accent.withValues(alpha: 0.7),
+              : colors.lineStrong.withValues(alpha: 0.75),
+        CollaborationMinimapTone.active => colors.selectionInk.withValues(
+          alpha: 0.7,
+        ),
         CollaborationMinimapTone.waiting => colors.primary.withValues(
           alpha: 0.8,
         ),
@@ -439,7 +441,7 @@ final class CollaborationMinimapPainter extends CustomPainter {
         Paint()
           ..color = isDark
               ? Colors.white.withValues(alpha: 0.04)
-              : Colors.black.withValues(alpha: 0.03),
+              : colors.text.withValues(alpha: 0.03),
       )
       ..drawRRect(
         view,
@@ -448,7 +450,7 @@ final class CollaborationMinimapPainter extends CustomPainter {
           ..strokeWidth = 1.2
           ..color = isDark
               ? Colors.white.withValues(alpha: 0.55)
-              : Colors.black.withValues(alpha: 0.45),
+              : colors.text.withValues(alpha: 0.45),
       );
   }
 

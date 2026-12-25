@@ -30,7 +30,7 @@ node tools/scripts/macos-release/gate-release-policy.mjs
 and validates the update public keys
 (`tools/client-update-public-keys.json`).
 
-For the CLI input, record the official stable `LicoLand/LicoUp-CLI` tag
+For the CLI input, record the official stable `LicoLand/Lico-CLI` tag
 `v<version>` corresponding to Desktop’s `productVersion`, not its build number.
 Verify both Ed25519 signatures and the expiry of the CLI manifest, the target
 archive’s SHA-256 against the manifest and `.sha256` sidecar, and the version

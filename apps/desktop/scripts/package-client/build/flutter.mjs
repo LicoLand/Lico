@@ -201,16 +201,17 @@ export function runnableClientRoot(options) {
 
 function cleanStaleFlutterBuildArtifacts(options) {
   if (options.platform !== "macos") return;
-  const appDir = path.join(
+  const productsDir = path.join(
     flutterBuildProjectRoot(options),
     "build",
     "macos",
     "Build",
     "Products",
     modeDirectoryName(options.mode),
-    "licoup.app",
   );
-  rmSync(appDir, { recursive: true, force: true });
+  for (const appName of [packageClientRuntime.appName, "LicoUp.app", "licoup.app"]) {
+    rmSync(path.join(productsDir, appName), { recursive: true, force: true });
+  }
 }
 
 function runFlutterPubGet(projectRoot, flutterEnv, options) {

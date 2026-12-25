@@ -7,6 +7,7 @@ import test, { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import { adapterOwners, shippedAdapters } from "./lib/adapter-owners.mjs";
 import { transcriptDigest } from "./lib/transcript-digest.mjs";
+import { createDesktopTestHomes } from "../../apps/desktop/scripts/desktop-test-environment.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = file => JSON.parse(readFileSync(file));
@@ -21,7 +22,12 @@ if (existsSync(index)) {
   assert.deepEqual(read(index).adapters.toSorted(), renderers.map(id => `${id}.json`).sort());
 }
 const cliRepo = path.resolve(root, process.env.LICOUP_CLI_REPO || "../LicoUp-CLI");
-if (existsSync(cliRepo)) assert.deepEqual([...adapterOwners(cliRepo, expectedAgents).values()].sort(), expectedAgents);
+if (existsSync(cliRepo)) {
+  // Built-in converters are registered by the CLI, not individual release packages.
+  const tiers = read(path.join(cliRepo, "crates/licoup/resources/agent-adapter-tiers.json"));
+  assert.deepEqual(tiers.adapters.map(({ agentId }) => agentId).sort(), expectedAgents);
+  assert.equal(adapterOwners(cliRepo, expectedAgents).get("crates/licoup-agent-lico-agent"), "lico-agent");
+}
 const only = process.env.LICOUP_VERIFY_ADAPTER;
 if (only !== undefined) {
   assert.ok(expectedAgents.includes(only) && existsSync(path.join(corpus, only)), `No shipped transcript corpus for ${only}`);
@@ -156,6 +162,16 @@ before(() => {
   recorded = path.join(sandbox, "projections");
   const home = path.join(sandbox, "home");
   mkdirSync(home, { mode: 0o700 });
+  const { env } = createDesktopTestHomes(home);
+  for (const key of ["PATH", "SystemRoot", "TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL",
+    "CARGO_HOME", "CARGO_TARGET_DIR", "CARGO_BUILD_JOBS", "CARGO_PROFILE_TEST_DEBUG",
+    "CARGO_PROFILE_DEV_DEBUG", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN", "DEVELOPER_DIR"]) {
+    if (process.env[key]) env[key] = process.env[key];
+  }
+  if (process.env.HOME) {
+    env.CARGO_HOME ??= path.join(process.env.HOME, ".cargo");
+    env.RUSTUP_HOME ??= path.join(process.env.HOME, ".rustup");
+  }
   for (const agent of selected) {
     mkdirSync(path.join(recorded, agent), { recursive: true });
     for (const scenario of scenarios) {
@@ -177,7 +193,7 @@ before(() => {
   const flags = [filter, "--exact", "--ignored", "--nocapture"];
   const output = execFileSync(harness || "cargo", harness ? flags : ["test", "--offline", "--locked", "-p", "licoup", "--lib", "--", ...flags], {
     cwd: cliRepo,
-    env: { ...process.env, LICOUP_HOME: home, LICO_ADAPTER_REPLAY_RECORD_ROOT: recorded }, encoding: "utf8",
+    env: { ...env, LICO_ADAPTER_REPLAY_RECORD_ROOT: recorded }, encoding: "utf8",
   });
   assert.match(output, /test result: ok\. 1 passed/);
 });

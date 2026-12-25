@@ -5,10 +5,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { accessSync, realpathSync, constants, existsSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { adapterOwners, manifestDir, resolveConverterRepo } from "./adapter-owners.mjs";
 import path from "node:path";
+import { cliPrefix } from "../../../apps/desktop/scripts/desktop-test-environment.mjs";
 
 function isolatedEnv(home) {
   return {
-    PATH: process.env.PATH, HOME: home, USERPROFILE: home, LICOUP_HOME: home,
+    PATH: process.env.PATH, HOME: home, USERPROFILE: home, VIRTUAL_AGENT_HOME: home,
     CODEX_HOME: home, XDG_STATE_HOME: home, XDG_CONFIG_HOME: home, XDG_DATA_HOME: home, XDG_CACHE_HOME: home,
     ...(process.platform === "win32" && { SystemRoot: process.env.SystemRoot, APPDATA: home, LOCALAPPDATA: home }),
   };
@@ -128,7 +129,7 @@ async function probeProtocol(agent, manifest, executable, version, options) {
       result.serverInfo.version && version.includes(result.serverInfo.version), "DeepSeek SDK identity/version mismatch");
   } else if (agent === "lico-agent") {
     const session = randomUUID();
-    const state = await call(["agent", "run", ...args, "--workspace", options.cwd, "--gateway-base-url", "http://127.0.0.1:1",
+    const state = await call([...cliPrefix(options.cwd), "agent", "run", ...args, "--workspace", options.cwd, "--gateway-base-url", "http://127.0.0.1:1",
       "--session-id", session, "--model", "offline", "--profile", "base"], { type: "get_state", id: 1 });
     assert.ok(/^licoup \S+$/.test(version) && state.success && state.data.profile === "base" && state.data.sessionId === session);
   } else if (agent === "pi") {
@@ -155,8 +156,10 @@ export async function smokeAdapter(binary, home, repo, agent, cache, cliRepo, ov
     try { accessSync(file, constants.X_OK); return statSync(file).isFile(); } catch { return false; }
   });
   assert.ok(executable, `${agent}: executable not found`);
-  const opts = { cwd: home, env: isolatedEnv(home), encoding: "utf8", timeout: 15000, maxBuffer: 1024 * 1024 };
-  const version = spawnSync(executable, ["--version"], opts);
+  // The macOS Codex app launcher can spend over 20s starting with a fresh home.
+  const timeout = agent === "codex" && process.platform === "darwin" ? 45_000 : 15_000;
+  const opts = { cwd: home, env: isolatedEnv(home), encoding: "utf8", timeout, maxBuffer: 1024 * 1024 };
+  const version = spawnSync(executable, agent === "lico-agent" ? [...cliPrefix(home), "--version"] : ["--version"], opts);
   assert.equal(version.status, 0, `${agent} version probe failed`);
   const label = version.stdout.trim() || version.stderr.trim();
   assert.ok(label && label.length < 1024, "invalid version response");

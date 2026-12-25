@@ -14,12 +14,12 @@ const roots = [
   {
     kind: "bundle",
     root: path.join(workspaceRoot, "build", "apps", "desktop", "bundles", "macos", "release", "bundle"),
-    appName: "licoup.app"
+    appName: "Lico.app"
   },
   {
     kind: "runnable",
     root: path.join(workspaceRoot, "build", "apps", "desktop", "runnable", "macos", "release"),
-    appName: "LicoUp.app"
+    appName: "Lico.app"
   }
 ];
 
@@ -49,7 +49,7 @@ function readPlist(filePath) {
   return JSON.parse(execFileSync("/usr/bin/plutil", ["-convert", "json", "-o", "-", filePath]));
 }
 
-function appExecutablePath(root, appName, executableName = "licoup") {
+function appExecutablePath(root, appName, executableName = "Lico") {
   return path.join(root, appName, "Contents", "MacOS", executableName);
 }
 
@@ -85,8 +85,8 @@ export async function verifyMacosCustodyHelper(appPath, {
       if (plist[key] !== value) missing.push(`custody ${key} invalid`);
     }
   }
-  // licoup in Contents/MacOS is the Flutter executable; the CLI is nested in Helpers.
-  for (const stale of ["licoup-cli", "lico-gateway", "lico-agent", "licoup-migrate"]) {
+  // Lico in Contents/MacOS is the Flutter executable; the CLI is nested in Helpers.
+  for (const stale of ["licoup", "licoup-cli", "lico-gateway", "lico-agent", "licoup-migrate"]) {
     const stalePath = path.join(appPath, "Contents", "MacOS", stale);
     if (await fileExists(stalePath) || await fs.lstat(stalePath).then(() => true).catch(() => false)) {
       missing.push(`unexpected MacOS entry: ${stale}`);
@@ -123,11 +123,11 @@ async function main() {
     } else {
       const plist = readPlist(plistPath);
       if (!matchesProductIdentity(plist, identity)) missing.push(`${kind}: app product identity mismatch`);
-      if (plist.CFBundleName !== "LicoUp") {
-        missing.push(`${appPath} CFBundleName must be LicoUp`);
+      if (plist.CFBundleName !== "Lico") {
+        missing.push(`${appPath} CFBundleName must be Lico`);
       }
-      if (plist.CFBundleDisplayName !== "LicoUp") {
-        missing.push(`${appPath} CFBundleDisplayName must be LicoUp`);
+      if (plist.CFBundleDisplayName !== "Lico") {
+        missing.push(`${appPath} CFBundleDisplayName must be Lico`);
       }
     }
     missing.push(...(await verifyMacosCustodyHelper(appPath, { provisioned: custodySigning, identity }))
@@ -179,9 +179,7 @@ async function main() {
       if (signing.entitlementsFile !== expectedEntitlementsFile) {
         missing.push(`${root} macOS package manifest has signing.entitlementsFile=${signing.entitlementsFile}`);
       }
-      const expectedExecutable = kind === "runnable"
-        ? path.join("LicoUp.app", "Contents", "MacOS", "licoup")
-        : path.join("licoup.app", "Contents", "MacOS", "licoup");
+      const expectedExecutable = path.join("Lico.app", "Contents", "MacOS", "Lico");
       if (manifest.flutterExecutable !== expectedExecutable) {
         missing.push(`${root} macOS package manifest has flutterExecutable=${manifest.flutterExecutable}`);
       }

@@ -5,7 +5,7 @@ import 'package:licoup/src/frontend/shared/ui/theme_colors.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 
 /// The bundled Lico mascot pack — the same asset family the website ships
-/// (`licoup.com/assets/lico`), embedded so the client can put a face on its
+/// (`lico.chat/assets/lico`), embedded so the client can put a face on its
 /// own moments: empty states, greetings, and identity slots.
 ///
 /// Asset ids and bilingual names mirror `assets/mascot/manifest.json`.

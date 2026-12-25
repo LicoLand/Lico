@@ -734,7 +734,9 @@ final class _DockGap extends StatelessWidget {
           width: 2,
           height: candidates.isNotEmpty ? 30 : 0,
           decoration: BoxDecoration(
-            color: candidates.isNotEmpty ? colors.accent : Colors.transparent,
+            color: candidates.isNotEmpty
+                ? colors.selectionInk
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(1),
           ),
         ),

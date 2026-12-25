@@ -14,6 +14,7 @@ import 'package:licoup/src/application/controller/client_lifecycle_facade.dart';
 import 'package:licoup/src/application/controller/client_maintenance_facade.dart';
 import 'package:licoup/src/application/controller/client_navigation_facade.dart';
 import 'package:licoup/src/application/controller/client_routing_facade.dart';
+import 'package:licoup/src/application/features/settings/controller/appearance_file_sync.dart';
 import 'package:licoup/src/application/features/settings/controller/appearance_preference_owner.dart';
 import 'package:licoup/src/application/controller/functional_status_runtime.dart';
 import 'package:licoup/src/application/controller/locale_preference_owner.dart';
@@ -35,6 +36,7 @@ import 'package:licoup/src/application/features/agents/conversation/agent_conver
 import 'package:licoup/src/application/features/agents/policy/conversation_refresh_policy.dart';
 import 'package:licoup/src/application/features/conversations/client_conversation_controller.dart';
 import 'package:licoup/src/application/features/conversations/client_memory_diagnostic_journal.dart';
+import 'package:licoup/src/contracts/appearance/appearance_state_sync_port.dart';
 import 'package:licoup/src/contracts/client_memory_diagnostics.dart';
 import 'package:licoup/src/application/features/layout/layout_manager.dart';
 import 'package:licoup/src/presentation/layout/built_in_layout_catalog.dart';
@@ -79,6 +81,7 @@ import 'package:licoup/src/platform/agents/agent_tab_order_store.dart';
 import 'package:licoup/src/platform/agents/agent_tool_allowlist_store.dart';
 import 'package:licoup/src/platform/agents/scanned_targets_cache_store.dart';
 import 'package:licoup/src/platform/appearance/appearance_preset_catalog_service.dart';
+import 'package:licoup/src/platform/appearance/wallpaper_library_service.dart';
 import 'package:licoup/src/platform/presentation/presentation_mount_plan_service.dart';
 import 'package:licoup/src/platform/locale/locale_resource_catalog_service.dart';
 import 'package:licoup/src/platform/client_clipboard_service.dart';
@@ -144,7 +147,9 @@ class ClientController extends AgentConversationController
     ComposerDraftStore? composerDraftStore,
     AgentToolAllowlistRepository? agentToolAllowlistRepository,
     AppearancePresetCatalogService? appearancePresetCatalogService,
+    AppearanceStateSyncPort? appearanceStateSyncPort,
     PresentationMountPlanService? presentationMountPlanService,
+    WallpaperLibraryService? wallpaperLibraryService,
     LocaleResourceCatalogService? localeResourceCatalogService,
     LayoutCatalog? layoutCatalog,
     LayoutManager? layoutManager,
@@ -188,8 +193,11 @@ class ClientController extends AgentConversationController
        appearancePresetCatalogService =
            appearancePresetCatalogService ??
            const AppearancePresetCatalogService(),
+       _appearanceStateSyncPort = appearanceStateSyncPort,
        presentationMountPlanService =
            presentationMountPlanService ?? const PresentationMountPlanService(),
+       wallpaperLibraryService =
+           wallpaperLibraryService ?? const WallpaperLibraryService(),
        localeResourceCatalogService =
            localeResourceCatalogService ?? const LocaleResourceCatalogService(),
        clientLogExportService =
@@ -380,6 +388,19 @@ class ClientController extends AgentConversationController
   @override
   final PresentationMountPlanService presentationMountPlanService;
   @override
+  final WallpaperLibraryService wallpaperLibraryService;
+  final AppearanceStateSyncPort? _appearanceStateSyncPort;
+  @override
+  late final AppearanceFileSync appearanceFileSync = AppearanceFileSync(
+    portableData: portableData,
+    layoutManager: layoutManager,
+    appearance: appearancePreferenceOwner,
+    locale: localePreferenceOwner,
+    presets: appearancePresetCatalogService,
+    importWallpaper: importWallpaper,
+    stateSyncPort: _appearanceStateSyncPort,
+  );
+  @override
   final LocaleResourceCatalogService localeResourceCatalogService;
   final ClientLogExportService clientLogExportService;
   final ClientClipboardService clientClipboardService;
@@ -527,6 +548,7 @@ class ClientController extends AgentConversationController
 
   Future<void> _closeOnce() async {
     lifecycleController.dispose();
+    final appearanceFiles = appearanceFileSync.dispose();
     disposeAgentWorkspace();
     llmGatewayLifecycleController.dispose();
     messagingNotificationCenter.dispose();
@@ -536,6 +558,7 @@ class ClientController extends AgentConversationController
     _components.dispose();
     super.dispose();
     await Future.wait<void>([
+      appearanceFiles,
       _disposeRuntimeServices(),
       _memoryDiagnosticLog.flush(),
     ]);

@@ -116,7 +116,7 @@ final class MacStatusBarPresence: NSObject {
   var appName: String {
     (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
       ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String)
-      ?? "LicoUp"
+      ?? "Lico"
   }
 
   func attach(mainWindow: NSWindow) {

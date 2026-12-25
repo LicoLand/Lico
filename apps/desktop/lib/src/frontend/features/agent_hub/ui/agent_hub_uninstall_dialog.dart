@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shared/ui/apple_buttons.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 
 Future<bool> showAgentHubUninstallConfirm(
@@ -67,7 +68,10 @@ final class _AgentHubUninstallConfirmDialogState
         ),
         FilledButton(
           key: const Key('agent-hub-uninstall-confirm'),
-          style: FilledButton.styleFrom(backgroundColor: colors.error),
+          style: FilledButton.styleFrom(
+            backgroundColor: colors.error,
+            backgroundBuilder: AppleControlButtons.flatBackground,
+          ),
           onPressed: matches ? () => Navigator.of(context).pop(true) : null,
           child: Text(strings.agentHubUninstall),
         ),

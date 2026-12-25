@@ -26,6 +26,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
   /// the rounded container.
   private var retainedFlutterViewController: FlutterViewController?
   private let reduceMotionStream = MacReduceMotionStream()
+  private var wallpaperVideoHost: WallpaperVideoHost?
 
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
@@ -41,7 +42,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     // fully inside the clickable strip instead of being clamped upward out
     // of alignment with the shell's 48pt title row.
     let unifiedToolbar = NSToolbar(
-      identifier: NSToolbar.Identifier("LicoUpUnifiedTitlebar")
+      identifier: NSToolbar.Identifier("LicoUnifiedTitlebar")
     )
     unifiedToolbar.showsBaselineSeparator = false
     self.toolbar = unifiedToolbar
@@ -114,6 +115,10 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
       name: "licoup/accessibility/reduce_motion",
       binaryMessenger: flutterViewController.engine.binaryMessenger
     ).setStreamHandler(reduceMotionStream)
+    wallpaperVideoHost = WallpaperVideoHost(
+      messenger: flutterViewController.engine.binaryMessenger,
+      textures: flutterViewController.engine
+    )
     self.delegate = self
     if MacStatusBarPresencePolicy.createsStatusItemAtLaunch {
       MacStatusBarPresence.shared.attach(mainWindow: self)

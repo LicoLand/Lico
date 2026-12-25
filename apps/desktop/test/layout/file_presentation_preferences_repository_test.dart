@@ -57,7 +57,7 @@ void main() {
     expect(loaded.preferences.loadingEffectId, 'particles');
   });
 
-  test('canonical writes omit unknown runtime-only fields', () async {
+  test('writes keep the fields this release does not know', () async {
     final file = await preferencesFile(portableData);
     await file.writeAsString(
       jsonEncode({
@@ -65,9 +65,7 @@ void main() {
         'layoutProfileId': 'dashboard',
         'appearancePresetId': 'default-system',
         'localePreference': 'system',
-        'transientPanelId': 'runtime-only-value',
-        'surface': 'desktop',
-        'viewport': 'medium',
+        'futureField': {'kept': true},
       }),
     );
     final repository = FilePresentationPreferencesRepository(
@@ -86,7 +84,9 @@ void main() {
       'reduceMotion',
       'loadingEffectId',
       'layoutStyleIds',
+      'futureField',
     });
+    expect(decoded['futureField'], {'kept': true});
     expect(decoded['layoutProfileId'], 'atlas');
     expect(decoded['reduceMotion'], 'system');
   });

@@ -42,6 +42,10 @@ const ColorFilter _glassLuminosity = ColorFilter.matrix(<double>[
 /// Control-layer Liquid Glass: shadows, optional lensed blur, luminosity
 /// fill, then a thin, softly lit rim in the foreground. Content-layer
 /// cards must not use this widget.
+///
+/// Light presets are paper, not glass: a translucent wash over cream only
+/// greys it. The same slab there is an opaque raised surface inside a
+/// hairline, with no backdrop read and no specular rim.
 class LicoGlass extends StatefulWidget {
   const LicoGlass({
     super.key,
@@ -202,7 +206,8 @@ class _LicoGlassState extends State<LicoGlass> with TickerProviderStateMixin {
     // Flutter 3.44 does not expose Reduce Transparency. Increased Contrast
     // is the accessible-material switch we can honor: skip lensing, lift fill.
     final reduceTransparency = highContrast;
-    final isDark = context.licoColors.isDark;
+    final colors = context.licoColors;
+    final isDark = colors.isDark;
     // Spec §9: no live blur over animated content — when the owning ground
     // animates its ambient layer, this slab drops the backdrop filter and
     // re-grounds the wash on the smoke base instead of lifting its alpha
@@ -211,11 +216,10 @@ class _LicoGlassState extends State<LicoGlass> with TickerProviderStateMixin {
         LicoWindowGroundScope.animatesAmbientOf(context) &&
         !highContrast &&
         !widget.allowBackdropOverAmbient;
-    final fill = ambientAnimates
-        ? Color.alphaBlend(
-            widget.fill,
-            isDark ? const Color(0xE0141419) : const Color(0xE6FFFFFF),
-          )
+    final fill = !isDark
+        ? Color.alphaBlend(widget.fill, colors.surfaceRaised)
+        : ambientAnimates
+        ? Color.alphaBlend(widget.fill, const Color(0xE0141419))
         : _resolvedFill(liftOpacity: reduceTransparency);
     final blur =
         widget.blurSigma ??
@@ -286,7 +290,8 @@ class _LicoGlassState extends State<LicoGlass> with TickerProviderStateMixin {
     slab = AnimatedBuilder(
       animation: _light,
       builder: (context, child) => CustomPaint(
-        foregroundPainter: widget.drawRim && !widget.focused && !highContrast
+        foregroundPainter:
+            isDark && widget.drawRim && !widget.focused && !highContrast
             ? GlassSpecularRimPainter(
                 borderRadius: widget.borderRadius,
                 rimWidth: MessagingDesktopMetrics.glassEdgeRimWidth,
@@ -332,6 +337,8 @@ class _LicoGlassState extends State<LicoGlass> with TickerProviderStateMixin {
       );
     } else if (highContrast && widget.drawRim) {
       interactionSide = BorderSide(color: isDark ? Colors.white : Colors.black);
+    } else if (!isDark && widget.drawRim) {
+      interactionSide = BorderSide(color: colors.line);
     } else {
       interactionSide = BorderSide.none;
     }

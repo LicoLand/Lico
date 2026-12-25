@@ -7,6 +7,7 @@ import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_glass.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_silicone_surface.dart';
 import 'package:licoup/src/frontend/shared/ui/theme_colors.dart';
 
 /// The client's single icon-button recipe.
@@ -103,7 +104,7 @@ final class LicoIconButton extends StatefulWidget {
   /// Persistent active state, distinct from a transient hover.
   final bool selected;
 
-  /// Draws an accent dot at the trailing top corner.
+  /// Draws an interaction-colored dot at the trailing top corner.
   final bool badge;
 
   /// Replaces the glyph with a progress indicator and blocks presses while
@@ -219,7 +220,7 @@ final class _LicoIconButtonState extends State<LicoIconButton> {
                           height: 6,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: colors.accent,
+                            color: colors.selectionInk,
                           ),
                         ),
                       ),
@@ -261,6 +262,19 @@ final class _LicoIconButtonState extends State<LicoIconButton> {
         ),
       );
     }
+    if (widget.tone == LicoIconButtonTone.brand &&
+        enabled &&
+        context.appearanceVisuals.raisedControls) {
+      return SizedBox.square(
+        dimension: widget.size.extent,
+        child: LicoSiliconeSurface(
+          borderRadius: borderRadius,
+          hovered: _hovered,
+          pressed: _pressed,
+          child: Center(child: child),
+        ),
+      );
+    }
     return AnimatedContainer(
       duration: context.motion(LicoMotion.micro),
       curve: LicoMotion.standard,
@@ -271,10 +285,12 @@ final class _LicoIconButtonState extends State<LicoIconButton> {
         borderRadius: borderRadius,
         color: _fill(colors, enabled: enabled, active: active),
         stroke: _borderColor(colors, enabled: enabled, active: active),
-        // A brand-tone control emits light. This is what makes the
+        // In dark a brand-tone control emits light. This is what makes the
         // single most important action in a view read as energetic
-        // rather than merely coloured.
-        shadows: widget.tone == LicoIconButtonTone.brand && enabled
+        // rather than merely coloured. Light presets stay flat.
+        shadows: !colors.isDark
+            ? null
+            : widget.tone == LicoIconButtonTone.brand && enabled
             ? [
                 BoxShadow(
                   color: colors.brandGlow,
@@ -311,7 +327,9 @@ final class _LicoIconButtonState extends State<LicoIconButton> {
   }) {
     if (widget.tone == LicoIconButtonTone.brand) {
       if (!enabled) {
-        return colors.surfaceLow;
+        return colors.isDark
+            ? colors.surfaceLow
+            : colors.primary.withValues(alpha: 0.4);
       }
       return active ? colors.primaryStrong : colors.primary;
     }
@@ -338,8 +356,7 @@ final class _LicoIconButtonState extends State<LicoIconButton> {
     required bool active,
   }) {
     return switch (widget.tone) {
-      // A brand fill can fall below 3:1 against a light surface, so its rim
-      // is mandatory rather than decorative.
+      LicoIconButtonTone.brand when !colors.isDark => null,
       LicoIconButtonTone.brand => enabled ? colors.brandBorder : colors.line,
       LicoIconButtonTone.outlined => active ? colors.lineStrong : colors.line,
       LicoIconButtonTone.filled => colors.line,
@@ -352,14 +369,15 @@ final class _LicoIconButtonState extends State<LicoIconButton> {
     required bool enabled,
     required bool active,
   }) {
+    if (widget.tone == LicoIconButtonTone.brand &&
+        (enabled || !colors.isDark)) {
+      return colors.textOnPrimary;
+    }
     if (!enabled) {
       return colors.textDisabled;
     }
-    if (widget.tone == LicoIconButtonTone.brand) {
-      return colors.textOnPrimary;
-    }
     if (widget.selected) {
-      return colors.text;
+      return colors.isDark ? colors.text : colors.selectionInk;
     }
     return active ? colors.text : colors.textMuted;
   }

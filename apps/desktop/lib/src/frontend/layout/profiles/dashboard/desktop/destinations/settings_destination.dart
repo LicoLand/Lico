@@ -27,9 +27,14 @@ Widget buildDashboardSettingsDestination(
     child: DashboardDestinationFrame(
       data: data,
       expectedDestination: ClientSection.settings,
-      pagePadding: plain
-          ? DashboardPlainMetrics.mainViewPadding
-          : MessagingDesktopMetrics.mainPanePadding,
+      // The top and bottom insets live inside the scroll view
+      // (`contentPadding`), so content runs to the pane's edges instead of
+      // being cut off short of them.
+      pagePadding:
+          (plain
+                  ? DashboardPlainMetrics.mainViewPadding
+                  : MessagingDesktopMetrics.mainPanePadding)
+              .copyWith(top: 0, bottom: 0),
     ),
   );
 }

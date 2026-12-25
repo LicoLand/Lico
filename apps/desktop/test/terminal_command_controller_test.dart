@@ -57,7 +57,7 @@ final class _FakePort implements TerminalCommandPort {
 }
 
 const _target =
-    '/Applications/LicoUp.app/Contents/Helpers/LicoUpCustody.app/Contents/MacOS/licoup';
+    '/Applications/Lico.app/Contents/Helpers/LicoCustody.app/Contents/MacOS/lico';
 
 /// A real temp file standing in for the bundled helper: `install` refuses a
 /// target that is absent on disk, so controller tests point at an existing
@@ -83,16 +83,20 @@ void main() {
 
     test('derives the custody helper from the GUI executable', () {
       expect(
+        bundledCustodyExecutable('/Applications/Lico.app/Contents/MacOS/Lico'),
+        _target,
+      );
+      expect(
         bundledCustodyExecutable(
-          '/Applications/LicoUp.app/Contents/MacOS/LicoUp',
+          '/Applications/Lico.app/Contents/Helpers/LicoUpCustody.app/Contents/MacOS/licoup',
         ),
         _target,
       );
     });
 
     test('refuses paths outside an app bundle', () {
-      expect(bundledCustodyExecutable('/usr/local/bin/licoup'), isNull);
-      expect(bundledCustodyExecutable('/tmp/licoup'), isNull);
+      expect(bundledCustodyExecutable('/usr/local/bin/lico'), isNull);
+      expect(bundledCustodyExecutable('/tmp/lico'), isNull);
     });
   });
 

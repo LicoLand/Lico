@@ -44,6 +44,7 @@ Future<void> pumpMemberProfileCardTestPanel(
   void Function(TargetCandidate, Offset)? onOpenMemberHistory,
   VoidCallback? onOpenSettings,
   ValueChanged<String>? onSelfMascotChanged,
+  Brightness brightness = Brightness.dark,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(900, 700);
@@ -57,7 +58,10 @@ Future<void> pumpMemberProfileCardTestPanel(
         GlobalCupertinoLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
       ],
-      theme: buildLicoTheme(platformBrightness: Brightness.dark),
+      theme: buildLicoTheme(
+        presetId: 'default-system',
+        platformBrightness: brightness,
+      ),
       home: Builder(
         builder: (context) => LayoutPaletteScope(
           palette: layoutPaletteFromColors(context.licoColors),

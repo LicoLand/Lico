@@ -12,7 +12,10 @@ class AppearanceVisuals extends ThemeExtension<AppearanceVisuals> {
     this.motionScale = 1,
     this.surfaceOpacity = 1,
     this.glassFinish = false,
+    this.siliconeFinish = false,
+    this.raisedControls = false,
     this.composerActivityEffect = ComposerActivityEffect.breathing,
+    this.loadingEffectId,
   });
 
   factory AppearanceVisuals.fromTokens(Map<String, String> tokens) =>
@@ -22,9 +25,11 @@ class AppearanceVisuals extends ThemeExtension<AppearanceVisuals> {
         motionScale: double.tryParse(tokens['motion-scale'] ?? '') ?? 1,
         surfaceOpacity: double.tryParse(tokens['surface-opacity'] ?? '') ?? 1,
         glassFinish: tokens['component-finish'] == 'glass',
+        siliconeFinish: tokens['component-finish'] == 'silicone',
         composerActivityEffect: tokens['composer-activity-effect'] == 'pulse'
             ? ComposerActivityEffect.pulse
             : ComposerActivityEffect.breathing,
+        loadingEffectId: tokens['loading-effect'],
       );
 
   final bool useSystemFont;
@@ -32,7 +37,18 @@ class AppearanceVisuals extends ThemeExtension<AppearanceVisuals> {
   final double motionScale;
   final double surfaceOpacity;
   final bool glassFinish;
+
+  /// Whether the theme's raised controls are silicone. The theme only names
+  /// the material; [raisedControls] says whether it is in use.
+  final bool siliconeFinish;
+
+  /// Whether the active layout style gives primary controls thickness. Never
+  /// a theme token: a layout style sets it for its own subtree.
+  final bool raisedControls;
   final ComposerActivityEffect composerActivityEffect;
+
+  /// The loading style a client that follows the theme draws.
+  final String? loadingEffectId;
 
   /// The family this preset declares, or `null` when it declares none.
   ///
@@ -75,15 +91,21 @@ class AppearanceVisuals extends ThemeExtension<AppearanceVisuals> {
     double? motionScale,
     double? surfaceOpacity,
     bool? glassFinish,
+    bool? siliconeFinish,
+    bool? raisedControls,
     ComposerActivityEffect? composerActivityEffect,
+    String? loadingEffectId,
   }) => AppearanceVisuals(
     useSystemFont: useSystemFont ?? this.useSystemFont,
     roundedIcons: roundedIcons ?? this.roundedIcons,
     motionScale: motionScale ?? this.motionScale,
     surfaceOpacity: surfaceOpacity ?? this.surfaceOpacity,
     glassFinish: glassFinish ?? this.glassFinish,
+    siliconeFinish: siliconeFinish ?? this.siliconeFinish,
+    raisedControls: raisedControls ?? this.raisedControls,
     composerActivityEffect:
         composerActivityEffect ?? this.composerActivityEffect,
+    loadingEffectId: loadingEffectId ?? this.loadingEffectId,
   );
 
   @override

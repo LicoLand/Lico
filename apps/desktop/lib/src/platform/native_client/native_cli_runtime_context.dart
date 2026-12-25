@@ -7,9 +7,13 @@ import 'package:licoup/src/platform/storage/portable_data_root.dart';
 
 /// Resolves the native sidecar and its bounded, client-owned environment.
 class NativeCliRuntimeContext
-    implements NativeCliProcessContext, NativeCliDataHomeMutationContext {
+    implements
+        NativeCliProcessContext,
+        NativeCliDataHomeMutationContext,
+        NativeCliLaunchRoot {
   NativeCliRuntimeContext({
     this.requireInstance,
+    this.managedDataHome,
     Map<String, String>? environment,
     Future<String> Function()? dataDirectory,
     Future<DataHomeSelection> Function()? dataHomeSelection,
@@ -24,6 +28,7 @@ class NativeCliRuntimeContext
 
   final Map<String, String> _environment;
   final Future<void> Function()? requireInstance;
+  final bool? managedDataHome;
   final Future<String> Function()? _dataDirectory;
   final Future<DataHomeSelection> Function()? _dataHomeSelection;
   final NativeResolveCliBinary? _resolveCliBinaryOverride;
@@ -37,7 +42,12 @@ class NativeCliRuntimeContext
     List<String> arguments,
     Map<String, String>? environment,
   ) {
-    return Process.start(executable, arguments, environment: environment);
+    return Process.start(
+      executable,
+      arguments,
+      environment: environment,
+      includeParentEnvironment: false,
+    );
   }
 
   @override
@@ -53,10 +63,10 @@ class NativeCliRuntimeContext
   /// client executable path and environment.
   ///
   /// The resolved binary must never be the client executable itself. The
-  /// bundled helper executable is `licoup`; the `LicoUp` executable inside an app
-  /// bundle is the GUI client. Spawning the client as its own CLI starts a
-  /// full new client per command, and each one rescans, snowballing into a
-  /// process storm.
+  /// bundled helper executable is `lico` (or legacy `licoup`); the `Lico`
+  /// executable inside an app bundle is the GUI client. Spawning the client as
+  /// its own CLI starts a full new client per command, and each one rescans,
+  /// snowballing into a process storm.
   Future<File?> resolveCliBinaryFor({
     required String executablePath,
     required Map<String, String> environment,
@@ -77,39 +87,53 @@ class NativeCliRuntimeContext
       final appRoot = p.normalize(
         p.join(File(executablePath).parent.path, '..', '..'),
       );
-      final helper = File(
-        p.join(
-          appRoot,
-          'Contents',
-          'Helpers',
-          'LicoUpCustody.app',
-          'Contents',
-          'MacOS',
-          'licoup',
-        ),
-      );
-      if (!await helper.exists()) return null;
-      final canonical = await _canonicalPath(helper);
-      final canonicalApp = await Directory(appRoot).resolveSymbolicLinks();
-      if (p.equals(canonical, selfPath) ||
-          !p.isWithin(canonicalApp, canonical)) {
-        return null;
+      for (final (helperApp, helperExe) in const [
+        ('LicoCustody.app', 'lico'),
+        ('LicoUpCustody.app', 'licoup'),
+      ]) {
+        final helper = File(
+          p.join(
+            appRoot,
+            'Contents',
+            'Helpers',
+            helperApp,
+            'Contents',
+            'MacOS',
+            helperExe,
+          ),
+        );
+        final entityType = await FileSystemEntity.type(
+          helper.path,
+          followLinks: false,
+        );
+        if (entityType == FileSystemEntityType.notFound) continue;
+        if (!await helper.exists()) return null;
+        final canonical = await _canonicalPath(helper);
+        final canonicalApp = await Directory(appRoot).resolveSymbolicLinks();
+        if (p.equals(canonical, selfPath) ||
+            !p.isWithin(canonicalApp, canonical)) {
+          return null;
+        }
+        return File(canonical);
       }
-      return File(canonical);
+      return null;
     }
     // A Windows or Linux bundle keeps the custody-equivalent sidecar under
     // `helpers/` beside the client executable — the frontend binary is itself
-    // named `licoup`, so the helper path is what keeps the two products
+    // named `lico`, so the helper path is what keeps the two products
     // distinct. Like the macOS custody helper, a bundled sidecar outranks
     // developer delivery overrides for the same install.
-    final bundledHelper = File(
-      p.join(File(executablePath).parent.path, 'helpers', 'licoup$suffix'),
-    );
-    if (await bundledHelper.exists()) {
-      final canonical = await _canonicalPath(bundledHelper);
-      if (p.equals(canonical, selfPath)) return null;
-      return File(canonical);
+    for (final helperExe in ['lico$suffix', 'licoup$suffix']) {
+      final bundledHelper = File(
+        p.join(File(executablePath).parent.path, 'helpers', helperExe),
+      );
+      if (await bundledHelper.exists()) {
+        final canonical = await _canonicalPath(bundledHelper);
+        if (p.equals(canonical, selfPath)) return null;
+        return File(canonical);
+      }
     }
+    final licoBinary = environment['LICO_CLI_BIN'];
     final explicitBinary = environment['LICOUP_CLI_BIN'];
     final legacyBinary = environment['LICO_CLIENT_PATH'];
     // The CLI binary is a delivered artifact: either an explicit delivery root
@@ -118,13 +142,24 @@ class NativeCliRuntimeContext
     final artifactsDirectory = environment['LICO_CLI_ARTIFACTS_DIR'];
     final runtimeTarget = _runtimeTarget;
     final candidates = <String>[
+      if (licoBinary != null && licoBinary.trim().isNotEmpty) licoBinary.trim(),
       if (explicitBinary != null && explicitBinary.trim().isNotEmpty)
         explicitBinary.trim(),
       if (legacyBinary != null && legacyBinary.trim().isNotEmpty)
         legacyBinary.trim(),
-      if (artifactsDirectory != null && artifactsDirectory.trim().isNotEmpty)
+      if (artifactsDirectory != null &&
+          artifactsDirectory.trim().isNotEmpty) ...[
+        p.join(artifactsDirectory.trim(), 'lico$suffix'),
         p.join(artifactsDirectory.trim(), 'licoup$suffix'),
-      if (runtimeTarget != null)
+      ],
+      if (runtimeTarget != null) ...[
+        p.join(
+          workingDirectory,
+          'build',
+          'native-artifacts',
+          runtimeTarget,
+          'lico$suffix',
+        ),
         p.join(
           workingDirectory,
           'build',
@@ -132,6 +167,7 @@ class NativeCliRuntimeContext
           runtimeTarget,
           'licoup$suffix',
         ),
+      ],
     ];
     for (final candidate in candidates) {
       final normalized = p.normalize(p.absolute(candidate));
@@ -152,7 +188,9 @@ class NativeCliRuntimeContext
     environment: Platform.environment,
     uname: () {
       try {
-        final result = Process.runSync('/usr/bin/uname', ['-m']);
+        final result = Process.runSync('/usr/bin/uname', [
+          '-m',
+        ], includeParentEnvironment: false);
         return result.exitCode == 0 ? result.stdout.toString() : '';
       } on ProcessException {
         return '';
@@ -169,28 +207,18 @@ class NativeCliRuntimeContext
   }
 
   @override
-  Future<Map<String, String>?> buildEnvironment() async {
-    final environment = _baseEnvironment();
+  Future<Map<String, String>?> buildEnvironment() async => _baseEnvironment();
+
+  @override
+  Future<String?> launchDataHome() async {
     final dataHomeSelection = _dataHomeSelection;
     if (dataHomeSelection != null) {
       final selection = await dataHomeSelection();
-      environment['LICOUP_HOME'] = switch (selection.source) {
-        DataHomeSelectionSource.explicitEnvironment ||
-        DataHomeSelectionSource.legacyEnvironment => selection.path,
-        _ => '',
-      };
-      // A parent process may have launched with an older alias. Blank both
-      // variables when the selection comes from the locator/default so child
-      // CLI processes preserve that same boot authority.
-      environment['LICOUP_PORTABLE_DIR'] = '';
-      return environment;
+      return selection.managed ? selection.path : null;
     }
-    final dataDirectory = _dataDirectory;
-    if (dataDirectory != null) {
-      final directory = await dataDirectory();
-      environment['LICOUP_HOME'] = directory;
-    }
-    return environment.isEmpty ? null : environment;
+    final directory = _dataDirectory;
+    if (directory == null) return null;
+    return directory();
   }
 
   @override
@@ -198,10 +226,14 @@ class NativeCliRuntimeContext
     await requireInstance?.call();
     // A locator mutation would leave the selected sandbox and operate on the
     // permanent installation. A caller-owned root can only change at launch.
-    if ([
-      'LICOUP_HOME',
-      'LICOUP_PORTABLE_DIR',
-    ].any((name) => _environment[name]?.trim().isNotEmpty ?? false)) {
+    final managed =
+        managedDataHome ??
+        (_dataDirectory != null ||
+            PortableDataRoot(
+              environmentOverride: _environment,
+            ).managedDataHome ||
+            (await _dataHomeSelection?.call())?.managed == true);
+    if (managed) {
       throw const LicoClientRpcException('data_home_environment_override');
     }
     return _baseEnvironment();
@@ -209,15 +241,44 @@ class NativeCliRuntimeContext
 
   Map<String, String> _baseEnvironment() {
     final environment = <String, String>{
+      for (final key in const [
+        'HOME',
+        'USERPROFILE',
+        'APPDATA',
+        'LOCALAPPDATA',
+        'SYSTEMROOT',
+        'WINDIR',
+        'COMSPEC',
+        'PATHEXT',
+        'PROGRAMFILES',
+        'PROGRAMFILES(X86)',
+        'PROGRAMDATA',
+        'TMPDIR',
+        'TEMP',
+        'TMP',
+        'LANG',
+        'LC_ALL',
+        'LC_CTYPE',
+        'LC_MESSAGES',
+        'TZ',
+        'XDG_CONFIG_HOME',
+        'XDG_DATA_HOME',
+        'XDG_CACHE_HOME',
+        'XDG_STATE_HOME',
+        'VIRTUAL_AGENT_HOME',
+        'LICO_DEBUG',
+        'CARGO_HOME',
+        'RUSTUP_HOME',
+        'PUB_CACHE',
+        'FLUTTER_ROOT',
+        'DART_SDK',
+      ])
+        if (_environment[key] case final String value when value.isNotEmpty)
+          key: value,
       ..._macOSLocalAuthenticationEnvironment(),
-      'LICOUP_CLIENT_PID': '$pid',
     };
     final executablePath = _environment['PATH']?.trim() ?? '';
     if (executablePath.isNotEmpty && executablePath.length <= 32 * 1024) {
-      // Process APIs normally inherit the parent environment, but desktop app
-      // launch contexts are platform-dependent. Preserve PATH explicitly once
-      // an environment overlay is required so the bundled sidecar can discover
-      // the same local agent executables as the product process.
       environment['PATH'] = executablePath;
     }
     return environment;
@@ -235,6 +296,7 @@ class NativeCliRuntimeContext
         executable,
         arguments,
         environment: environment,
+        includeParentEnvironment: false,
         mode: mode,
       );
     }
@@ -245,7 +307,7 @@ class NativeCliRuntimeContext
     if (!Platform.isMacOS) {
       return const {};
     }
-    return const {'LICOUP_DEVICE_KEY_USER_PRESENCE': 'required'};
+    return const {'LICO_DEVICE_KEY_USER_PRESENCE': 'required'};
   }
 }
 

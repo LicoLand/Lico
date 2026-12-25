@@ -100,31 +100,59 @@ class _LicoSkeletonState extends State<LicoSkeleton>
       child: SizedBox(
         width: widget.width,
         height: widget.height,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(widget.radius),
-          child: AnimatedBuilder(
-            animation: controller,
-            builder: (context, _) {
-              // The sweep travels from fully off the leading edge to fully off
-              // the trailing edge so the highlight never appears to pop.
-              final progress = controller.value * 3 - 1;
-              return DecoratedBox(
-                decoration: BoxDecoration(
-                  color: base,
-                  gradient: LinearGradient(
-                    begin: Alignment(progress - 1, 0),
-                    end: Alignment(progress + 1, 0),
-                    colors: [base, highlight, base],
-                    stops: const [0.0, 0.5, 1.0],
-                  ),
-                ),
-              );
-            },
+        child: RepaintBoundary(
+          child: CustomPaint(
+            painter: LicoSkeletonSweepPainter(
+              progress: controller,
+              base: base,
+              highlight: highlight,
+              radius: widget.radius,
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+@visibleForTesting
+final class LicoSkeletonSweepPainter extends CustomPainter {
+  const LicoSkeletonSweepPainter({
+    required this.progress,
+    required this.base,
+    required this.highlight,
+    required this.radius,
+  }) : super(repaint: progress);
+
+  final AnimationController progress;
+  final Color base;
+  final Color highlight;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // The sweep travels from fully off the leading edge to fully off the
+    // trailing edge so the highlight never appears to pop.
+    final center = progress.value * 3 - 1;
+    final bounds = Offset.zero & size;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(bounds, Radius.circular(radius)),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment(center - 1, 0),
+          end: Alignment(center + 1, 0),
+          colors: [base, highlight, base],
+          stops: const [0.0, 0.5, 1.0],
+        ).createShader(bounds),
+    );
+  }
+
+  @override
+  bool shouldRepaint(LicoSkeletonSweepPainter old) =>
+      old.progress != progress ||
+      old.base != base ||
+      old.highlight != highlight ||
+      old.radius != radius;
 }
 
 /// A stack of line skeletons approximating a paragraph.

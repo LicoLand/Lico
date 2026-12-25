@@ -21,8 +21,10 @@ import 'src/frontend/environment/environment_projection_adapter.dart';
 import 'src/frontend/l10n/lico_strings.dart';
 import 'src/frontend/appearance/appearance_preset_config.dart';
 import 'src/frontend/appearance/appearance_projection_adapter.dart';
+import 'src/frontend/appearance/appearance_visuals.dart';
 import 'src/frontend/shared/ui/glass_lens.dart';
 import 'src/frontend/shared/ui/lico_motion_scope.dart';
+import 'src/frontend/shared/ui/lico_wallpaper_scope.dart';
 import 'src/frontend/shell/client_shell.dart';
 import 'src/frontend/binding/shell_renderer_port.dart';
 import 'src/presentation/appearance/appearance_projection.dart';
@@ -326,9 +328,17 @@ class _LicoAppState extends State<LicoApp> with WidgetsBindingObserver {
                     builder: (context, systemReduceMotion) => LicoMotionScope(
                       reduceMotion: appearance.reduceMotion,
                       systemReduceMotion: systemReduceMotion,
-                      child: LicoLoadingEffectScope(
-                        effect: loadingEffectForId(appearance.loadingEffectId),
-                        child: child ?? const SizedBox.shrink(),
+                      child: LicoWallpaperScope(
+                        wallpaperId: appearance.wallpaperId,
+                        imported: appearance.wallpaper,
+                        child: LicoLoadingEffectScope(
+                          effect: loadingEffectForId(
+                            appearance.loadingEffectId,
+                            themeEffectId:
+                                context.appearanceVisuals.loadingEffectId,
+                          ),
+                          child: child ?? const SizedBox.shrink(),
+                        ),
                       ),
                     ),
                   ),

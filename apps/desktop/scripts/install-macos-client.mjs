@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 // Installs the desktop client into /Applications from the current workspace:
-// builds the sibling LicoUp-CLI release binary fresh, stages it as the native
+// builds the sibling Lico-CLI release binary fresh, stages it as the native
 // sidecar, builds the macOS Flutter bundle, ad-hoc signs every bundle layer,
-// replaces /Applications/LicoUp.app through the shared lifecycle owner, and
+// replaces /Applications/Lico.app through the shared lifecycle owner, and
 // smoke-checks the installed custody helper against a throwaway data home.
 //
-//   node apps/desktop/scripts/install-macos-client.mjs [--launch]
+//   node apps/desktop/scripts/install-macos-client.mjs [--launch [--data-home <dir>]]
 //     [--skip-cli-build] [--sign-identity <identity>]
 //
-// LICOUP_CLI_BIN pins an explicit CLI binary; without it the sibling
-// LicoUp-CLI checkout is rebuilt in release mode so the installed app never
+// LICO_CLI_BIN / LICOUP_CLI_BIN pins an explicit CLI binary; without it the sibling
+// CLI checkout is rebuilt in release mode so the installed app never
 // bundles a stale sidecar.
 import {
   chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync,
-  rmSync, symlinkSync,
+  rmSync, statSync, symlinkSync,
 } from "node:fs";
 import { spawnSync } from "node:child_process";
 import os from "node:os";
@@ -23,10 +23,11 @@ import { fileURLToPath } from "node:url";
 
 import { installMacosApplication } from "../../../tools/scripts/lib/macos-app-lifecycle.mjs";
 import { stampLocalMacosBundle } from "./package-client/macos/metadata.mjs";
+import { cliPrefix, createDesktopTestHomes } from "./desktop-test-environment.mjs";
+import { macosLaunchOptions, resolveCliCargoPackage } from "./run-macos-client.mjs";
 
 const desktopRoot = fileURLToPath(new URL("../", import.meta.url));
 const repoRoot = path.resolve(desktopRoot, "../..");
-const siblingRepo = path.resolve(repoRoot, "../LicoUp-CLI");
 const entitlements = path.join(desktopRoot, "macos", "Runner", "Release.entitlements");
 
 function run(command, args, options = {}) {
@@ -40,6 +41,9 @@ function parseArguments(argv) {
   const options = { launch: false, skipCliBuild: false, signIdentity: "-" };
   for (let index = 0; index < argv.length; index += 1) {
     if (argv[index] === "--launch") options.launch = true;
+    else if (argv[index] === "--data-home" && argv[index + 1] && options.dataHome === undefined) {
+      options.dataHome = argv[++index];
+    }
     else if (argv[index] === "--skip-cli-build") options.skipCliBuild = true;
     else if (argv[index] === "--sign-identity" && argv[index + 1]) {
       options.signIdentity = argv[index + 1];
@@ -48,36 +52,58 @@ function parseArguments(argv) {
       throw new Error(`unknown argument: ${argv[index]}`);
     }
   }
+  if (options.dataHome && !options.launch) throw new Error("--data-home requires --launch");
   return options;
 }
 
-function resolveCliBinary({ skipCliBuild }) {
-  const explicit = (process.env.LICOUP_CLI_BIN || "").trim();
+export function resolveCliBinary({ skipCliBuild }, env = process.env) {
+  const explicit = (env.LICO_CLI_BIN || env.LICOUP_CLI_BIN || "").trim();
   if (explicit) {
     const resolved = path.resolve(explicit);
     if (!existsSync(resolved)) throw new Error(`Explicit CLI binary does not exist: ${resolved}`);
     return resolved;
   }
-  if (!existsSync(path.join(siblingRepo, "Cargo.toml"))) {
-    throw new Error("Set LICOUP_CLI_BIN or check out ../LicoUp-CLI next to this workspace.");
+  const defaultSibling = existsSync(path.join(repoRoot, "../Lico-CLI/Cargo.toml"))
+    ? path.join(repoRoot, "../Lico-CLI")
+    : path.join(repoRoot, "../LicoUp-CLI");
+  const cwd = path.resolve(env.LICO_CLI_REPO || env.LICOUP_CLI_REPO || defaultSibling);
+  if (!existsSync(path.join(cwd, "Cargo.toml"))) {
+    throw new Error("Set LICO_CLI_BIN or point LICO_CLI_REPO at the CLI checkout.");
   }
-  if (!skipCliBuild) {
-    run("cargo", ["build", "--release", "-p", "licoup", "--bin", "licoup"], { cwd: siblingRepo });
+  const cargoPackage = resolveCliCargoPackage(cwd);
+  const args = skipCliBuild
+    ? ["metadata", "--offline", "--locked", "--no-deps", "--format-version", "1"]
+    : ["build", "--release", "-p", cargoPackage, "--bin", "lico", "--message-format=json-render-diagnostics"];
+  const result = spawnSync("cargo", args, {
+    cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 16 * 1024 * 1024,
+  });
+  if (result.error || result.status !== 0) {
+    throw result.error ?? new Error(`cargo ${args[0]} failed (exit ${result.status ?? result.signal})`);
   }
-  const candidates = [
-    path.join(siblingRepo, "build/crates/licoup/target/release/licoup"),
-    path.join(siblingRepo, "target/release/licoup"),
-  ];
-  for (const candidate of candidates) {
-    if (existsSync(candidate)) return candidate;
+  let binary;
+  if (skipCliBuild) {
+    const { target_directory: target } = JSON.parse(result.stdout);
+    binary = path.join(target, "release", "lico");
+  } else {
+    for (const line of result.stdout.split("\n")) {
+      if (!line.trim()) continue;
+      const message = JSON.parse(line);
+      if (message.reason !== "compiler-artifact" || message.target?.name !== "lico"
+          || !message.target.kind.includes("bin") || !message.executable) continue;
+      if (binary && binary !== message.executable) throw new Error("Ambiguous lico build artifacts.");
+      binary = message.executable;
+    }
   }
-  throw new Error("Release licoup binary missing after cargo build.");
+  if (!binary || !path.isAbsolute(binary) || !statSync(binary, { throwIfNoEntry: false })?.isFile()) {
+    throw new Error("Release lico artifact missing from Cargo output.");
+  }
+  return binary;
 }
 
 function stageCliSidecar(cliBin) {
   const stagingDir = path.join(repoRoot, "build/native-artifacts/macos-arm64");
   mkdirSync(stagingDir, { recursive: true });
-  const staged = path.join(stagingDir, "licoup");
+  const staged = path.join(stagingDir, "lico");
   copyFileSync(cliBin, staged);
   chmodSync(staged, 0o755);
   return stagingDir;
@@ -128,7 +154,7 @@ function signApp(appPath, identity) {
   for (const frameworkPath of repairFrameworkSymlinks(appPath)) {
     sign(frameworkPath, identity, false);
   }
-  const custodyApp = path.join(appPath, "Contents", "Helpers", "LicoUpCustody.app");
+  const custodyApp = path.join(appPath, "Contents", "Helpers", "LicoCustody.app");
   if (existsSync(custodyApp)) sign(custodyApp, identity, true);
   sign(appPath, identity, true);
   run("codesign", ["--verify", "--deep", "--strict", appPath]);
@@ -173,14 +199,11 @@ function rpcLineReader(child) {
 async function smokeCheckInstalled(helperBin) {
   const home = mkdtempSync(path.join(os.tmpdir(), "licoup-install-smoke-"));
   chmodSync(home, 0o700);
-  const env = {
-    ...process.env,
-    LICOUP_HOME: home,
-    HOME: home,
-    LICOUP_PORTABLE_DIR: "",
-  };
+  const { env, dataHome } = createDesktopTestHomes(home);
+  env.PATH = process.env.PATH;
+  const prefix = cliPrefix(dataHome);
   const { spawn } = await import("node:child_process");
-  const host = spawn(helperBin, ["serve", "--stdio"], {
+  const host = spawn(helperBin, [...prefix, "conversation", "serve", "--stdio"], {
     env,
     stdio: ["pipe", "pipe", "ignore"],
   });
@@ -202,7 +225,7 @@ async function smokeCheckInstalled(helperBin) {
     host.stdin.end();
   } finally {
     host.kill("SIGTERM");
-    spawnSync(helperBin, ["rpc", "conversation-host", "--stop"], { env });
+    spawnSync(helperBin, [...prefix, "rpc", "conversation-host", "--stop"], { env });
     rmSync(home, { recursive: true, force: true });
   }
 }
@@ -212,13 +235,14 @@ async function main() {
     throw new Error("client:install:macos supports macOS arm64 only.");
   }
   const options = parseArguments(process.argv.slice(2));
+  const launch = options.launch ? macosLaunchOptions(options.dataHome ? ["--data-home", options.dataHome] : []) : null;
   const cliBin = resolveCliBinary(options);
   const stagingDir = stageCliSidecar(cliBin);
 
   const env = { ...process.env, LICO_CLI_ARTIFACTS_DIR: stagingDir };
   run("flutter", ["build", "macos", "--release"], { cwd: desktopRoot, env });
-  const sourceApp = path.join(desktopRoot, "build/macos/Build/Products/Release/LicoUp.app");
-  if (!existsSync(sourceApp)) throw new Error("flutter build did not produce LicoUp.app");
+  const sourceApp = path.join(desktopRoot, "build/macos/Build/Products/Release/Lico.app");
+  if (!existsSync(sourceApp)) throw new Error("flutter build did not produce Lico.app");
 
   stampLocalMacosBundle(sourceApp);
   signApp(sourceApp, options.signIdentity);
@@ -230,13 +254,13 @@ async function main() {
   console.log(JSON.stringify({ ok: true, ...result }, null, 2));
 
   const helperBin = path.join(
-    "/Applications/LicoUp.app/Contents/Helpers/LicoUpCustody.app/Contents/MacOS/licoup",
+    "/Applications/Lico.app/Contents/Helpers/LicoCustody.app/Contents/MacOS/lico",
   );
   if (!existsSync(helperBin)) throw new Error("installed custody helper missing");
   await smokeCheckInstalled(helperBin);
   console.log(JSON.stringify({ ok: true, smoke: "rpc.ping+conversation.list" }));
 
-  if (options.launch) run("open", ["/Applications/LicoUp.app"]);
+  if (launch) run("open", ["-n", "/Applications/Lico.app", ...launch.openArgs], { env: launch.env });
 }
 
 if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] || "")) {

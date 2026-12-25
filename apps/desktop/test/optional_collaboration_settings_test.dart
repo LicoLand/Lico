@@ -74,7 +74,7 @@ void main() {
         find.byKey(const Key('collaboration-mcp-install-workflow-section')),
         findsOneWidget,
       );
-      expect(find.text('Local LicoUp assembly'), findsOneWidget);
+      expect(find.text('Local Lico assembly'), findsOneWidget);
       expect(find.textContaining('result awaits deployment'), findsOneWidget);
       expect(find.text('Server Core'), findsOneWidget);
       expect(find.text('Selected MCP'), findsOneWidget);

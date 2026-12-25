@@ -94,6 +94,39 @@ void main() {
     },
   );
 
+  test('a layout stored by someone else is taken over, not undone', () async {
+    final manager = createManager(fileRepository());
+    addTearDown(manager.dispose);
+    await manager.initialize();
+    final atlas = LayoutProfileId.parse('atlas');
+
+    await fileRepository().setLayoutProfile(atlas);
+    await manager.reload();
+    expect(manager.state.committedId, atlas);
+    expect(manager.state.status, LayoutSelectionStatus.stable);
+
+    // Before the change was noticed, another setting is saved here.
+    final dashboard = LayoutProfileId.parse('dashboard');
+    await fileRepository().setLayoutProfile(dashboard);
+    expect(await manager.setLocalePreference('zh'), isTrue);
+    expect(manager.state.committedId, dashboard);
+    expect(
+      (await fileRepository().load()).preferences.layoutProfileId,
+      dashboard,
+    );
+  });
+
+  test('a stored layout this build lacks stays stored and unused', () async {
+    final manager = createManager(fileRepository());
+    addTearDown(manager.dispose);
+    await manager.initialize();
+    final later = LayoutProfileId.parse('from-a-later-release');
+    await fileRepository().setLayoutProfile(later);
+    expect((await manager.reload()).layoutProfileId, later);
+    expect(manager.state.committedId, LayoutProfileId.parse('dashboard'));
+    expect((await fileRepository().load()).preferences.layoutProfileId, later);
+  });
+
   test(
     'an unexpected repository failure ends the commit instead of freezing',
     () async {
@@ -181,6 +214,9 @@ final class _HangingPreferencesRepository
       _preferences;
 
   @override
+  Future<PresentationPreferences> setWallpaper(String id) async => _preferences;
+
+  @override
   Future<PresentationPreferences> setResourceSelection(
     PresentationResourceKind kind,
     PresentationResourceSelection? selection,
@@ -231,6 +267,12 @@ final class _ExplodingPreferencesRepository
   @override
   Future<PresentationPreferences> setLoadingEffect(String id) async {
     _preferences = _preferences.copyWith(loadingEffectId: id);
+    return _preferences;
+  }
+
+  @override
+  Future<PresentationPreferences> setWallpaper(String id) async {
+    _preferences = _preferences.copyWith(wallpaperId: id);
     return _preferences;
   }
 

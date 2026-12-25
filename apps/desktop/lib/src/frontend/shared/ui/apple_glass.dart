@@ -6,7 +6,8 @@ import 'package:licoup/src/frontend/shared/ui/lico_glass.dart';
 import 'package:licoup/src/frontend/shared/ui/theme_colors.dart';
 
 /// Translucent glass surface with a specular rim — Flutter-first stand-in
-/// for system materials on Apple clients.
+/// for system materials on Apple clients. Light presets render it as an
+/// opaque cream surface, so [fillAlpha] and [blurSigma] apply to dark only.
 class AppleGlassSurface extends StatelessWidget {
   const AppleGlassSurface({
     super.key,
@@ -61,12 +62,14 @@ class AppleGlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.licoColors;
-    final fill = fillAlpha != null
+    final fill = fillAlpha == null
+        ? (focused ? colors.surfaceRaised : colors.surfaceLow)
+        : colors.isDark
         ? colors.text.withAlpha(fillAlpha!)
-        : (focused ? colors.surfaceRaised : colors.surfaceLow);
+        : colors.surfaceRaised;
     final accent =
         focusColor ??
-        (_brandFocusDefault ? colors.primaryStrong : colors.accent);
+        (_brandFocusDefault ? colors.primaryStrong : colors.selectionInk);
     final readBackdrop = fillAlpha != null && blurSigma > 0;
     final warning = !focused ? idleBorderColor : null;
     final rimAllowed = borderAlpha == null || borderAlpha! > 0;

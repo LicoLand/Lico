@@ -36,7 +36,7 @@ jobs:
           npm run guard:no-slop
           node tools/scripts/macos-release/gate-source.mjs
           node tools/scripts/macos-release/gate-release-policy.mjs
-          node --test apps/desktop/scripts/package-client/*.test.mjs tools/scripts/macos-release/release.test.mjs
+          npm run client:test -- --node-tests apps/desktop/scripts/test-desktop.test.mjs apps/desktop/scripts/package-client/*.test.mjs tools/scripts/macos-release/release.test.mjs
 
       - name: Format and Analyze Desktop
         working-directory: apps/desktop
@@ -67,16 +67,24 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Verify and stage the same-version signed LicoUp CLI for contract tests
+      - name: Verify and stage the same-version signed Lico-CLI release
         env:
           CLI_RELEASE_METADATA_TOKEN: ${{ github.token }}
         run: npm run client:stage:cli
+
+      - name: Set up Rust toolchain for live CLI contract verification
+        uses: dtolnay/rust-toolchain@1.95.0
+
+      - name: Build Lico-CLI release binary for contract tests
+        run: |
+          git clone --depth 1 --branch release https://github.com/LicoLand/Lico-CLI.git "$RUNNER_TEMP/lico-cli"
+          cargo build --manifest-path "$RUNNER_TEMP/lico-cli/Cargo.toml" --locked -p lico --bin lico --target-dir "$RUNNER_TEMP/lico-cli-target"
 
       - name: Verify release inputs and bundle identity
         run: |
           node tools/scripts/macos-release/gate-source.mjs
           node tools/scripts/macos-release/gate-release-policy.mjs
-          LICOUP_CLI_BIN="$GITHUB_WORKSPACE/build/native-artifacts/macos-arm64/licoup" node --test apps/desktop/scripts/package-client/*.test.mjs tools/scripts/macos-release/release.test.mjs
+          LICO_CLI_BIN="$RUNNER_TEMP/lico-cli-target/debug/lico" npm run client:test -- --node-tests apps/desktop/scripts/test-desktop.test.mjs apps/desktop/scripts/package-client/*.test.mjs tools/scripts/macos-release/release.test.mjs
 
       - name: Format, Analyze & Test Desktop
         run: |
@@ -84,4 +92,5 @@ jobs:
           flutter pub get
           dart format --output=none --set-exit-if-changed lib test
           flutter analyze
-          LICOUP_CLI_BIN="$GITHUB_WORKSPACE/build/native-artifacts/macos-arm64/licoup" flutter test
+          cd ../..
+          LICO_CLI_BIN="$RUNNER_TEMP/lico-cli-target/debug/lico" npm run client:test

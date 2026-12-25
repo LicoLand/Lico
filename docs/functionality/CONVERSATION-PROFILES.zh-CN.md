@@ -7,7 +7,7 @@
 | 持久化端口 | `frontend/shared/messaging/conversation_profile_store.dart` |
 | 注册表 | `frontend/shared/messaging/conversation_profile_registry.dart` |
 | 创建对话框 | `frontend/features/agents/ui/conversation/conversation_profile_create_dialog.dart` |
-| 原生 intent | `licoup-conversation` `ProfileIntent`、`DirectTurnExecutionContext` |
+| 原生 intent | `lico-conversation` `ProfileIntent`、`DirectTurnExecutionContext` |
 
 本文档负责会话 Profile 特性的契约——Profile 是什么、如何创建、它的偏好
 如何到达派发层。

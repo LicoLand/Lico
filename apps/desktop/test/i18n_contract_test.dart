@@ -121,10 +121,10 @@ void main() {
   test('settings copy names archive, backup, and data directories', () {
     expect(chinese.archivedConversations, '归档');
     expect(english.archivedConversations, 'Archived');
-    expect(chinese.portableData, 'LicoUp 数据目录');
-    expect(english.portableData, 'LicoUp Data Directory');
-    expect(chinese.conversationArchiveRoot, 'LicoUp 备份目录');
-    expect(english.conversationArchiveRoot, 'LicoUp Backup Directory');
+    expect(chinese.portableData, 'Lico 数据目录');
+    expect(english.portableData, 'Lico Data Directory');
+    expect(chinese.conversationArchiveRoot, 'Lico 备份目录');
+    expect(english.conversationArchiveRoot, 'Lico Backup Directory');
     expect(chinese.localePreferenceLabel('system'), '系统');
     expect(chinese.localePreferenceLabel('zh'), '中文');
     expect(chinese.localePreferenceLabel('en'), 'English');

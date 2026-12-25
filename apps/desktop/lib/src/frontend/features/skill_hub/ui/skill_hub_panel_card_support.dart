@@ -218,7 +218,10 @@ class SkillScanningPlaceholder extends StatelessWidget {
           SizedBox(
             width: 36,
             height: 36,
-            child: LicoLoadingIndicator(strokeWidth: 3, color: colors.accent),
+            child: LicoLoadingIndicator(
+              strokeWidth: 3,
+              color: colors.selectionInk,
+            ),
           ),
           const SizedBox(height: 16),
           Text(

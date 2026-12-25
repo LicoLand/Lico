@@ -1,4 +1,4 @@
-# LicoUp Client Design System
+# Lico Client Design System
 
 | Relationship | Authority |
 | --- | --- |
@@ -15,9 +15,10 @@ independent when a user changes settings.
 ## Theme styles
 
 The client identity pairs taro violet with warm gold. The light scheme is
-cute and approachable: a taro-violet brand, a waffle-brown interaction color
-and cream-white reading surfaces with cocoa-brown ink. The dark scheme is
-luminous: the client's own opaque deep-space ground carries a slowly turning
+cute and approachable: a taro-violet brand, one deep-violet interaction ink,
+and cream-white reading surfaces with cocoa-brown ink; waffle brown is its
+companion hue. The dark scheme is luminous: the client's own opaque
+deep-space ground carries a slowly turning
 galaxy, and every surface above it is neutral smoke glass. Violet appears only
 as light — the galaxy glow, focus and selection halos, active indicators and
 thin rims — never as a large fill. Gold is an accent: a few stars, active
@@ -28,7 +29,7 @@ Two fixed presets ship with the client:
 
 | Scheme | Preset | Character |
 | --- | --- | --- |
-| Taro Waffle / 香芋华夫 | `lico-taro-waffle` (light) | Cream-white paper, taro-violet brand, waffle-brown interaction, cocoa ink |
+| Taro Waffle / 香芋华夫 | `lico-taro-waffle` (light) | Cream-white paper, taro-violet brand and interaction, waffle-brown companion, cocoa ink |
 | Starlit Gold / 星河鎏金 | `lico-starlit-gold` (dark) | Deep-space ground with a galaxy, neutral smoke-glass surfaces, violet as light, gold as accent |
 
 The system option (**System Default / 跟随系统**) is the default and resolves
@@ -38,9 +39,150 @@ Default, and the normalized selection is persisted. Theme selection persists
 without changing layout, navigation, running work, subscriptions, input or
 scroll ownership.
 
+Each light color answers one question, on every page:
+
+| Light role | Token | Used for |
+| --- | --- | --- |
+| Solid violet | `brand` | The primary action of a card or dialog, send, unread counts |
+| Lavender fill | `selected-surface`, `user-bubble` | Selected or switched-on items; the user's own bubble |
+| Deep-violet ink | `selection-ink` | Links, focus, cursor, checks, the icon of a selected item |
+| Waffle brown | `accent` family | Waiting for you, the Assistant, member counts |
+| Paper and cream | `bg-*`, `border-subtle` | Every other surface, secondary buttons and menus |
+
+A selected row's title keeps the primary text ink. A card shows at most one
+solid violet button. Light surfaces are flat and opaque: no gray fill and no
+translucent card. Only a primary control may carry relief, under the rule in
+[Material and depth](#material-and-depth). A theme that omits `selection-ink`
+takes it from its own `brand-strong` in light and `accent` in dark; one that
+omits `user-bubble` gets its `brand` at 20% over `bg-raised`.
+
 Settings labels this control **Theme style / 主题风格**. The preset identifiers
-are storage identifiers; they are not product-facing names. Theme files load
-and reload at runtime through the existing catalog.
+are storage identifiers; they are not product-facing names.
+
+### Changing the appearance from a file
+
+Every choice on this page is also a value in
+`client-state/appearance-preferences.json` in the data folder. The client
+follows that file and the theme files in `client-state/appearance-presets`
+while it runs, so an Agent, a script or a text editor changes the open window by
+saving one (`AppearanceFileSync`).
+
+`client-state/appearance-variables.json`, beside them, is written by the client
+for whoever edits: what each setting means, its current value, the values it
+accepts, every theme token with its value, and an example theme.
+
+- **Partly usable edits apply partly.** A value that cannot be used leaves that
+  setting as it was. The reason is listed under `problems` in the variables file
+  and counted in Settings. The edited file is never rewritten to match.
+- **A theme file names what it changes.** With `"extends": "lico-taro-waffle"`
+  it lists only its own tokens and takes the rest from there. A new `id` adds a
+  theme; the id of a built-in one changes that theme until the file is deleted.
+  A theme in use whose file breaks keeps its last usable form.
+- **Media by path.** `"wallpaperId": "file:/absolute/path"` imports that file,
+  then becomes the id of the import.
+- Fields the client does not know are kept when it writes the document.
+
+Settings offers **Let an Agent do it / 交给 Agent 调整**, which copies a
+short brief with the folder of this client to paste into any conversation.
+
+### Material and depth
+
+The theme decides what the interface is made of; the layout style decides
+whether its controls have thickness.
+
+| Layout style | Taro Waffle | Starlit Gold |
+| --- | --- | --- |
+| Dashboard Plain, Desktop | Flat `brand` fill | Accent-tinted glass |
+| Dashboard Card | Silicone keys | Accent-tinted glass |
+
+Silicone comes from `component-finish: silicone` in a light theme and applies
+only below `LicoRaisedControls`, which the Card shell mounts. It covers enabled
+primary actions: filled buttons, send and stop, and a profile card's primary
+action. A silicone key is matte, lit from above and rests on a soft violet
+shadow; pressing squeezes it and tucks the shadow in. Reduced motion keeps the
+shading and drops the squeeze. Its label band keeps white text at 4.5:1 or
+better. Secondary, disabled and switched controls stay flat, and dialogs opened
+from the shell inherit the material.
+
+### Wallpaper
+
+Settings offers **Wallpaper / 壁纸** as three sources side by side below the
+theme style. The chosen one opens its choices underneath, and returning to a
+source brings back what it showed last.
+
+| Source | Stored id | Result |
+| --- | --- | --- |
+| Match theme / 随主题 (default) | `theme` | The effect the theme names in `ambient-effect`: the galaxy in Starlit Gold, the pressed waffle in Taro Waffle |
+| Solid color / 纯色 | `none` | The theme's own background color |
+| | `color/#RRGGBB` | One of the ready-made colors, or any color from the palette |
+| Custom / 自定义 | `local/<id>` | An imported picture or video, wherever the layout shows its window ground |
+
+The choice is stored as `wallpaperId` with the other appearance preferences and
+applies to whichever theme is active. An id this build does not know, or an
+import whose file is gone, renders as Match theme and is stored unchanged. The
+theme only states what it would paint; `LicoWallpaperScope` decides whether the
+ground shows that, a plain color or an import.
+
+A plain color is stored as chosen. A color too dark or too light for the text of
+the active theme is shown in the nearest shade of the same hue that reads, by the
+rule below (`readableGround`), and the palette says which shade that is.
+`LicoColorPicker` takes a pointer, the arrow keys, a screen reader's adjust
+action or a typed hex value.
+
+**Import… / 导入…** copies one file into `client-state/wallpapers` in the data
+folder and selects it, so the original may be moved or deleted. Pictures (JPEG,
+PNG, WebP, GIF, HEIC) may be up to 64 MB. On macOS a video (MP4, MOV, M4V) may
+be up to 2 GB; other hosts import pictures only. Each import has a remove
+control on its tile, which asks before it deletes the copy. An import that
+cannot be used says why and leaves nothing behind.
+
+A video is made smooth once, at import, rather than on every playback. One whose
+longer side is at most 2560, at no more than 31 frames a second and in standard
+dynamic range is copied as it is. Any other is converted on the video hardware
+to H.264 within those bounds, without sound, keeping every second, third or
+further frame so that the step between frames stays even. The tile shows the
+progress; the time grows with the number of source frames.
+
+A video plays silently in a loop and does not keep the display awake. It pauses
+while the window is hidden. Reduced motion shows the still picture that was kept
+beside it at import, as it does for an animated picture.
+
+Text sits straight on the ground, so an import recedes into the theme's
+background color until secondary text reads at 4.5:1 and metadata at 3:1 over
+the colors that make up 98% of it (`LicoWallpaperWash`). A wallpaper that is
+already close to the background keeps most of its color.
+
+### Loading animation
+
+Settings offers **Loading animation / 加载动画** as a grid of live previews. One
+choice covers every small progress mark and the reply bubble of an Agent that
+has not written anything yet.
+
+| Choice | Stored id | Picture |
+| --- | --- | --- |
+| Match theme / 随主题 (default) | `theme` | The style the theme names in `loading-effect`: Taro balls in Taro Waffle, Star trails in Starlit Gold |
+| Taro balls / 芋圆 | `pearls` | Three balls hop in turn, crouching first and wobbling on landing |
+| Mochi / 麻薯 | `mochi` | One soft shape kneaded from outline to outline as it turns |
+| Waffle / 华夫格 | `waffle` | Nine wells fill with taro cream corner to corner, then empty |
+| Ice cream / 冰淇淋 | `scoop` | A scoop drops onto a cone and jiggles; the next flavor follows |
+| Star trails / 星轨 | `stars` | Two comets circle a twinkling star |
+| Ribbon / 丝带 | `ribbon` | A gradient ribbon chases its tail around a faint track |
+| Ripple / 涟漪 | `ripple` | Rings spread from one drop |
+| Particles / 粒子 | `particles` | Two shells of motes; also draws the empty-conversation particle scene |
+| Glowing orb / 光球 | `orb` | Three luminous currents in a soft sphere |
+| Ring / 圆环 | `ring` | A quarter arc over a faint track |
+| Static / 静止 | `static` | An ellipsis that never moves |
+
+The choice is stored as `loadingEffectId`. An id this build does not know
+follows the theme and is stored unchanged; that includes `spinner`, which
+earlier clients wrote into every document whether or not anyone had chosen it.
+In the grid only the selected preview and the one under the pointer or keyboard
+focus move.
+
+A looping style is one painter, a pure function of phase, size and palette, that
+declares its period and the phase it rests on. Adding one takes the painter, an
+id in `LoadingEffectIds` and an entry in `builtInLoadingEffects`; the marks, the
+reply bubble, the grid and the theme token pick it up from there.
 
 ## Appearance resource preferences
 
@@ -93,7 +235,9 @@ The optional visual tokens are intentionally bounded:
 | `icon-style` | `outlined`, `rounded` | Supported common control glyphs |
 | `motion-scale` | `0.75`, `1`, `1.25` | Shared motion durations |
 | `surface-opacity` | `0.85`, `0.9`, `0.95`, `1` | Surface fill opacity |
-| `component-finish` | `crisp`, `glass` | Static surface sheen |
+| `component-finish` | `crisp`, `glass`, `silicone` | Material of surfaces and primary controls |
+| `ambient-effect` | `none`, `starfield`, `waffle` | The theme's wallpaper |
+| `loading-effect` | A style id from [Loading animation](#loading-animation), except `theme` | The style Match theme draws |
 | `composer-activity-effect` | `breathing`, `pulse` | Working composer outline; breathing is the default |
 
 Color tokens continue to define the semantic palette. These tokens cannot
@@ -110,16 +254,65 @@ surface treatment. A shared opacity multiplier must not make message bubbles
 translucent.
 
 Conversation chrome follows the scheme. In light the user's own bubble is the
-violet brand as a diagonal fill. In dark it is a light lavender layer — the
-accent at 18% with a 32% accent hairline and primary ink — composited over
+flat `user-bubble` pastel (`#e1def2`) with primary ink and no rim. In dark it is
+a light lavender layer — the accent at 18% with a 32% accent hairline and
+primary ink — composited over
 `surfaceLow` where bubbles are opaque, translucent over the glass otherwise;
 the dark user bubble never uses gold. The user's bubble keeps a tighter corner
 toward the screen edge; the other speaker's bubble sits on the scheme's wash
 (white 5.5% with a white 7% hairline on dark glass) with the anchor corner
 toward the avatar.
 Agent avatar wells tint with each agent's brand hue, and the user's own mark
-is the ink disc. Permission moments render as the gold-family card. The Card
-profile keeps its clear-glass bubbles; only the palette changes.
+is the ink disc. The Card profile keeps its clear-glass bubbles; only the
+palette changes.
+
+### Permission requests
+
+An Agent that needs permission asks on a card docked directly above the
+composer, so the request stays in view wherever the transcript is scrolled.
+`LicoApprovalCard` draws every such card, including the offer to retry a turn
+whose permission was refused.
+
+- **Look.** Light themes use a wafer-tan card with a pressed grid, a white lock
+  tile and a brown lock. Dark themes use the gold family with its glow. Refusing
+  is quiet, with red text; allowing is the card's one primary action and takes
+  the active layout's material.
+- **Copy.** The line names the Agent and what it wants in full, without
+  truncation. The primary action is **Allow once / 允许一次**, because the answer
+  covers this request and nothing later.
+- **Fit.** The card is at most 520 wide. Two decisions sit beside the message
+  and move below it when a third decision, a narrow pane or large text would
+  crowd them. Several requests stack as separate cards and scroll once they
+  reach 40% of the window's height.
+- **State.** While an answer is being delivered the lock becomes a loading mark
+  and the buttons are disabled. An answer that could not be delivered says so and
+  leaves the request open.
+- **Groups.** A member's request appears in the group whose turn raised it, not
+  in that Agent's own conversation. It leaves with the turn or with a switch to
+  another conversation, returns when the group is opened again, and does not
+  return once answered.
+- **Prism tasks.** A request of a specialist's task appears on the same card
+  above the composer, and in short form on the task itself. Either place answers
+  it.
+
+### Requests settled without the user
+
+A request in a Prism task can be settled by the room's Assistant, or by the
+automatic permission the task was sent out with. The host decides what the
+Assistant may allow: requests it knows only to read files or search. Everything
+else waits for the user.
+
+The task then carries one line (`PrismDecisionTrail`) saying who settled it, with
+the reason. The Assistant's sparkle is stamped once when the decision arrives;
+under reduced motion, and for a decision that was already there, it is simply
+present. **Low risk / 低风险** is the host's judgement of the request, never the
+Assistant's own claim. Automatic permission has a separate wording and mark, and
+is never shown as the Assistant.
+
+Opening the line shows the way from question to answer: what was asked, how it
+was checked, the reason, how it can be done safely, and the result, with **Stop
+the task / 停止任务** while it runs. What was allowed once cannot be taken back,
+and the notice says so.
 
 The Lico mascot pack ships embedded under `assets/mascot/` — twelve avatar
 characters and twenty-one expressions, the same asset family the website
@@ -157,6 +350,8 @@ on the same content edges.
 Body, supporting and metadata colors clear 4.5:1 against their intended
 surfaces. Meaningful non-text graphics clear 3:1. Electric yellow is a fill and
 mark role; light-mode text uses its dark ink or a readable interaction role.
+On a light selected row, metadata steps up from `text-muted` to
+`text-secondary`, because the lavender fill is deeper than the list ground.
 
 ## Component ownership and geometry
 
@@ -173,6 +368,10 @@ content outline must not be assembled from separate line and arc widgets,
 painted as a stroked round rect or circle, or painted twice by a Material
 border and an overlay rim.
 
+In light, capsules, menus, popovers and dialogs are opaque `bg-surface` or
+`bg-raised` paper with a `border-subtle` hairline and a soft shadow; nothing
+reads its backdrop. The rest of this section describes dark glass.
+
 Control-layer glass is a different owner. `LicoGlass` paints unclipped
 shadows, then one clip around optional lens displacement, blur, luminosity
 and fill, then the child, then a 1 px conic specular rim in the foreground.
@@ -187,9 +386,8 @@ Search capsules and outlined circular buttons use this glass owner; they do
 not use `ContinuousRoundedBorder` as their material edge. Focus remains a 2 px
 interaction ring, not a material rim. While the owning window ground animates
 its ambient effect, `LicoGlass` reads no backdrop: it composites its wash over a
-smoke base of the surface's own tone (dark `#141419` at 88%, light white at
-90%) and never raises the wash's own alpha, which would turn it into a grey
-slab.
+smoke base of the surface's own tone (dark `#141419` at 88%) and never raises
+the wash's own alpha, which would turn it into a grey slab.
 The sidebar, conversation header and composer must also avoid a second outline
 from an enclosing surface. Visual review includes the straight-to-curve joins,
 all four sidebar corners and the navigation divider. The composer's attachment
@@ -274,8 +472,8 @@ every embedded sidebar suppresses its own.
 
 The host window is transparent with a continuous 24 pt corner clip; the
 client paints its own ground across it. In dark the galaxy covers the whole window in every
-layout (light: the theme's solid ground; the cream-waffle ambient stays a
-reserved slot). Material assignment follows one doctrine. In dark,
+layout. In light a cream waffle is pressed into the paper wherever a layout
+shows its window ground. Material assignment follows one doctrine. In dark,
 surfaces divide into three roles:
 
 - **Nav glass** — sidebars, navigation and tab bars and floating chrome.
@@ -296,7 +494,10 @@ surfaces divide into three roles:
 Highlights on clear glass darken, never lighten: hover paints a ~22%
 black mask, selection paints ~30% plus the accent indicator and glow.
 
-Selection on navigation surfaces is the fluorescent highlight: a 3×20 px
+In light a selected item is one flat `selected-surface` fill in its own corner
+radius, on every list, rail, tab bar, menu and filter; a Settings segmented
+control raises a paper thumb under a `selection-ink` label instead. In dark,
+selection on navigation surfaces is the fluorescent highlight: a 3×20 px
 accent pill at the leading edge with a soft accent glow, a faint accent
 wash fading toward the trailing side, and the icon in `selectionInk` —
 never a solid fill. A horizontal tab bar (the Card sidebar's bottom nav)
@@ -304,10 +505,11 @@ carries the same highlight as a short glowing bar centred at the item's
 bottom edge. Buttons and fields share one owner (`AppleControlButtons` + the theme's
 `InputDecorationTheme`): dark secondary actions and text fields are
 black-mask glass (black ~40%, a 1 px white ~10% hairline) and primary
-actions are accent-tinted glass with a soft accent glow; light secondary
-actions and fields are milk latex (a soft cream surface with a warm
-shadow, no hard border) and primaries are taro latex (brand tone with a
-soft taro shadow). Focus is a 2 px accent ring.
+actions are accent-tinted glass with a soft accent glow; light primaries are
+the flat `brand` fill or silicone (see [Material and depth](#material-and-depth)), and light secondary actions and fields are paper with a
+`border-subtle` hairline. An action that is filled but not the card's primary
+takes the light secondary style through `AppleControlButtons.lightSecondary`.
+Focus is a 2 px ring in `selection-ink`.
 
 In light the surfaces stay solid: content areas are
 solid layered surfaces, and text never sits directly on the ambient sky —
@@ -318,7 +520,7 @@ How a route covers the backdrop is profile-owned:
   window; its panes sit on that ground.
 - The Dashboard card style is a card hierarchy over one shell-level
   `LicoWindowGround` that covers the whole window — the galaxy in dark,
-  solid cream in light. The sidebar (conversation list or destination
+  the waffle-pressed cream in light. The sidebar (conversation list or destination
   list) is a single floating `LicoPaneCard` inset 10 px from the
   window's top, left and bottom at radius 14, concentric with the
   window corner; in dark it is nav glass — clear, 18% veil, no smoke,
@@ -343,7 +545,7 @@ How a route covers the backdrop is profile-owned:
   matching compose action for Messages) whose empty pixels drag the
   window or zoom it on double-tap.
   The detail runs from the window's top edge: Messages' conversation pane
-  paints its own `LicoWindowGround`, so the preset's ambient sky lives
+  paints its own `LicoWindowGround`, so the preset's ambient effect lives
   inside the detail bounds only; Features, Agent Hub and Settings paint
   one solid opaque surface with no ambient effect. Settings follows the
   same rail → sub-list structure as Messages — its section index is a
@@ -357,7 +559,7 @@ One render pipeline serves every layout. From back to front:
 | Layer | Owner | Rule |
 | --- | --- | --- |
 | Window ground | The outermost `LicoWindowGround` | Paints the opaque ground color and owns the preset's ambient effect. A nested ground paints only its own fill and never a second sky. |
-| Ambient effect | `LicoAmbientLayer` | `starfield` mounts `LicoGalaxy`; `waffle` is reserved for the upcoming cream-waffle ambient and mounts no layer until that design lands. |
+| Wallpaper | `LicoAmbientLayer` | An [imported wallpaper](#wallpaper) mounts `LicoWallpaperGround` in place of the effect; a plain color is painted flat. `starfield` mounts `LicoGalaxy`; `waffle` mounts `LicoWaffleGround`, a still diagonal lattice, clear at the edges of the window and softer toward the middle, where text sits on it. |
 | Glass regions | `LicoGlassRegion` | Pane cards register their rounded rects with the owning ground; content hosted inside a region paints no root fill. |
 | Pane cards | The layout profile | While the ambient shader paints the glass smoke, a dark pane paints only a white 3% top sheen fading out by 40% of its height, its specular rim (white 16% → 5%) and no shadow; otherwise it paints its own smoke gradient. |
 | Content and controls | Features | Cards and bubbles keep their own fills; control glass follows the no-live-blur rule above. |
@@ -413,6 +615,10 @@ The single title-bar refresh acts on the selected Overview, Plugins or Skills
 view and reflects only that view's loading state. Embedded Plugin and Skill
 views have no second refresh button; standalone views keep their own title bar.
 Selection and content transitions preserve each page's scroll and filter state.
+
+Settings content is centred at a reading width of at most 720 px. Card titles
+and the section index carry icons; individual rows do not. In light only the
+selected index row is bold.
 
 Settings builds and subscribes to the section being used. Locale, theme,
 layout, storage, archive, updater and logs select their own projection fields.
@@ -659,12 +865,10 @@ Nested work and tool-only children remain accessible. Collapsing a card never
 cancels work. A bounded first page is not a content truncation policy.
 
 Message text remains selectable and copyable. An accepted Agent dispatch creates
-its reply bubble before response text arrives. While waiting, the bubble holds a
-small living energy orb: three luminous currents orbit inside a soft sphere at
-distinct integral rates with a breathing core, so the ambient loop never repeats
-a visible pattern. The first reply
-text replaces that waiting treatment immediately; reasoning and tool events do
-not count as reply text. A terminal failure, cancellation, or completion also
+its reply bubble before response text arrives. While waiting, the bubble draws
+the selected [loading animation](#loading-animation). The first reply text
+replaces that waiting treatment immediately; reasoning and tool events do not
+count as reply text. A terminal failure, cancellation, or completion also
 ends the waiting treatment and retains its real outcome.
 
 Thinking and tool activity are not inline process cards in the transcript.
@@ -718,11 +922,12 @@ canvas paints no fill, only its dot grid (white 6% in dark).
 Cards carry every node status label; dispatch and merge render as connector
 shapes, and active edges animate a dash flow inside a repaint boundary. A
 zoom HUD — one 32 px capsule with zoom in, zoom out and fit — sits above the
-minimap. Both are smoke glass with a hairline; minimap nodes are neutral, the
-running node takes the accent, a node waiting for the user takes the brand
-color and a failed node the error color, and the viewport is a light hairline
-frame. The waiting run chip is a brand-tinted pill with a pulsing brand dot;
-the revision chip is neutral glass with tabular figures.
+minimap. Both are smoke glass with a hairline in dark and opaque paper in
+light. Minimap nodes are neutral, the running node takes the interaction ink,
+a node waiting for the user takes the brand color and a failed node the error
+color, and the viewport is a light hairline frame. The waiting run chip is a
+brand-tinted pill with a pulsing brand dot; the revision chip is neutral glass
+with tabular figures.
 The header holds the run status chip, a single-line live caption, agent
 avatars, the revision chip, and the diff and follow toggles. A settings menu
 owns the plan-change policy and the gate-review policy for the run. The
@@ -744,16 +949,18 @@ focus to the card.
 
 ## Motion and accessibility
 
-The default loading effect is a small spinning progress arc. Settings offers
-Simple spinner, Static indicator, and Spinner with conversation particles. The
-selection persists with appearance preferences and changes at runtime without
-replacing conversation content or draft state. Empty conversations stay idle
-under the default and static options.
+The selected [loading animation](#loading-animation) persists with appearance
+preferences and changes at runtime without replacing conversation content or
+draft state. Empty conversations stay idle under every style except Particles.
 
-Loading widgets use `LicoLoadingIndicator` and the selected
-`LicoLoadingEffectScope`. A renderer supplies an indicator builder and may supply
-a conversation-scene builder. The application catalog registers compiled
-factories; only the selected, mounted effect creates its visual resources.
+Loading marks use `LicoLoadingIndicator`, reply bubbles use
+`AgentWaitingIndicator`, and both draw the selected `LicoLoadingEffectScope`. A
+style supplies an indicator builder and may supply a waiting builder and a
+conversation-scene builder. The application catalog registers compiled
+factories; only the selected, mounted style creates its visual resources.
+A mark that sits on a filled, tinted or disabled control draws itself in that
+control's one ink; elsewhere it uses the theme palette. A mark that reports
+measured progress is always the ring.
 The scene contract carries layout bounds and presentation completion, independently
 of the particle simulation. Without a scene builder, the host skips measurement,
 brand-mark sampling, and decorative frame scheduling. Data readiness, errors,
@@ -765,15 +972,16 @@ spherical shell. Continuous tangential curl motion creates folding density and
 overlapping front and rear layers; it is not a latitude grid rotating as one
 object or a pair of sinusoidal bands. Fine flow and depth shading give the sphere
 volume without explanatory text. The visual reference is the particle
-study on [Van Lent](https://vanlent.dev/); LicoUp owns its Flutter rendering and
+study on [Van Lent](https://vanlent.dev/); Lico owns its Flutter rendering and
 interaction implementation. Only the particle motion is referenced. The renderer
 leaves its canvas transparent and adds no background grid, reference-site
 decoration, or texture behind the sphere.
 
 Conversation and Statistics loading share a small progress indicator. Loading
 does not start the empty-conversation particle scene; the optional scene appears after
-the first read settles without content. Reduced motion keeps a static progress
-arc. Each screen owns its loading state independently of the renderer.
+the first read settles without content. Reduced motion holds each style on its
+own finished picture. Each screen owns its loading state independently of the
+renderer.
 
 With the particle effect enabled, the first send moves the same particle
 identities left into layered waves. They then settle into the actual Agent
@@ -783,6 +991,13 @@ geometry, including a relocated desktop composer; no fixed screen coordinates
 or replacement screenshots define the transition. The composer remains usable
 throughout. Sending, dispatch, and streamed text never wait for an animation.
 Changing conversations disposes that conversation's visual transition.
+
+A mark that never stops moving repaints itself and nothing else: painters take
+the clock as their `repaint` source, `LicoLightSweep` carries light across text,
+and `LicoStatusDot` gives every live status dot one shared breath.
+`AnimatedBuilder` and the rotation and scale transitions rebuild on every tick,
+and a rebuild below a `LayoutBuilder` lays out and repaints the page it is on, so
+they are for motion that ends.
 
 Particle and waiting effects use isolated paint updates rather than rebuilding
 conversation content each frame. Particle buffers remain stable during motion;

@@ -1,4 +1,4 @@
-# LicoUp Documentation
+# Lico Documentation
 
 Updated: 2026-12-16
 
@@ -56,8 +56,8 @@ Updated: 2026-12-16
 ## Protocols and artifact formats
 
 - [Protocol index](protocols/README.md)
-- [Lico Arc candidate station adapter](protocols/licoarc-station-adapter.md) ·
-  [Lico Arc 候选通讯站 Adapter](protocols/licoarc-station-adapter.zh-CN.md)
+- [Cordinary candidate station adapter](protocols/licoarc-station-adapter.md) ·
+  [Cordinary 候选通讯站 Adapter](protocols/licoarc-station-adapter.zh-CN.md)
 - [Subagent MCP](protocols/subagent-mcp.md) ·
   [下属智能体 MCP](protocols/subagent-mcp.zh-CN.md)
 - [Lico Agent](protocols/lico-agent.md) ·

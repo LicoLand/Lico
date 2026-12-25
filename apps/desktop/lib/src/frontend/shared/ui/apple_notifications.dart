@@ -46,7 +46,7 @@ SnackBar appleGlassSnackBar({
               TextButton(
                 onPressed: action.onPressed,
                 style: TextButton.styleFrom(
-                  foregroundColor: colors.accent,
+                  foregroundColor: colors.selectionInk,
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
@@ -80,7 +80,7 @@ class AppleGlassNoticeBanner extends StatelessWidget {
     final colors = context.licoColors;
     final accent = switch (tone) {
       AppleGlassNoticeTone.warning => colors.warning,
-      AppleGlassNoticeTone.info => colors.accent,
+      AppleGlassNoticeTone.info => colors.selectionInk,
       AppleGlassNoticeTone.neutral => colors.textMuted,
     };
     return DecoratedBox(

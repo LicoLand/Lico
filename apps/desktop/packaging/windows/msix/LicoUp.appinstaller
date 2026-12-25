@@ -2,7 +2,7 @@
 <AppInstaller xmlns="http://schemas.microsoft.com/appx/appinstaller/2018"
   Version="${LICOUP_MSIX_VERSION}"
   Uri="${LICOUP_APPINSTALLER_URI}">
-  <MainPackage Name="land.lico.licoup"
+  <MainPackage Name="land.lico.desktop"
     Publisher="${LICOUP_MSIX_PUBLISHER}"
     Version="${LICOUP_MSIX_VERSION}"
     ProcessorArchitecture="${LICOUP_MSIX_ARCH}"

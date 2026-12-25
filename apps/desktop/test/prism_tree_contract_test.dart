@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:licoup/src/contracts/agent_conversation_models.dart';
 import 'package:licoup/src/contracts/conversation_execution.dart';
+import 'package:licoup/src/contracts/prism_approval.dart';
 import 'package:licoup/src/contracts/prism_tree.dart';
 
 void main() {
@@ -100,14 +101,66 @@ void main() {
       expect(page.hasMorePages, isFalse);
     });
 
-    test('missing nativeTree reports the honest unavailable page', () {
-      final page = parsePrismTreeResponse('run-1', {'runId': 'run-1'});
-      expect(page.coverage, 'unavailable');
-      expect(page.revision, 'unavailable');
-      expect(page.nodes, isEmpty);
-      expect(page.rollup, isNull);
-      expect(page.nextCursor, isNull);
-    });
+    test(
+      'missing nativeTree reports the honest unavailable page and preserves approvals/decisions',
+      () {
+        final page = parsePrismTreeResponse('run-1', {'runId': 'run-1'});
+        expect(page.coverage, 'unavailable');
+        expect(page.revision, 'unavailable');
+        expect(page.nodes, isEmpty);
+        expect(page.rollup, isNull);
+        expect(page.nextCursor, isNull);
+        expect(page.pendingApprovals, isEmpty);
+        expect(page.approvalDecisions, isEmpty);
+
+        final withApprovals = parsePrismTreeResponse('run-1', {
+          'runId': 'run-1',
+          'agentId': 'codex',
+          'state': 'waiting-approval',
+          'pendingApprovals': [
+            {
+              'sessionId': 'sess-1',
+              'turnId': 'turn-1',
+              'payload': {
+                'agentId': 'codex',
+                'approvalId': 'ap-1',
+                'adapterCallbackTokenRef': 'tok-1',
+                'displaySummary': 'Run cargo test',
+                'requestedTools': ['run_command'],
+              },
+            },
+          ],
+          'approvalDecisions': [
+            {
+              'approvalId': 'ap-0',
+              'outcome': 'allowed',
+              'by': 'assistant',
+              'risk': 'low',
+              'summary': 'Read file',
+              'requestedTools': ['read_file'],
+              'reason': 'Safe read-only check',
+              'feasibility': 'Single read',
+              'requestedAtUnixMs': 100,
+              'decidedAtUnixMs': 200,
+            },
+          ],
+        });
+        expect(withApprovals.coverage, 'unavailable');
+        expect(withApprovals.runState, 'waiting-approval');
+        expect(withApprovals.agentId, 'codex');
+        expect(withApprovals.pendingApprovals, hasLength(1));
+        expect(withApprovals.pendingApprovals.single.approvalId, 'ap-1');
+        expect(withApprovals.approvalDecisions, hasLength(1));
+        expect(
+          withApprovals.approvalDecisions.single.authority,
+          PrismApprovalAuthority.assistant,
+        );
+        expect(
+          withApprovals.approvalDecisions.single.reason,
+          'Safe read-only check',
+        );
+      },
+    );
 
     test('rejects responses for another run or malformed trees', () {
       expect(

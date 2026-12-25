@@ -318,13 +318,13 @@ final class ConversationProjectionProducer {
         ? gateway as PersistentAgentConversationGateway
         : null;
     if (conversationId.isEmpty || persistent == null) {
-      await _detachGroupTurns();
+      _detachGroupTurns();
       return;
     }
     if (_groupTurns.values.any(
       (turn) => turn.conversationId != conversationId,
     )) {
-      await _detachGroupTurns();
+      _detachGroupTurns();
     }
 
     final posted = _controller.clientConversationController.liveTurns;
@@ -431,6 +431,19 @@ final class ConversationProjectionProducer {
               participantLabel: turn.label,
               participantRole: turn.role,
             );
+            if (event.kind == 'agent.approval.needed') {
+              final operation = (event.payload['pendingOperationId'] ?? '')
+                  .toString()
+                  .trim();
+              if (operation.isNotEmpty) turn.approvals.add(operation);
+              unawaited(
+                _controller.conversationHandleNativeApprovalNeeded(
+                  agentId: turn.agentId,
+                  event: event,
+                  inGroupTurn: true,
+                ),
+              );
+            }
             if (_eventIsTerminal(event)) {
               unawaited(_settleGroupTurn(turn.handle));
             }
@@ -559,19 +572,31 @@ final class ConversationProjectionProducer {
   void _removeGroupTurn(_GroupTurn turn) {
     _groupTurns.remove(turn.handle);
     _controller.conversationStateHolder.removeScope(turn.scopeKey);
+    if (!_closed) {
+      _controller.conversationWithdrawNativeApprovals(turn.approvals);
+    }
   }
 
-  Future<void> _detachGroupTurns() async {
+  void _detachGroupTurns() {
     final subscriptions = _groupTurnSubscriptions.values.toList();
     _groupTurnSubscriptions.clear();
     for (final subscription in subscriptions) {
-      await subscription.cancel();
+      // An attach stream only finishes cancelling at its next event, and a turn
+      // that waits for the user sends none. Waiting here would keep the next
+      // conversation from attaching its own turns.
+      unawaited(subscription.cancel());
     }
-    for (final turn in _groupTurns.values) {
+    final turns = _groupTurns.values.toList();
+    _groupTurns.clear();
+    for (final turn in turns) {
       turn.observing = false;
       _controller.conversationStateHolder.removeScope(turn.scopeKey);
     }
-    _groupTurns.clear();
+    if (!_closed) {
+      _controller.conversationWithdrawNativeApprovals({
+        for (final turn in turns) ...turn.approvals,
+      });
+    }
     _publishAll(null);
   }
 
@@ -598,7 +623,7 @@ final class ConversationProjectionProducer {
     for (final subscription in _subscriptions.reversed) {
       await subscription.cancel();
     }
-    await _detachGroupTurns();
+    _detachGroupTurns();
     await Future.wait<void>([
       execution.close(),
       projection.close(),
@@ -660,6 +685,9 @@ final class _GroupTurn {
   int cursor = 0;
   bool settling = false;
   bool observing = false;
+
+  /// Operation ids of the requests this turn parked for the user.
+  final Set<String> approvals = <String>{};
 
   String get scopeKey => 'group:$conversationId:$handle';
 }

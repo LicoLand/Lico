@@ -7,23 +7,9 @@ import 'package:licoup/src/frontend/shared/ui/lico_ambient_clock.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/theme_colors.dart';
 
-/// Shared state colors for rows and buttons sitting on clear glass.
-///
-/// Highlight on glass reads as light, never as a mask or a slab: a lamp
-/// glows at the indicator edge and spills across the rounded bounds,
-/// falling off to nothing partway across. Hover is the same lamp turned
-/// down — faint and neutral. These roles give feature widgets one place
-/// to resolve state tints instead of restating raw overlays.
-abstract final class LicoSelectionGlow {
-  /// The faint neutral light under the pointer on list rows and nav
-  /// buttons: white light in dark mode, a whisper of the selection ink in
-  /// light mode where white on cream would be invisible.
-  static Color hover({required bool isDark, required Color selectionInk}) =>
-      isDark ? const Color(0x0FFFFFFF) : selectionInk.withValues(alpha: 0.07);
-}
-
-/// The selection light a layout × theme set renders. Each layout shell
-/// declares its own; sets without a declaration keep [lamp].
+/// The selection light a dark layout × theme set renders. Each layout shell
+/// declares its own; sets without a declaration keep [lamp]. Light presets
+/// have no lamp: they fill the row with the palette's `selectedSurface`.
 enum LicoSelectionTreatment {
   /// The lamp light: a wash and rim over the row's rounded bounds plus the
   /// glowing edge indicator — the original shared highlight.
@@ -67,12 +53,13 @@ enum LicoSelectionAxis {
   bottom,
 }
 
-/// The selected-state light shared by every generic row and button.
+/// The selected state shared by every generic row and button.
 ///
 /// One seam: call sites wrap their row in [LicoSelectionLight] and take the
-/// hover fill from [LicoSelectionLight.hoverFill]; the active
-/// [LicoSelectionTreatmentScope] picks the renderer so the painter's
-/// arguments are stated once, here.
+/// hover fill from [LicoSelectionLight.hoverFill] and the selected title ink
+/// from [LicoSelectionLight.contentInk]. Light presets fill the bounds with
+/// `selectedSurface`; in dark the active [LicoSelectionTreatmentScope] picks
+/// the painter so its arguments are stated once, here.
 final class LicoSelectionLight extends StatelessWidget {
   const LicoSelectionLight({
     super.key,
@@ -93,14 +80,31 @@ final class LicoSelectionLight extends StatelessWidget {
   final Widget child;
 
   /// The neutral hover fill for the current treatment.
-  static Color hoverFill(BuildContext context) =>
-      switch (LicoSelectionTreatmentScope.of(context)) {
-        LicoSelectionTreatment.starlight => const Color(0x0AFFFFFF),
-        LicoSelectionTreatment.lamp => LicoSelectionGlow.hover(
-          isDark: context.licoColors.isDark,
-          selectionInk: context.licoColors.selectionInk,
-        ),
-      };
+  static Color hoverFill(BuildContext context) {
+    final colors = context.licoColors;
+    if (!colors.isDark) {
+      return colors.hoverOverlay;
+    }
+    return switch (LicoSelectionTreatmentScope.of(context)) {
+      LicoSelectionTreatment.starlight => const Color(0x0AFFFFFF),
+      LicoSelectionTreatment.lamp => const Color(0x0FFFFFFF),
+    };
+  }
+
+  /// The ink a selected row's title takes, or null when it keeps its resting
+  /// tone. Only the dark lamp tints content: on the light fill the title
+  /// stays in reading ink and the violet belongs to the icon.
+  static Color? contentInk(BuildContext context) {
+    final colors = context.licoColors;
+    return colors.isDark && !isStarlight(context) ? colors.selectionInk : null;
+  }
+
+  /// Metadata ink on a row. The light selected fill is deeper than the list
+  /// ground, so muted text falls under 4.5:1 there and steps up one tone.
+  static Color supportingInk(
+    LicoThemeColors colors, {
+    required bool selected,
+  }) => selected && !colors.isDark ? colors.textSecondary : colors.textMuted;
 
   /// Whether the starlight light is active here. Under it, selected rows
   /// keep their normal content tones instead of tinting into the lamp ink.
@@ -114,6 +118,15 @@ final class LicoSelectionLight extends StatelessWidget {
       return child;
     }
     final colors = context.licoColors;
+    if (!colors.isDark) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.selectedSurface,
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        child: child,
+      );
+    }
     final treatment = LicoSelectionTreatmentScope.of(context);
     if (treatment == LicoSelectionTreatment.starlight) {
       if (axis == LicoSelectionAxis.bottom) {
@@ -122,7 +135,6 @@ final class LicoSelectionLight extends StatelessWidget {
             accent: colors.selectionInk,
             glow: colors.accentGlow,
             radius: radius,
-            isDark: colors.isDark,
           ),
           child: child,
         );
@@ -132,18 +144,14 @@ final class LicoSelectionLight extends StatelessWidget {
         ink: colors.selectionInk,
         glow: colors.accentGlow,
         accentStrong: colors.accentStrong,
-        isDark: colors.isDark,
         child: child,
       );
     }
     return CustomPaint(
       painter: LicoSelectionHighlightPainter(
         accent: colors.selectionInk,
-        glow: colors.isDark
-            ? colors.accentGlow
-            : colors.selectionInk.withValues(alpha: 0.30),
+        glow: colors.accentGlow,
         radius: radius,
-        isDark: colors.isDark,
         horizontal: axis == LicoSelectionAxis.bottom,
       ),
       child: child,
@@ -151,49 +159,7 @@ final class LicoSelectionLight extends StatelessWidget {
   }
 }
 
-/// The macOS 26 light-mode selection surface shared by every treatment:
-/// sidebar rows read as a crisp neutral fill inside a hairline; bottom dock
-/// tabs float as a clean white pill over the glass with an ultra-soft
-/// ambient shadow. Never a directional accent smear, never a neon stripe.
-void paintLicoLightSelectionSurface(
-  Canvas canvas,
-  RRect rrect, {
-  required bool horizontal,
-}) {
-  const ink = Color(0xFF1F1D1A);
-  if (horizontal) {
-    canvas
-      ..drawRRect(
-        rrect.shift(const Offset(0, 1.5)),
-        Paint()
-          ..color = const Color(0x12000000)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-      )
-      ..drawRRect(
-        rrect,
-        Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.88),
-      )
-      ..drawRRect(
-        rrect.deflate(0.25),
-        Paint()
-          ..color = ink.withValues(alpha: 0.09)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.5,
-      );
-  } else {
-    canvas
-      ..drawRRect(rrect, Paint()..color = ink.withValues(alpha: 0.065))
-      ..drawRRect(
-        rrect.deflate(0.25),
-        Paint()
-          ..color = ink.withValues(alpha: 0.08)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.5,
-      );
-  }
-}
-
-/// The shared fluorescent selection highlight for navigation surfaces.
+/// The dark lamp highlight for navigation surfaces.
 ///
 /// Painted over the row's full rounded bounds: a lamp-light wash that
 /// fades from the indicator edge toward the far side, a rim that catches
@@ -207,7 +173,6 @@ final class LicoSelectionHighlightPainter extends CustomPainter {
     required this.accent,
     required this.glow,
     required this.radius,
-    required this.isDark,
     this.horizontal = false,
   });
 
@@ -218,7 +183,6 @@ final class LicoSelectionHighlightPainter extends CustomPainter {
     required this.accent,
     required this.glow,
     required this.radius,
-    required this.isDark,
   }) : horizontal = true;
 
   /// The lamp's color — the selection ink for the current preset.
@@ -233,37 +197,24 @@ final class LicoSelectionHighlightPainter extends CustomPainter {
   /// Bottom-bar indicator instead of the leading vertical pill.
   final bool horizontal;
 
-  /// Dark presets carry a slightly stronger lamp than light ones.
-  final bool isDark;
-
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
-    if (!isDark) {
-      paintLicoLightSelectionSurface(canvas, rrect, horizontal: horizontal);
-      return;
-    }
     final begin = horizontal ? Alignment.bottomCenter : Alignment.centerLeft;
     final end = horizontal ? Alignment.topCenter : Alignment.centerRight;
     // The wash: lamp light at the indicator edge, gone partway across.
     final wash = LinearGradient(
       begin: begin,
       end: end,
-      colors: [
-        accent.withValues(alpha: isDark ? 0.20 : 0.12),
-        accent.withValues(alpha: 0),
-      ],
+      colors: [accent.withValues(alpha: 0.20), accent.withValues(alpha: 0)],
       stops: const [0.0, 0.62],
     ).createShader(rect);
     // The rim: the border nearest the lamp catches the most light.
     final rim = LinearGradient(
       begin: begin,
       end: end,
-      colors: [
-        accent.withValues(alpha: isDark ? 0.40 : 0.26),
-        accent.withValues(alpha: 0.05),
-      ],
+      colors: [accent.withValues(alpha: 0.40), accent.withValues(alpha: 0.05)],
       stops: const [0.0, 0.7],
     ).createShader(rect);
     canvas
@@ -310,7 +261,6 @@ final class LicoSelectionHighlightPainter extends CustomPainter {
       oldDelegate.accent != accent ||
       oldDelegate.glow != glow ||
       oldDelegate.radius != radius ||
-      oldDelegate.isDark != isDark ||
       oldDelegate.horizontal != horizontal;
 }
 
@@ -322,7 +272,6 @@ final class _LicoStarlightRow extends StatefulWidget {
     required this.ink,
     required this.glow,
     required this.accentStrong,
-    required this.isDark,
     required this.child,
   });
 
@@ -330,7 +279,6 @@ final class _LicoStarlightRow extends StatefulWidget {
   final Color ink;
   final Color glow;
   final Color accentStrong;
-  final bool isDark;
   final Widget child;
 
   @override
@@ -389,7 +337,6 @@ final class _LicoStarlightRowState extends State<_LicoStarlightRow> {
       painter: LicoStarlightHighlightPainter(
         repaint: _drift,
         accent: widget.ink,
-        isDark: widget.isDark,
         glow: widget.glow,
         accentStrong: widget.accentStrong,
         radius: widget.radius,
@@ -410,7 +357,6 @@ final class LicoStarlightHighlightPainter extends CustomPainter {
     required this.glow,
     required this.accentStrong,
     required this.radius,
-    required this.isDark,
   }) : _repaint = repaint,
        super(repaint: repaint);
 
@@ -429,10 +375,6 @@ final class LicoStarlightHighlightPainter extends CustomPainter {
   /// The host row's corner radius — the light is clipped to it.
   final double radius;
 
-  /// Light presets never render the neon bar, halo or stardust — the row
-  /// takes the quiet neutral macOS 26 selection surface instead.
-  final bool isDark;
-
   static const _amplitudes = <double>[5, 8, 3.5, 7];
   static const _moteRadii = <double>[0.9, 0.6, 1.1, 0.7];
   static const _motePeaks = <double>[0.55, 0.40, 0.60, 0.35];
@@ -446,10 +388,6 @@ final class LicoStarlightHighlightPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
-    if (!isDark) {
-      paintLicoLightSelectionSurface(canvas, rrect, horizontal: false);
-      return;
-    }
     canvas
       ..save()
       ..clipRRect(rrect);
@@ -534,8 +472,7 @@ final class LicoStarlightHighlightPainter extends CustomPainter {
       oldDelegate.accent != accent ||
       oldDelegate.glow != glow ||
       oldDelegate.accentStrong != accentStrong ||
-      oldDelegate.radius != radius ||
-      oldDelegate.isDark != isDark;
+      oldDelegate.radius != radius;
 }
 
 /// The starlight selection light for horizontal tab bars: light rising
@@ -547,7 +484,6 @@ final class LicoStarlightTabHighlightPainter extends CustomPainter {
     required this.accent,
     required this.glow,
     required this.radius,
-    required this.isDark,
   });
 
   /// The light's color — the selection ink for the current preset.
@@ -559,18 +495,10 @@ final class LicoStarlightTabHighlightPainter extends CustomPainter {
   /// The host button's corner radius — the light is clipped to it.
   final double radius;
 
-  /// Light presets never render the neon bar or halo — the tab floats as
-  /// the clean macOS 26 white pill instead.
-  final bool isDark;
-
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
-    if (!isDark) {
-      paintLicoLightSelectionSurface(canvas, rrect, horizontal: true);
-      return;
-    }
     canvas
       ..save()
       ..clipRRect(rrect);

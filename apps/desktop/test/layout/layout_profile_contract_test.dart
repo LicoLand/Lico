@@ -216,7 +216,7 @@ void main() {
         'appearancePresetId': 'dark',
         'localePreference': 'zh',
         'reduceMotion': 'system',
-        'loadingEffectId': 'spinner',
+        'loadingEffectId': 'theme',
         'layoutStyleIds': <String, String>{},
       });
       expect(decoded.toJson(), isNot(contains('surface')));

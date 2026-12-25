@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/frontend/features/agents/ui/conversation/canonical_group_conversation_pane/strategy.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_light_sweep.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 
 void main() {
@@ -90,14 +91,15 @@ void main() {
     await mount();
     final mask = find.descendant(
       of: find.byKey(const Key('canonical-group-assistant-control')),
-      matching: find.byType(ShaderMask),
+      matching: find.byType(LicoLightSweep),
     );
     final rim = find.byKey(const Key('canonical-group-assistant-sunset-rim'));
     expect(mask, findsOneWidget);
     expect(rim, findsOneWidget);
-    final first = tester.widget<ShaderMask>(mask);
+    final light = tester.widget<LicoLightSweep>(mask).light;
+    final before = light.value;
     await tester.pump(const Duration(milliseconds: 500));
-    expect(identical(first, tester.widget<ShaderMask>(mask)), isFalse);
+    expect(light.value, isNot(before));
     await mount(reduced: true);
     await tester.pumpAndSettle();
     expect(mask, findsNothing);

@@ -13,6 +13,7 @@ import 'package:licoup/src/frontend/layout/profiles/dashboard/desktop/shell/dash
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_list_typography.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_selection_highlight.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_silicone_surface.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_toast.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_sidebar_drag_handle.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_window_ground.dart';
@@ -104,20 +105,22 @@ final class _DashboardCardShellState extends State<_DashboardCardShell> {
     if (data.environment.surface != LayoutRuntimeSurface.desktop) {
       return ColoredBox(color: colors.background);
     }
-    final content = LicoListTypographyScope(
-      typography: dashboardCardListTypography(colors),
-      child: LicoSelectionTreatmentScope(
-        treatment: dashboardCardSelectionTreatment(colors),
-        child: Semantics(
-          key: const ValueKey<String>('dashboard-desktop-shell'),
-          container: true,
-          label: data.destinationLabel(data.activeDestination),
-          child: Material(
-            // Transparent base: the clear window veil in
-            // DashboardContentRegion tints the desktop beneath chrome and
-            // gutters without frosting it.
-            color: Colors.transparent,
-            child: _shellContent(data),
+    final content = LicoRaisedControls(
+      child: LicoListTypographyScope(
+        typography: dashboardCardListTypography(colors),
+        child: LicoSelectionTreatmentScope(
+          treatment: dashboardCardSelectionTreatment(colors),
+          child: Semantics(
+            key: const ValueKey<String>('dashboard-desktop-shell'),
+            container: true,
+            label: data.destinationLabel(data.activeDestination),
+            child: Material(
+              // Transparent base: the clear window veil in
+              // DashboardContentRegion tints the desktop beneath chrome and
+              // gutters without frosting it.
+              color: Colors.transparent,
+              child: _shellContent(data),
+            ),
           ),
         ),
       ),

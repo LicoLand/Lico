@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../../support/native_launch.dart';
+
 import 'package:licoup/src/backend/features/agents/services/agent_conversation_service.dart';
 import 'package:licoup/src/platform/native_client/agent_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +11,8 @@ void registerAgentConversationArchiveScenarios() {
   test('collects native conversation snapshots by topic and agent', () async {
     final captured = <List<String>>[];
     final agentService = AgentService(
-      runCliExecutable: (executable, args, env) async {
+      runCliExecutable: (executable, launch, env) async {
+        final args = nativeCommand(launch);
         captured.add(List<String>.from(args));
         return ProcessResult(
           0,
@@ -49,7 +52,8 @@ void registerAgentConversationArchiveScenarios() {
     () async {
       final captured = <List<String>>[];
       final agentService = AgentService(
-        runCliExecutable: (executable, args, env) async {
+        runCliExecutable: (executable, launch, env) async {
+          final args = nativeCommand(launch);
           captured.add(List<String>.from(args));
           return ProcessResult(
             0,
@@ -167,7 +171,8 @@ void registerAgentConversationArchiveScenarios() {
   test('manages snapshot root collections and bridge commands', () async {
     final captured = <List<String>>[];
     final agentService = AgentService(
-      runCliExecutable: (executable, args, env) async {
+      runCliExecutable: (executable, launch, env) async {
+        final args = nativeCommand(launch);
         captured.add(List<String>.from(args));
         if (args.length >= 3 && args[2] == 'collections') {
           return ProcessResult(

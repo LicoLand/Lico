@@ -8,7 +8,7 @@
 | Canonical Conversation | [会话领域](CONVERSATION-DOMAIN.zh-CN.md) |
 | Subagents MCP 适配器 | [Subagent MCP](../protocols/subagent-mcp.zh-CN.md) |
 
-本文拥有本地原生 CLI 入口与发现行为。`licoup` 是原生核心的主要本地
+本文拥有本地原生 CLI 入口与发现行为。`lico` 是原生核心的主要本地
 门面。它准入命令、启动或连接原生宿主并呈现结果，不依赖 Flutter。
 Flutter 与独立 MCP 进程均调用该原生边界。CLI 保留核心中的直接批准、
 Membership 准入、平台认证与受保护效果检查。
@@ -16,8 +16,8 @@ Membership 准入、平台认证与受保护效果检查。
 ## 发现与调用
 
 ```sh
-licoup help
-licoup commands
+lico help
+lico commands
 ```
 
 帮助与 `licoup.cli-catalog/v1` JSON 目录均从准入使用的同一命令注册表
@@ -28,9 +28,9 @@ licoup commands
 标准输入读取一个 JSON 对象。用户内容和凭据不应进入命令行参数或 shell 历史。
 
 ```sh
-licoup conversation execute --stdin-json true < request.json
-licoup strategy execute --stdin-json true < request.json
-licoup subagents execute --stdin-json true < invocation.json
+lico conversation execute --stdin-json true < request.json
+lico strategy execute --stdin-json true < request.json
+lico subagents execute --stdin-json true < invocation.json
 ```
 
 `conversation execute` 与 `strategy execute` 默认使用持久原生宿主，
@@ -45,7 +45,7 @@ licoup subagents execute --stdin-json true < invocation.json
 调用原生宿主方法（如 `catalog.status`）时，使用：
 
 ```sh
-licoup rpc call METHOD --stdin-json true < params.json
+lico rpc call METHOD --stdin-json true < params.json
 ```
 
 请求体为方法的原生 `params` 对象。通用 `cli.execute` 方法的请求体还包含
@@ -54,8 +54,8 @@ licoup rpc call METHOD --stdin-json true < params.json
 收到响应或终态帧后结束。沿用协议既有的单帧大小边界，不增加总输出截断或
 任务期限。观察者断开不会向 Agent 发送中断。
 
-双向客户端使用 `licoup rpc conversation` 连接持久原生宿主，承载同一
-生成的方法帧。`licoup rpc stdio` 提供本地命令桥。持久 Agent 派发、
+双向客户端使用 `lico rpc conversation` 连接持久原生宿主，承载同一
+生成的方法帧。`lico rpc stdio` 提供本地命令桥。持久 Agent 派发、
 attach、活跃 turn 查询、会话动作、目录观察和策略执行均保留为原生方法。
 原生可执行程序拥有宿主的启动与生命周期，无需 Flutter 启动或操作它。
 内部 `rpc conversation-host` 入口由该原生进程监督器使用。
@@ -71,7 +71,7 @@ attach、活跃 turn 查询、会话动作、目录观察和策略执行均保�
 
 `subagents catalog` 提供原生调用者与操作 schema；`subagents execute`
 准入包含 `name`、`arguments`、`caller` 的本地调用。原生 Subagents
-领域检查调用者作用域。`licoup mcp stdio` 为 Codex 与其他外部调用方提供通用
+领域检查调用者作用域。`lico mcp stdio` 为 Codex 与其他外部调用方提供通用
 本地 MCP stdio 入口，而 `mcp start`、`stop`、`reload`、`status` 管理可选
 `org.licoland.feature.mcp` 服务进程。开发时 `start` 与 `reload` 可通过
 `--binary` 明确指定 MCP 可执行文件。MCP 适配器收窄的远程能力面由其
@@ -79,17 +79,17 @@ attach、活跃 turn 查询、会话动作、目录观察和策略执行均保�
 
 ## 实现权威
 
-下表中的 `crates/` 源码位于 LicoUp-CLI 仓库，Rust workspace 归其所有。
+下表中的 `crates/` 源码位于 Lico-CLI 仓库，Rust workspace 归其所有。
 
 | 关注点 | 源码 |
 | --- | --- |
-| 准入、帮助与命令目录 | `crates/licoup/src/ffi/commands/mod.rs`（LicoUp-CLI） |
-| 生成的 RPC 方法权威 | `crates/licoup/src/contracts/conversation_protocol.rs`（LicoUp-CLI） |
-| CLI 请求投影 | `crates/licoup/src/ffi/commands/native_rpc.rs`（LicoUp-CLI） |
-| 原生宿主帧与流式输出 | `crates/licoup/src/platform/conversation_host_client.rs`（LicoUp-CLI） |
-| 原生可执行程序与宿主启动 | `crates/licoup/src/bin/licoup.rs` 与 `bin/licoup/conversation_host.rs`（均为 LicoUp-CLI） |
-| 本地 Subagents 与 MCP 生命周期命令 | `crates/licoup/src/ffi/commands/subagents.rs`（LicoUp-CLI） |
-| 本地 Subagents 调用与调用者准入 | `crates/licoup/src/domain/subagents/mod.rs`（LicoUp-CLI） |
+| 准入、帮助与命令目录 | `crates/lico/src/ffi/commands/mod.rs`（Lico-CLI） |
+| 生成的 RPC 方法权威 | `crates/lico/src/contracts/conversation_protocol.rs`（Lico-CLI） |
+| CLI 请求投影 | `crates/lico/src/ffi/commands/native_rpc.rs`（Lico-CLI） |
+| 原生宿主帧与流式输出 | `crates/lico-conversation-host/src/platform/conversation_host_client.rs`（Lico-CLI） |
+| 原生可执行程序与宿主启动 | `crates/lico/src/bin/lico.rs` 与 `crates/lico-conversation-host/src/conversation_host.rs`（均为 Lico-CLI） |
+| 本地 Subagents 与 MCP 生命周期命令 | `crates/lico/src/ffi/commands/subagents.rs`（Lico-CLI） |
+| 本地 Subagents 调用与调用者准入 | `crates/lico-conversation-host/src/domain/subagents/mod.rs`（Lico-CLI） |
 
 ## 自定义操作属性
 

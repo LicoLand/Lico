@@ -10,13 +10,13 @@
 | **Command Identity ADR** | [docs/adrs/0007-user-terminal-agent-command-identity.md](../adrs/0007-user-terminal-agent-command-identity.md) | User terminal discovery & binding decision |
 | **Rust Infrastructure** | [RUST-INFRASTRUCTURE-LAYER.md](RUST-INFRASTRUCTURE-LAYER.md) | PTY/TTY, network transport, dynamic configs |
 
-This document defines the **taxonomy, protocol adaptation mechanisms, frame normalization, and runtime scheduling architecture for the packaged Agent adapters** in LicoUp. The Rust sources for these adapters live in the LicoUp-CLI repository, which owns the Rust workspace.
+This document defines the **taxonomy, protocol adaptation mechanisms, frame normalization, and runtime scheduling architecture for the packaged Agent adapters** in Lico. The Rust sources for these adapters live in the Lico-CLI repository, which owns the Rust workspace.
 
 ---
 
 ## 1. Two Primary Protocol Paradigms
 
-LicoUp categorizes the packaged agent runtimes into two major camps based on their underlying wire protocol characteristics: **Standard / Open Protocols** and **Proprietary / Vendor Protocols**:
+Lico categorizes the packaged agent runtimes into two major camps based on their underlying wire protocol characteristics: **Standard / Open Protocols** and **Proprietary / Vendor Protocols**:
 
 ```mermaid
 flowchart TB
@@ -61,10 +61,10 @@ flowchart TB
 
 ## 3. Core Architectural Mechanisms and Normalization
 
-Regardless of whether an agent speaks standard ACP, CLI PTY, or proprietary Codex/OpenCode protocols, LicoUp decouples and normalizes them through four core layers:
+Regardless of whether an agent speaks standard ACP, CLI PTY, or proprietary Codex/OpenCode protocols, Lico decouples and normalizes them through four core layers:
 
 ### ① Returned-Frame Parser Boundary (ADR 0008)
-- Each runtime owns an isolated parser. An Agent the kernel still holds keeps it under `crates/licoup/src/platform/native_agent_parser/adapters/<agent>/` (LicoUp-CLI); an Agent whose protocol has moved into its adapter package keeps it in that package (`crates/licoup-agent-<agent>/src/parser.rs`, LicoUp-CLI), and the composition names the package instead of keeping a second copy.
+- Each runtime owns an isolated parser. An Agent the kernel still holds keeps it under `crates/lico-runtime-adapters/src/platform/native_agent_parser/adapters/<agent>/` (Lico-CLI); an Agent whose protocol has moved into its adapter package keeps it in that package (`crates/lico-agent-<agent>/src/parser.rs`, Lico-CLI), and the composition names the package instead of keeping a second copy.
 - Raw returned frames enter this parser **exactly once**.
 - The parser outputs closed `Typed Transitions`:
   - `ThinkingDelta` / `Reasoning` (thinking/reasoning trace);
@@ -92,9 +92,9 @@ Regardless of whether an agent speaks standard ACP, CLI PTY, or proprietary Code
 
 1. **No Vendor Protocol Parsing in Flutter**: Flutter exclusively renders persisted `ClientConversationEvent` and `EventPart` structures.
 2. **No Heuristic Completion Guessing**: Drivers never guess completion (e.g. 100ms silence); L1 parsers arbitrate completion solely via explicit EOF or terminal transitions.
-3. **Isolated Evolution for Proprietary Protocols**: Protocol changes in Codex, Antigravity or DeepSeek Harness stay inside that Agent's adapter package (`crates/licoup-agent-<agent>/src/`, LicoUp-CLI); a protocol change in an Agent the kernel still holds stays inside its `adapters/<agent>/` directory. Neither pollutes upper domain layers.
-4. **User Terminal Environment Equivalence**: A CLI subagent launched by LicoUp must observe exactly the same environment as when the user starts the same CLI from their own terminal login shell — same proxy variables, same PATH, same login state, same working setup. No global shell/launchd mutation is used to achieve this; the equivalence itself is the invariant, never an injected subset.
-5. **No Imposed Reply Format**: LicoUp shows an Agent's reply as the Agent produced it. It sends no reply schema, response format or output contract that shapes the Agent's own text, and a plain reply is never invalid, empty or an abstention for having no format. Whatever the host needs, it works out from what the Agent said.
+3. **Isolated Evolution for Proprietary Protocols**: Protocol changes in Codex, Antigravity or DeepSeek Harness stay inside that Agent's adapter package (`crates/lico-agent-<agent>/src/`, Lico-CLI); a protocol change in an Agent the kernel still holds stays inside its `adapters/<agent>/` directory. Neither pollutes upper domain layers.
+4. **User Terminal Environment Equivalence**: A CLI subagent launched by Lico must observe exactly the same environment as when the user starts the same CLI from their own terminal login shell — same proxy variables, same PATH, same login state, same working setup. No global shell/launchd mutation is used to achieve this; the equivalence itself is the invariant, never an injected subset.
+5. **No Imposed Reply Format**: Lico shows an Agent's reply as the Agent produced it. It sends no reply schema, response format or output contract that shapes the Agent's own text, and a plain reply is never invalid, empty or an abstention for having no format. Whatever the host needs, it works out from what the Agent said.
 
 ---
 
@@ -109,7 +109,7 @@ The client installs a caller registration for Antigravity and Claude Code
 into those Agents' own user MCP configuration, each behind a digest-bound
 single-use approval. For Codex, the ensure surface reports `unsupported` for
 automatic user-config plugin installation, and Codex connects through the
-generic local MCP entrypoint (`licoup mcp stdio` and the optional
+generic local MCP entrypoint (`lico mcp stdio` and the optional
 `org.licoland.feature.mcp` service).
 
 ```mermaid
@@ -124,7 +124,7 @@ flowchart LR
   T --> E["Canonical Event / Part"]
 ```
 
-The independent `licoup-public-gateway` crate (LicoUp-CLI) owns the MCP protocol and forwards admitted
+The independent `lico-public-gateway` crate (Lico-CLI) owns the MCP protocol and forwards admitted
 subagent operations through the public native CLI. `SubagentApplication` owns
 native delegation. `McpCallerIntegration` and
 `SubagentRuntimeAdapter` are the sole provider ports. Caller identity and

@@ -3,7 +3,7 @@ import { parseVersion } from "../../../../tools/scripts/lib/client-package-compa
 
 const versionFile = new URL("../../../../tools/client-version.json", import.meta.url);
 
-export function clientProductIdentity(options, manifestFile = versionFile) {
+export function clientProductIdentity(options, manifestFile = versionFile, env = process.env) {
   const { schemaVersion, productVersion, buildNumber } = JSON.parse(readFileSync(manifestFile, "utf8"));
   if (schemaVersion !== "v0.0.1:client-version-manifest-1" ||
       !parseVersion(productVersion) || productVersion.includes("+") ||
@@ -11,7 +11,7 @@ export function clientProductIdentity(options, manifestFile = versionFile) {
     throw new Error("Invalid client version manifest");
   }
   const defaultTrack = productVersion.includes("-") ? "nightly" : "stable";
-  const releaseTrack = options?.releaseTrack || process.env.LICO_CLIENT_RELEASE_TRACK || defaultTrack;
+  const releaseTrack = options?.releaseTrack || env.LICO_CLIENT_RELEASE_TRACK || defaultTrack;
   if (releaseTrack !== "nightly" && releaseTrack !== "stable") {
     throw new Error("Invalid client release track");
   }

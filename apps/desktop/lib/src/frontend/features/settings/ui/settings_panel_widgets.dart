@@ -183,10 +183,66 @@ class _SettingsSegment extends StatelessWidget {
   }
 }
 
+/// A settings row: its title, and one control lined up with every other
+/// row's, dropping below the title where the two no longer fit side by side.
+class SettingsControlRow extends StatelessWidget {
+  const SettingsControlRow({
+    super.key,
+    required this.title,
+    required this.control,
+    this.caption,
+  });
+
+  final String title;
+  final Widget control;
+  final String? caption;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: layoutSettingsPresentationOf(context).rowPadding,
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final label = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: settingsRowTitleStyle(context)),
+            if (caption case final caption?)
+              Padding(
+                padding: const EdgeInsets.only(top: LicoContentSpacing.inline),
+                child: Text(
+                  caption,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: context.licoColors.textMuted,
+                  ),
+                ),
+              ),
+          ],
+        );
+        if (constraints.maxWidth < 560) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              label,
+              const SizedBox(height: LicoContentSpacing.compact),
+              control,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: label),
+            const SizedBox(width: LicoContentSpacing.item),
+            SizedBox(width: settingsControlWidth, child: control),
+          ],
+        );
+      },
+    ),
+  );
+}
+
 class SettingsDropdownRow<T> extends StatelessWidget {
   const SettingsDropdownRow({
     super.key,
-    required this.icon,
     required this.title,
     required this.value,
     required this.items,
@@ -196,7 +252,6 @@ class SettingsDropdownRow<T> extends StatelessWidget {
     this.enabled = true,
   });
 
-  final IconData icon;
   final String title;
   final T? value;
   final List<SettingsDropdownItem<T>> items;
@@ -209,51 +264,17 @@ class SettingsDropdownRow<T> extends StatelessWidget {
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.licoColors;
-    final presentation = layoutSettingsPresentationOf(context);
-    final titleStyle = settingsRowTitleStyle(context);
-    return Padding(
-      padding: presentation.rowPadding,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 560;
-          final titleRow = Row(
-            children: [
-              Icon(icon, color: colors.textSecondary, size: 18),
-              const SizedBox(width: LicoContentSpacing.compact),
-              Expanded(child: Text(title, style: titleStyle)),
-            ],
-          );
-          final dropdown = SettingsDropdownList<T>(
-            key: dropdownKey,
-            items: items,
-            value: value,
-            onSelected: onSelected,
-            locked: locked,
-            enabled: enabled,
-          );
-          if (compact) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                titleRow,
-                const SizedBox(height: LicoContentSpacing.compact),
-                dropdown,
-              ],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(child: titleRow),
-              const SizedBox(width: LicoContentSpacing.item),
-              SizedBox(width: settingsControlWidth, child: dropdown),
-            ],
-          );
-        },
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SettingsControlRow(
+    title: title,
+    control: SettingsDropdownList<T>(
+      key: dropdownKey,
+      items: items,
+      value: value,
+      onSelected: onSelected,
+      locked: locked,
+      enabled: enabled,
+    ),
+  );
 }
 
 class SettingsDayNightToggleRow extends StatelessWidget {
@@ -272,10 +293,7 @@ class SettingsDayNightToggleRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.licoColors;
     final strings = LicoStrings.of(context);
-    final presentation = layoutSettingsPresentationOf(context);
-    final titleStyle = settingsRowTitleStyle(context);
     final segments = [
       (
         value: AppearanceBrightnessSelection.system,
@@ -290,52 +308,16 @@ class SettingsDayNightToggleRow extends StatelessWidget {
         label: strings.appearanceNight,
       ),
     ];
-    final toggle = SettingsSegmentedControl<AppearanceBrightnessSelection>(
-      key: const Key('appearance-day-night-toggle'),
-      segments: segments,
-      selected: selection,
-      onChanged: onChanged,
-      disabledSegments: disabledSegments,
-      segmentMinWidth: _appearanceSegmentLabelWidth,
-      width: settingsControlWidth,
-    );
-
-    return Padding(
-      padding: presentation.rowPadding,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 560;
-          final titleRow = Row(
-            children: [
-              Icon(
-                Icons.brightness_6_outlined,
-                color: colors.textSecondary,
-                size: 18,
-              ),
-              const SizedBox(width: LicoContentSpacing.compact),
-              Expanded(
-                child: Text(strings.appearanceDayNight, style: titleStyle),
-              ),
-            ],
-          );
-          if (compact) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                titleRow,
-                const SizedBox(height: LicoContentSpacing.compact),
-                toggle,
-              ],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(child: titleRow),
-              const SizedBox(width: LicoContentSpacing.item),
-              toggle,
-            ],
-          );
-        },
+    return SettingsControlRow(
+      title: strings.appearanceDayNight,
+      control: SettingsSegmentedControl<AppearanceBrightnessSelection>(
+        key: const Key('appearance-day-night-toggle'),
+        segments: segments,
+        selected: selection,
+        onChanged: onChanged,
+        disabledSegments: disabledSegments,
+        segmentMinWidth: _appearanceSegmentLabelWidth,
+        width: settingsControlWidth,
       ),
     );
   }

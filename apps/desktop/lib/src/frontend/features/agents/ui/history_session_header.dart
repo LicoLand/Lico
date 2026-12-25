@@ -140,7 +140,7 @@ final class HistorySessionHeader extends StatelessWidget {
             IconButton(
               tooltip: collapsed ? expandTooltip : collapseTooltip,
               onPressed: onToggleCollapsed,
-              color: colors.accent,
+              color: colors.selectionInk,
               hoverColor: colors.hoverOverlay,
               style: IconButton.styleFrom(
                 fixedSize: const Size(32, 32),

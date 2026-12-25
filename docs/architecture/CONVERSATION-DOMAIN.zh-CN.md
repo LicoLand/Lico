@@ -327,9 +327,9 @@ sequenceDiagram
 
 ## 8. 配置定义的对话生命周期
 
-`crates/licoup-conversation/resources/state-machines.json`（LicoUp-CLI）是对话持久化状态转换关系的唯一来源，该 crate 位于 LicoUp-CLI 仓库，Rust workspace 归其所有。构建过程将其中选定的六个状态机编译为 crate 私有 Rust 类型和转换表：直接轮次、发送、成员关系、派发、子智能体认领及派发投递。生成类型保留当前调用方使用的 kebab-case 持久化名称。
+`crates/lico-conversation/resources/state-machines.json`（Lico-CLI）是对话持久化状态转换关系的唯一来源，该 crate 位于 Lico-CLI 仓库，Rust workspace 归其所有。构建过程将其中选定的六个状态机编译为 crate 私有 Rust 类型和转换表：直接轮次、发送、成员关系、派发、子智能体认领及派发投递。生成类型保留当前调用方使用的 kebab-case 持久化名称。
 
-生成的转换表只判断给定状态和事件对应的后继状态，不执行数据库、进程、网络或调度操作。对话 store 在 `src/store/lifecycle.rs`（LicoUp-CLI）及其仓储中负责守卫条件、操作效果和事务；每次持久化状态变化都与相应的 store 操作一并提交。这样转换关系保持声明式，运行时仍负责执行。
+生成的转换表只判断给定状态和事件对应的后继状态，不执行数据库、进程、网络或调度操作。对话 store 在 `src/store/lifecycle.rs`（Lico-CLI）及其仓储中负责守卫条件、操作效果和事务；每次持久化状态变化都与相应的 store 操作一并提交。这样转换关系保持声明式，运行时仍负责执行。
 
 | 持久化记录 | 生成状态类型 | 持久化生命周期 |
 |:---|:---|:---|

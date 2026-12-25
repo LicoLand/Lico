@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:licoup/src/contracts/presentation/work_control_models.dart';
 import 'package:licoup/src/frontend/features/agents/ui/conversation_execution_entry.dart';
 import 'package:licoup/src/frontend/features/runtime_control/work_control_scope.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_approval_card.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
-import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_composer.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_composer_capsules.dart';
@@ -23,7 +23,6 @@ import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/layout/layout_agents_strategy.dart';
 import 'package:licoup/src/frontend/shared/ui/messaging_desktop_tokens.dart';
 import 'package:licoup/src/frontend/shared/platform/client_platform.dart';
-import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/mascot/mascot_catalog.dart';
 import 'package:licoup/src/frontend/shared/ui/panel_frame.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
@@ -38,6 +37,7 @@ class AgentConversationActivePane extends StatefulWidget {
     required this.actions,
     required this.header,
     this.topBanner,
+    this.approvals,
     this.framed = true,
     this.messageScrollController,
     this.onTopChromeExtentChanged,
@@ -48,6 +48,9 @@ class AgentConversationActivePane extends StatefulWidget {
   final AgentConversationPaneActions actions;
   final Widget header;
   final Widget? topBanner;
+
+  /// Requests that wait for the user, docked above the composer.
+  final Widget? approvals;
   final bool framed;
   final ScrollController? messageScrollController;
   final ValueChanged<double>? onTopChromeExtentChanged;
@@ -494,6 +497,7 @@ class _AgentConversationActivePaneState
                 ?sendUnavailable,
                 ?sendFailure,
                 ?permissionRetry,
+                ?widget.approvals,
                 if (showComposerCapsuleRow)
                   ComposerCapsuleRow(
                     modelOptions: state.modelOptions,
@@ -541,6 +545,7 @@ class _AgentConversationActivePaneState
             ?sendUnavailable,
             ?sendFailure,
             ?permissionRetry,
+            ?widget.approvals,
             if (showComposerCapsuleRow)
               ComposerCapsuleRow(
                 workingDirectory: state.showWorkingDirectory
@@ -650,6 +655,7 @@ class _AgentConversationActivePaneState
           ?sendUnavailable,
           ?sendFailure,
           ?permissionRetry,
+          ?widget.approvals,
           if (showComposerCapsuleRow)
             ComposerCapsuleRow(
               workingDirectory: state.showWorkingDirectory
@@ -778,7 +784,7 @@ class _ConversationSendFailureRow extends StatelessWidget {
               key: const Key('conversation-send-failed-action'),
               onPressed: onAction,
               style: TextButton.styleFrom(
-                foregroundColor: colors.accent,
+                foregroundColor: colors.selectionInk,
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 textStyle: const TextStyle(
@@ -802,11 +808,6 @@ class _ConversationPermissionRetryRow extends StatelessWidget {
     this.onDeny,
   });
 
-  /// Matches the site's `.approval-card` box metrics.
-  static const double cardRadius = 16;
-  static const double lockTileRadius = 10;
-  static const double actionRadius = 10;
-
   final String tool;
   final VoidCallback? onAllow;
   final VoidCallback? onAllowAndRemember;
@@ -814,244 +815,38 @@ class _ConversationPermissionRetryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.licoColors;
     final strings = LicoStrings.of(context);
-    // The permission card carries the gold family: the waffle-textured accent
-    // wash in light presets, the gold brand wash with a brand glow in dark
-    // presets — the same surface the site's approval card uses.
-    final cardFill = colors.isDark ? colors.brandSurface : colors.accentSurface;
-    final cardBorder = colors.isDark ? colors.brandBorder : colors.accentBorder;
-    final cardShape = ContinuousRoundedBorder(
-      borderRadius: BorderRadius.circular(cardRadius),
-    );
-    final actionTextStyle = const TextStyle(
-      fontSize: 13,
-      fontWeight: FontWeight.w600,
-      height: 1.2,
-    );
-    final actionPadding = const EdgeInsets.symmetric(
-      horizontal: 14,
-      vertical: 7,
-    );
-    final actionShape = ContinuousRoundedBorder(
-      borderRadius: BorderRadius.circular(actionRadius),
-    );
     return Padding(
       key: const Key('conversation-permission-retry'),
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
       child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: ClipPath.shape(
-            shape: cardShape,
-            child: Container(
-              decoration: continuousHairlineDecoration(
-                color: cardFill,
-                borderRadius: BorderRadius.circular(cardRadius),
-                stroke: cardBorder,
-                shadows: colors.isDark
-                    ? [BoxShadow(color: colors.brandGlow, blurRadius: 24)]
-                    : null,
-              ),
-              child: Stack(
-                children: [
-                  if (!colors.isDark)
-                    const Positioned.fill(
-                      child: IgnorePointer(
-                        child: ExcludeSemantics(
-                          child: CustomPaint(painter: _ApprovalWafflePainter()),
-                        ),
-                      ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 14,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          alignment: Alignment.center,
-                          decoration: ShapeDecoration(
-                            color: colors.isDark
-                                ? colors.text.withValues(alpha: 0.06)
-                                : colors.surface,
-                            shape: ContinuousRoundedBorder(
-                              borderRadius: BorderRadius.circular(
-                                lockTileRadius,
-                              ),
-                              side: BorderSide(
-                                color: colors.isDark
-                                    ? colors.brandBorder
-                                    : colors.line,
-                              ),
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.lock_outline_rounded,
-                            size: 17,
-                            color: colors.isDark
-                                ? colors.primaryStrong
-                                : colors.accent,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Text(
-                            strings.conversationPermissionDenied(tool),
-                            key: const Key(
-                              'conversation-permission-retry-reason',
-                            ),
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: colors.text,
-                              fontSize: 13,
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Flexible(
-                          child: Wrap(
-                            alignment: WrapAlignment.end,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              TextButton(
-                                key: const Key(
-                                  'conversation-permission-retry-deny',
-                                ),
-                                onPressed: onDeny,
-                                style: TextButton.styleFrom(
-                                  foregroundColor: colors.error,
-                                  backgroundColor: colors.isDark
-                                      ? (colors.isDark
-                                            ? LicoPaneGlass.contentInnerCardFill
-                                            : colors.surfaceRaised)
-                                      : colors.surface,
-                                  shape: actionShape.copyWith(
-                                    side: BorderSide(color: colors.line),
-                                  ),
-                                  minimumSize: Size.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  padding: actionPadding,
-                                  textStyle: actionTextStyle,
-                                ),
-                                child: Text(
-                                  strings.conversationPermissionDenyAction,
-                                ),
-                              ),
-                              TextButton(
-                                key: const Key(
-                                  'conversation-permission-retry-remember',
-                                ),
-                                onPressed: onAllowAndRemember,
-                                style: TextButton.styleFrom(
-                                  foregroundColor: colors.textSecondary,
-                                  backgroundColor: colors.isDark
-                                      ? (colors.isDark
-                                            ? LicoPaneGlass.contentInnerCardFill
-                                            : colors.surfaceRaised)
-                                      : colors.surface,
-                                  shape: actionShape.copyWith(
-                                    side: BorderSide(color: colors.line),
-                                  ),
-                                  minimumSize: Size.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  padding: actionPadding,
-                                  textStyle: actionTextStyle,
-                                ),
-                                child: Text(
-                                  strings
-                                      .conversationPermissionAllowAndRememberAction,
-                                ),
-                              ),
-                              Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(
-                                    actionRadius,
-                                  ),
-                                  boxShadow: colors.isDark
-                                      ? [
-                                          BoxShadow(
-                                            color: colors.brandGlow,
-                                            blurRadius: 14,
-                                          ),
-                                        ]
-                                      : null,
-                                ),
-                                child: TextButton(
-                                  key: const Key(
-                                    'conversation-permission-retry-action',
-                                  ),
-                                  onPressed: onAllow,
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: colors.textOnSelection,
-                                    backgroundColor: colors.selectionInk,
-                                    shape: actionShape,
-                                    minimumSize: Size.zero,
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    padding: actionPadding,
-                                    textStyle: actionTextStyle,
-                                  ),
-                                  child: Text(
-                                    strings.conversationPermissionAllowAction,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+        child: LicoApprovalCard(
+          message: strings.conversationPermissionDenied(tool),
+          messageKey: const Key('conversation-permission-retry-reason'),
+          actions: [
+            LicoApprovalAction(
+              key: const Key('conversation-permission-retry-deny'),
+              label: strings.conversationPermissionDenyAction,
+              kind: LicoApprovalActionKind.deny,
+              onPressed: onDeny,
             ),
-          ),
+            LicoApprovalAction(
+              key: const Key('conversation-permission-retry-remember'),
+              label: strings.conversationPermissionAllowAndRememberAction,
+              kind: LicoApprovalActionKind.secondary,
+              onPressed: onAllowAndRemember,
+            ),
+            LicoApprovalAction(
+              key: const Key('conversation-permission-retry-action'),
+              label: strings.conversationPermissionAllowAction,
+              kind: LicoApprovalActionKind.primary,
+              onPressed: onAllow,
+            ),
+          ],
         ),
       ),
     );
   }
-}
-
-/// The site's `.approval-card` waffle: two 45° crosshatch passes of a 1 px
-/// warm-tan groove at 9 px pitch, painted only under the light accent wash.
-final class _ApprovalWafflePainter extends CustomPainter {
-  const _ApprovalWafflePainter();
-
-  static const _groove = Color.fromRGBO(176, 122, 67, 0.18);
-  static const _pitch = 9.0 * 1.4142135623730951;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = _groove
-      ..strokeWidth = 1;
-    for (var x = 0.0; x <= size.width + size.height; x += _pitch) {
-      canvas.drawLine(
-        Offset(x, 0),
-        Offset(x - size.height, size.height),
-        paint,
-      );
-      canvas.drawLine(
-        Offset(x, 0),
-        Offset(x + size.height, size.height),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ApprovalWafflePainter oldDelegate) => false;
 }
 
 class _ConversationSendUnavailableRow extends StatelessWidget {
@@ -1091,7 +886,7 @@ class _ConversationSendUnavailableRow extends StatelessWidget {
               key: const Key('conversation-send-unavailable-action'),
               onPressed: onUnblock,
               style: TextButton.styleFrom(
-                foregroundColor: colors.accent,
+                foregroundColor: colors.selectionInk,
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 textStyle: const TextStyle(

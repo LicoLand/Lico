@@ -1,3 +1,4 @@
+import 'package:licoup/src/frontend/shared/ui/apple_buttons.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:presentation_contract/presentation_contract.dart';
@@ -212,7 +213,7 @@ final class _LlmGatewayCardState extends State<LlmGatewayCard> {
                   key: const ValueKey('gateway-service-stop'),
                   style: colors.isDark
                       ? FilledButton.styleFrom(foregroundColor: colors.error)
-                      : null,
+                      : AppleControlButtons.lightSecondary(colors),
                   onPressed: _canStop
                       ? () =>
                             widget.intents.send(const SetGatewayEnabled(false))
@@ -299,7 +300,10 @@ final class _GatewayRecoveryNotification extends StatelessWidget {
             SizedBox.square(
               key: const Key('llm-gateway-recovery-spinner'),
               dimension: 20,
-              child: LicoLoadingIndicator(strokeWidth: 2, color: colors.accent),
+              child: LicoLoadingIndicator(
+                strokeWidth: 2,
+                color: colors.selectionInk,
+              ),
             )
           else
             Icon(Icons.warning_amber_rounded, size: 20, color: colors.warning),

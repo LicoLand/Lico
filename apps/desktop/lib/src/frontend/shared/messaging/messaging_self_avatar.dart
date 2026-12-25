@@ -16,13 +16,22 @@ import 'package:licoup/src/frontend/shared/ui/theme.dart';
 /// its buttons, so the figure stands on its own silhouette with no extra
 /// clip.
 final class MessagingSelfAvatar extends StatelessWidget {
-  const MessagingSelfAvatar({super.key, required this.size, this.mascotId});
+  const MessagingSelfAvatar({
+    super.key,
+    required this.size,
+    this.mascotId,
+    this.portrait = false,
+  });
 
   final double size;
 
   /// Optional bundled mascot id (`MascotCatalog.avatars` key). When set the
   /// mascot image replaces the glyph tile — the self-card avatar picker.
   final String? mascotId;
+
+  /// Shows the mascot's full portrait with its painted backdrop instead of
+  /// the bare figure. The caller frames and clips it.
+  final bool portrait;
 
   /// Profiles with [LayoutVisualTokens.circularAvatars] frame avatars as circles;
   /// other profiles (and unscoped contexts such as detached dialogs) take the
@@ -41,6 +50,13 @@ final class MessagingSelfAvatar extends StatelessWidget {
       valueListenable: selfMascotIdentity,
       builder: (context, sessionMascot, _) {
         final mascot = mascotId ?? sessionMascot;
+        if (portrait && MascotCatalog.avatars.containsKey(mascot)) {
+          return MascotImage.avatar(
+            mascot,
+            semanticLabel: 'avatar',
+            size: size,
+          );
+        }
         if (MascotCatalog.avatars.containsKey(mascot)) {
           final figure = Center(
             child: MascotImage.figure(

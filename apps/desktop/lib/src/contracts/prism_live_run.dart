@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:licoup/src/contracts/prism_approval.dart';
+
+export 'package:licoup/src/contracts/prism_approval.dart';
+
 /// Live state of one Prism dynamic-room specialist run projected from
 /// `conversation.room.runs.list` and `conversation.room.wait`.
 @immutable
@@ -21,7 +25,8 @@ final class PrismLiveRun {
     this.lastProgressKind = '',
     this.lastProgressSummary = '',
     this.stalled = false,
-    this.pendingApprovalsCount = 0,
+    this.pendingApprovals = const [],
+    this.approvalDecisions = const [],
     this.cancelRequested = false,
   });
 
@@ -30,9 +35,9 @@ final class PrismLiveRun {
     final contractMap = contract is Map
         ? Map<String, dynamic>.from(contract)
         : const <String, dynamic>{};
-    final approvals = raw['pendingApprovals'];
+    final runId = _str(raw['runId']);
     return PrismLiveRun(
-      runId: _str(raw['runId']),
+      runId: runId,
       seatId: _str(raw['seatId']),
       agentId: _str(raw['agentId']),
       state: _str(raw['state'], fallback: 'running'),
@@ -51,7 +56,16 @@ final class PrismLiveRun {
       lastProgressKind: _str(raw['lastProgressKind']),
       lastProgressSummary: _str(raw['lastProgressSummary']),
       stalled: raw['stalled'] == true,
-      pendingApprovalsCount: approvals is List ? approvals.length : 0,
+      pendingApprovals: List.unmodifiable([
+        if (raw['pendingApprovals'] case final List<Object?> approvals)
+          for (final approval in approvals)
+            ?PrismApprovalRequest.fromJson(approval, runId: runId),
+      ]),
+      approvalDecisions: List.unmodifiable([
+        if (raw['approvalDecisions'] case final List<Object?> decisions)
+          for (final decision in decisions)
+            ?PrismApprovalDecision.fromJson(decision),
+      ]),
       cancelRequested: raw['cancelRequested'] == true,
     );
   }
@@ -72,7 +86,10 @@ final class PrismLiveRun {
   final String lastProgressKind;
   final String lastProgressSummary;
   final bool stalled;
-  final int pendingApprovalsCount;
+  final List<PrismApprovalRequest> pendingApprovals;
+
+  /// How this run's requests were settled, oldest first.
+  final List<PrismApprovalDecision> approvalDecisions;
   final bool cancelRequested;
 
   bool get isTerminal => switch (state.trim().toLowerCase()) {
@@ -88,7 +105,7 @@ final class PrismLiveRun {
 
   bool get isWaitingApproval =>
       state.trim().toLowerCase() == 'waiting-approval' ||
-      pendingApprovalsCount > 0;
+      pendingApprovals.isNotEmpty;
 
   bool get isVerifying => state.trim().toLowerCase() == 'verifying';
 
@@ -124,16 +141,48 @@ final class PrismLiveRun {
       lastProgressKind: event.kind,
       lastProgressSummary: event.summary,
       stalled: false,
-      pendingApprovalsCount: pendingApprovalsCount,
+      pendingApprovals: pendingApprovals,
+      approvalDecisions: switch (event.decision) {
+        final decision? when !approvalDecisions.contains(decision) =>
+          List.unmodifiable([...approvalDecisions, decision]),
+        _ => approvalDecisions,
+      },
       cancelRequested: nextCancel,
     );
   }
 
-  PrismLiveRun markCancelRequested() => PrismLiveRun(
+  PrismLiveRun markCancelRequested() => _with(cancelRequested: true);
+
+  /// This run without the requests in [answered], which the host has already
+  /// taken an answer for.
+  PrismLiveRun withoutApprovals(Set<String> answered) {
+    if (!pendingApprovals.any(
+      (item) => answered.contains(item.callbackToken),
+    )) {
+      return this;
+    }
+    final waiting = List<PrismApprovalRequest>.unmodifiable(
+      pendingApprovals.where((item) => !answered.contains(item.callbackToken)),
+    );
+    return _with(
+      pendingApprovals: waiting,
+      state: waiting.isEmpty ? 'running' : state,
+    );
+  }
+
+  PrismLiveRun withDecisions(List<PrismApprovalDecision> decisions) =>
+      _with(approvalDecisions: decisions);
+
+  PrismLiveRun _with({
+    List<PrismApprovalDecision>? approvalDecisions,
+    bool? cancelRequested,
+    String? state,
+    List<PrismApprovalRequest>? pendingApprovals,
+  }) => PrismLiveRun(
     runId: runId,
     seatId: seatId,
     agentId: agentId,
-    state: state,
+    state: state ?? this.state,
     posture: posture,
     mode: mode,
     model: model,
@@ -146,8 +195,9 @@ final class PrismLiveRun {
     lastProgressKind: lastProgressKind,
     lastProgressSummary: lastProgressSummary,
     stalled: stalled,
-    pendingApprovalsCount: pendingApprovalsCount,
-    cancelRequested: true,
+    pendingApprovals: pendingApprovals ?? this.pendingApprovals,
+    approvalDecisions: approvalDecisions ?? this.approvalDecisions,
+    cancelRequested: cancelRequested ?? this.cancelRequested,
   );
 
   @override
@@ -169,7 +219,8 @@ final class PrismLiveRun {
           other.lastProgressKind == lastProgressKind &&
           other.lastProgressSummary == lastProgressSummary &&
           other.stalled == stalled &&
-          other.pendingApprovalsCount == pendingApprovalsCount &&
+          listEquals(other.pendingApprovals, pendingApprovals) &&
+          listEquals(other.approvalDecisions, approvalDecisions) &&
           other.cancelRequested == cancelRequested;
 
   @override
@@ -189,7 +240,8 @@ final class PrismLiveRun {
     lastProgressKind,
     lastProgressSummary,
     stalled,
-    pendingApprovalsCount,
+    Object.hashAll(pendingApprovals),
+    Object.hashAll(approvalDecisions),
     cancelRequested,
   ]);
 }
@@ -206,10 +258,23 @@ final class PrismProgressEvent {
     required this.summary,
     required this.timestampUnixMs,
     this.model,
+    this.decision,
   });
 
   factory PrismProgressEvent.fromJson(Map<String, dynamic> raw) =>
       PrismProgressEvent(
+        decision:
+            PrismApprovalDecision.fromJson(raw['decision']) ??
+            // A host from before decisions were described still says when
+            // automatic permission settled a request.
+            (_str(raw['kind']) == 'approval_auto_granted'
+                ? PrismApprovalDecision(
+                    outcome: PrismApprovalOutcome.allowed,
+                    authority: PrismApprovalAuthority.permissionMode,
+                    summary: _str(raw['summary']),
+                    decidedAtUnixMs: _int(raw['timestampUnixMs']),
+                  )
+                : null),
         progressSeq: _int(raw['progressSeq']),
         conversationId: _str(raw['conversationId']),
         runId: _str(raw['runId']),
@@ -230,6 +295,9 @@ final class PrismProgressEvent {
   final String state;
   final String summary;
   final int timestampUnixMs;
+
+  /// How a permission request was settled, on the event that settled it.
+  final PrismApprovalDecision? decision;
 }
 
 @immutable

@@ -19,6 +19,12 @@ abstract interface class PrismRoomRunsPort {
 
   Future<bool> cancelRun(String conversationId, String runId, {String? reason});
 
+  /// Answers one waiting request. Returns why it did not arrive, or nothing.
+  Future<String> resolveApproval(
+    PrismApprovalRequest request, {
+    required bool allow,
+  });
+
   Future<void> notifyDurableEventAdvanced(String conversationId);
 }
 
@@ -56,6 +62,12 @@ final class _UnavailablePrismRoomRunsPort implements PrismRoomRunsPort {
   }) async => false;
 
   @override
+  Future<String> resolveApproval(
+    PrismApprovalRequest request, {
+    required bool allow,
+  }) async => 'unavailable';
+
+  @override
   Future<void> notifyDurableEventAdvanced(String conversationId) async {}
 }
 
@@ -76,6 +88,8 @@ final class PrismRoomRunsViewState {
     required this.latestProgressSeq,
     required this.activeCount,
     required this.stalledRunIds,
+    this.resolvingApprovals = const {},
+    this.approvalFailures = const {},
   });
 
   factory PrismRoomRunsViewState.empty(String conversationId) =>
@@ -95,6 +109,12 @@ final class PrismRoomRunsViewState {
   final int activeCount;
   final Set<String> stalledRunIds;
 
+  /// Requests whose answer is on its way, by [PrismApprovalRequest.id].
+  final Set<String> resolvingApprovals;
+
+  /// Why the last answer to a request did not arrive.
+  final Map<String, String> approvalFailures;
+
   PrismLiveRun? runFor(String runId) => runsById[runId];
 
   @override
@@ -106,7 +126,24 @@ final class PrismRoomRunsViewState {
           other.latestProgressSeq == latestProgressSeq &&
           other.activeCount == activeCount &&
           _sameRunsMap(other.runsById, runsById) &&
-          _sameStringSet(other.stalledRunIds, stalledRunIds);
+          _sameStringSet(other.stalledRunIds, stalledRunIds) &&
+          _sameStringSet(other.resolvingApprovals, resolvingApprovals) &&
+          mapEquals(other.approvalFailures, approvalFailures);
+
+  PrismRoomRunsViewState _with({
+    Map<String, PrismLiveRun>? runsById,
+    Set<String>? resolvingApprovals,
+    Map<String, String>? approvalFailures,
+  }) => PrismRoomRunsViewState(
+    conversationId: conversationId,
+    runsById: runsById ?? this.runsById,
+    latestEventSeq: latestEventSeq,
+    latestProgressSeq: latestProgressSeq,
+    activeCount: activeCount,
+    stalledRunIds: stalledRunIds,
+    resolvingApprovals: resolvingApprovals ?? this.resolvingApprovals,
+    approvalFailures: approvalFailures ?? this.approvalFailures,
+  );
 
   @override
   int get hashCode => Object.hash(
@@ -116,6 +153,8 @@ final class PrismRoomRunsViewState {
     activeCount,
     runsById.length,
     stalledRunIds.length,
+    resolvingApprovals.length,
+    approvalFailures.length,
   );
 }
 
@@ -162,6 +201,11 @@ final class PrismRoomRunsNotifier extends Notifier<PrismRoomRunsViewState> {
   static const Duration frameCoalesceWindow = Duration(milliseconds: 32);
   static const Duration errorBackoff = Duration(milliseconds: 1000);
 
+  /// Shortest interval between two waits that bring no news. A port that
+  /// answers at once instead of holding the wait open would otherwise keep the
+  /// supervisor on the microtask queue and starve frames and input.
+  static const Duration idleWaitFloor = Duration(milliseconds: 250);
+
   final String conversationId;
   int _generation = 0;
   Timer? _coalesceTimer;
@@ -169,6 +213,10 @@ final class PrismRoomRunsNotifier extends Notifier<PrismRoomRunsViewState> {
   int _lastPublishEpochMs = 0;
   bool _durableReloadInFlight = false;
   bool _durableReloadQueued = false;
+
+  /// Callback tokens the host has taken an answer for. A list read just before
+  /// that still names them.
+  final Set<String> _answeredApprovals = {};
 
   @override
   PrismRoomRunsViewState build() {
@@ -202,14 +250,7 @@ final class PrismRoomRunsNotifier extends Notifier<PrismRoomRunsViewState> {
       final updated = Map<String, PrismLiveRun>.of(current.runsById);
       updated[normalized] = target.markCancelRequested();
       _publishCoalesced(
-        PrismRoomRunsViewState(
-          conversationId: current.conversationId,
-          runsById: Map<String, PrismLiveRun>.unmodifiable(updated),
-          latestEventSeq: current.latestEventSeq,
-          latestProgressSeq: current.latestProgressSeq,
-          activeCount: current.activeCount,
-          stalledRunIds: current.stalledRunIds,
-        ),
+        current._with(runsById: Map.unmodifiable(updated)),
         immediate: true,
       );
     }
@@ -222,6 +263,63 @@ final class PrismRoomRunsNotifier extends Notifier<PrismRoomRunsViewState> {
     } on Object {
       return false;
     }
+  }
+
+  /// Delivers the user's answer to one waiting request.
+  ///
+  /// The request leaves once the host has the answer. When it could not be
+  /// delivered the host's own list decides whether it is still waiting.
+  Future<void> resolveApproval(
+    PrismApprovalRequest request, {
+    required bool allow,
+  }) async {
+    final room = conversationId.trim();
+    final current = _stagedState ?? state;
+    if (room.isEmpty || current.resolvingApprovals.contains(request.id)) return;
+    final port = ref.read(prismRoomRunsPortProvider);
+    _publishCoalesced(
+      current._with(
+        resolvingApprovals: {...current.resolvingApprovals, request.id},
+        approvalFailures: {...current.approvalFailures}..remove(request.id),
+      ),
+      immediate: true,
+    );
+    String failure;
+    try {
+      failure = await port.resolveApproval(request, allow: allow);
+    } on Object {
+      failure = 'native_interaction_resolve_failed';
+    }
+    if (!ref.mounted) return;
+    PrismRoomRunsSnapshot? authoritative;
+    if (failure.isEmpty) {
+      _answeredApprovals.add(request.callbackToken);
+    } else {
+      try {
+        authoritative = await port.listRuns(room);
+      } on Object {
+        // The next wait brings the list; until then the failure is shown.
+      }
+      if (!ref.mounted) return;
+    }
+    var next = _stagedState ?? state;
+    if (authoritative != null) next = _mergeSnapshot(next, authoritative);
+    final stillWaiting = next.runsById.values.any(
+      (run) => run.pendingApprovals.contains(request),
+    );
+    _publishCoalesced(
+      next._with(
+        runsById: Map.unmodifiable({
+          for (final MapEntry(:key, :value) in next.runsById.entries)
+            key: value.withoutApprovals(_answeredApprovals),
+        }),
+        resolvingApprovals: {...next.resolvingApprovals}..remove(request.id),
+        approvalFailures: failure.isEmpty || !stillWaiting
+            ? null
+            : {...next.approvalFailures, request.id: failure},
+      ),
+      immediate: true,
+    );
   }
 
   Future<void> _superviseRoom(
@@ -244,6 +342,7 @@ final class PrismRoomRunsNotifier extends Notifier<PrismRoomRunsViewState> {
           _publishCoalesced(_mergeSnapshot(state, snapshot), immediate: true);
         }
 
+        final waited = Stopwatch()..start();
         final waitResult = await port.waitRoom(
           room,
           sinceEventSeq: cursorEventSeq,
@@ -254,6 +353,8 @@ final class PrismRoomRunsNotifier extends Notifier<PrismRoomRunsViewState> {
         if (waitResult.wakeReason == 'unavailable') return;
 
         final durableAdvanced = waitResult.latestEventSeq > cursorEventSeq;
+        final advanced =
+            durableAdvanced || waitResult.latestProgressSeq > cursorProgressSeq;
         if (waitResult.latestEventSeq > cursorEventSeq) {
           cursorEventSeq = waitResult.latestEventSeq;
         }
@@ -275,6 +376,9 @@ final class PrismRoomRunsNotifier extends Notifier<PrismRoomRunsViewState> {
         if (durableAdvanced || waitResult.wakeReason == 'settled') {
           _scheduleDurableReload(port, room);
         }
+        if (!advanced && waited.elapsed < idleWaitFloor) {
+          await Future<void>.delayed(idleWaitFloor - waited.elapsed);
+        }
       } on Object {
         if (!ref.mounted || _generation != generation) return;
         await Future<void>.delayed(errorBackoff);
@@ -287,7 +391,11 @@ final class PrismRoomRunsNotifier extends Notifier<PrismRoomRunsViewState> {
     PrismRoomRunsSnapshot snapshot,
   ) {
     final map = <String, PrismLiveRun>{
-      for (final run in snapshot.runs) run.runId: run,
+      for (final run in snapshot.runs)
+        run.runId: _carryDecisions(
+          previous.runsById[run.runId],
+          run.withoutApprovals(_answeredApprovals),
+        ),
     };
     final stalled = <String>{
       for (final run in snapshot.runs)
@@ -300,6 +408,8 @@ final class PrismRoomRunsNotifier extends Notifier<PrismRoomRunsViewState> {
       latestProgressSeq: snapshot.latestProgressSeq,
       activeCount: snapshot.activeCount,
       stalledRunIds: Set<String>.unmodifiable(stalled),
+      resolvingApprovals: previous.resolvingApprovals,
+      approvalFailures: previous.approvalFailures,
     );
   }
 
@@ -317,16 +427,21 @@ final class PrismRoomRunsNotifier extends Notifier<PrismRoomRunsViewState> {
       for (final run in result.runs) {
         if (run.runId.isEmpty) continue;
         final prior = map[run.runId];
+        final current = _carryDecisions(
+          prior,
+          run.withoutApprovals(_answeredApprovals),
+        );
         final merged = prior != null && prior.cancelRequested && run.isActive
-            ? run.markCancelRequested()
-            : run;
+            ? current.markCancelRequested()
+            : current;
         if (prior != null &&
             prior.state == merged.state &&
             prior.progressEventsCount == merged.progressEventsCount &&
             prior.lastProgressKind == merged.lastProgressKind &&
             prior.lastProgressSummary == merged.lastProgressSummary &&
             prior.stalled == merged.stalled &&
-            prior.pendingApprovalsCount == merged.pendingApprovalsCount &&
+            listEquals(prior.pendingApprovals, merged.pendingApprovals) &&
+            listEquals(prior.approvalDecisions, merged.approvalDecisions) &&
             prior.cancelRequested == merged.cancelRequested) {
           map[run.runId] = prior;
         } else {
@@ -371,8 +486,112 @@ final class PrismRoomRunsNotifier extends Notifier<PrismRoomRunsViewState> {
           : previous.latestProgressSeq,
       activeCount: result.runs.isNotEmpty ? result.activeCount : activeCount,
       stalledRunIds: Set<String>.unmodifiable(result.stalledRunIds.toSet()),
+      resolvingApprovals: previous.resolvingApprovals,
+      approvalFailures: previous.approvalFailures,
     );
   }
+
+  /// Reconciles `pendingApprovals` and `approvalDecisions` observed on the
+  /// secondary `conversation.room.run.status` (`readPrismTree`) path so
+  /// approvals and Assistant proxy decisions are never discarded when a tree
+  /// fetch arrives ahead of or after `runs.list` / `room.wait`.
+  void reconcileRunStatus({
+    required String runId,
+    String agentId = '',
+    String? runState,
+    List<PrismApprovalRequest> pendingApprovals = const [],
+    List<PrismApprovalDecision> approvalDecisions = const [],
+  }) {
+    final normalizedRunId = runId.trim();
+    if (normalizedRunId.isEmpty) return;
+    if (pendingApprovals.isEmpty &&
+        approvalDecisions.isEmpty &&
+        (runState == null || runState.isEmpty)) {
+      return;
+    }
+    final current = _stagedState ?? state;
+    final existing = current.runsById[normalizedRunId];
+    final filteredApprovals = List<PrismApprovalRequest>.unmodifiable(
+      pendingApprovals.where(
+        (item) => !_answeredApprovals.contains(item.callbackToken),
+      ),
+    );
+    final mergedDecisions =
+        existing == null || existing.approvalDecisions.isEmpty
+        ? List<PrismApprovalDecision>.unmodifiable(approvalDecisions)
+        : List<PrismApprovalDecision>.unmodifiable([
+            ...existing.approvalDecisions,
+            for (final decision in approvalDecisions)
+              if (!existing.approvalDecisions.contains(decision)) decision,
+          ]);
+    final PrismLiveRun updated;
+    if (existing != null) {
+      final nextApprovals = filteredApprovals.isNotEmpty
+          ? filteredApprovals
+          : existing.pendingApprovals;
+      final nextState = filteredApprovals.isNotEmpty
+          ? 'waiting-approval'
+          : (runState != null && runState.isNotEmpty
+                ? runState
+                : existing.state);
+      updated = PrismLiveRun(
+        runId: existing.runId,
+        seatId: existing.seatId,
+        agentId: existing.agentId.isNotEmpty ? existing.agentId : agentId,
+        state: nextState,
+        posture: existing.posture,
+        mode: existing.mode,
+        model: existing.model,
+        reasoningEffort: existing.reasoningEffort,
+        createdAtUnixMs: existing.createdAtUnixMs,
+        updatedAtUnixMs: existing.updatedAtUnixMs,
+        lastActivityAtUnixMs: existing.lastActivityAtUnixMs,
+        idleMs: existing.idleMs,
+        progressEventsCount: existing.progressEventsCount,
+        lastProgressKind: existing.lastProgressKind,
+        lastProgressSummary: existing.lastProgressSummary,
+        stalled: existing.stalled,
+        pendingApprovals: nextApprovals,
+        approvalDecisions: mergedDecisions,
+        cancelRequested: existing.cancelRequested,
+      );
+      if (updated == existing) return;
+    } else {
+      updated = PrismLiveRun(
+        runId: normalizedRunId,
+        agentId: agentId,
+        state: filteredApprovals.isNotEmpty
+            ? 'waiting-approval'
+            : (runState != null && runState.isNotEmpty ? runState : 'running'),
+        pendingApprovals: filteredApprovals,
+        approvalDecisions: mergedDecisions,
+      );
+    }
+    final nextMap = Map<String, PrismLiveRun>.of(current.runsById);
+    nextMap[normalizedRunId] = updated;
+    _publishCoalesced(
+      PrismRoomRunsViewState(
+        conversationId: current.conversationId,
+        runsById: Map<String, PrismLiveRun>.unmodifiable(nextMap),
+        latestEventSeq: current.latestEventSeq,
+        latestProgressSeq: current.latestProgressSeq,
+        activeCount: nextMap.values.where((r) => r.isActive).length,
+        stalledRunIds: current.stalledRunIds,
+        resolvingApprovals: current.resolvingApprovals,
+        approvalFailures: current.approvalFailures,
+      ),
+      immediate: true,
+    );
+  }
+
+  /// Keeps what earlier events said about [run] when the host lists it without
+  /// them.
+  static PrismLiveRun _carryDecisions(PrismLiveRun? prior, PrismLiveRun run) =>
+      prior == null ||
+          prior.approvalDecisions.isEmpty ||
+          run.approvalDecisions.isNotEmpty
+      ? run
+      : run.withDecisions(prior.approvalDecisions);
 
   void _publishCoalesced(
     PrismRoomRunsViewState next, {

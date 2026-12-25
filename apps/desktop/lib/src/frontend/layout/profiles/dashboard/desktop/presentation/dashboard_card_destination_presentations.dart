@@ -97,7 +97,11 @@ final class DashboardDesktopAgentsPresentation
   }) => ConversationMaterialScope(
     key: key,
     opaqueBubbles: true,
-    child: Card(child: child),
+    // Dark keeps the glass card over the veil. On paper the same card is an
+    // opaque sheet that would hide the theme ground the bubbles sit on.
+    child: Theme.of(context).brightness == Brightness.dark
+        ? Card(child: child)
+        : Material(type: MaterialType.transparency, child: child),
   );
 
   @override
@@ -143,7 +147,8 @@ final class DashboardDesktopSettingsPresentation
   bool get indexHostedByNavigation => true;
 
   @override
-  EdgeInsetsGeometry get contentPadding => EdgeInsets.zero;
+  EdgeInsetsGeometry get contentPadding =>
+      MessagingDesktopMetrics.mainPanePadding.copyWith(left: 0, right: 0);
 
   @override
   EdgeInsetsGeometry get indexPadding =>

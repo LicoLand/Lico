@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://licoup.example/schemas/optional-collaboration-plugin.schema.json",
-  "title": "LicoUp Optional Collaboration Plugin",
+  "$id": "https://lico.example/schemas/optional-collaboration-plugin.schema.json",
+  "title": "Lico Optional Collaboration Plugin",
   "description": "Disabled-by-default manifest for declarative collaboration payloads and digest-bound platform runner contracts.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "kind", "pluginId", "displayName", "version", "capabilities", "workflows", "serverRunners"],
   "properties": {
-    "schemaVersion": {"const": "licoup.optional-collaboration-plugin.v2"},
-    "kind": {"const": "licoup-collaboration"},
+    "schemaVersion": {"enum": ["lico.optional-collaboration-plugin.v2", "licoup.optional-collaboration-plugin.v2"]},
+    "kind": {"enum": ["lico-collaboration", "licoup-collaboration"]},
     "pluginId": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
@@ -22,11 +22,11 @@
       "maxItems": 2,
       "uniqueItems": true,
       "items": {
-        "enum": ["licoup.local-deployment.compose", "licoup.mcp.install"]
+        "enum": ["lico.local-deployment.compose", "lico.mcp.install", "licoup.local-deployment.compose", "licoup.mcp.install"]
       },
       "allOf": [
-        {"contains": {"const": "licoup.local-deployment.compose"}},
-        {"contains": {"const": "licoup.mcp.install"}}
+        {"anyOf": [{"contains": {"const": "lico.local-deployment.compose"}}, {"contains": {"const": "licoup.local-deployment.compose"}}]},
+        {"anyOf": [{"contains": {"const": "lico.mcp.install"}}, {"contains": {"const": "licoup.mcp.install"}}]}
       ]
     },
     "workflows": {
@@ -58,11 +58,11 @@
       "properties": {
         "platform": {"enum": ["macos", "windows", "ubuntu"]},
         "architecture": {"enum": ["x86_64", "aarch64"]},
-        "relativePath": {"type": "string", "pattern": "^runners\/(macos|windows|ubuntu)\/(x86_64|aarch64)\/licoup-server-runner(?:\\.exe)?$", "maxLength": 1024},
+        "relativePath": {"type": "string", "pattern": "^runners\/(macos|windows|ubuntu)\/(x86_64|aarch64)\/(?:lico|licoup)-server-runner(?:\\.exe)?$", "maxLength": 1024},
         "digestSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-        "runnerContractVersion": {"const": "licoup.local-server-runner.v1"},
-        "healthContractVersion": {"const": "licoup.local-server-health.v1"},
-        "capabilitiesContractVersion": {"const": "licoup.local-server-capabilities.v1"}
+        "runnerContractVersion": {"enum": ["lico.local-server-runner.v1", "licoup.local-server-runner.v1"]},
+        "healthContractVersion": {"enum": ["lico.local-server-health.v1", "licoup.local-server-health.v1"]},
+        "capabilitiesContractVersion": {"enum": ["lico.local-server-capabilities.v1", "licoup.local-server-capabilities.v1"]}
       }
     }
   }

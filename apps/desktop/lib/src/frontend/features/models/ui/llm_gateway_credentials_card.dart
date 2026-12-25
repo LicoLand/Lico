@@ -1,4 +1,5 @@
 import 'package:licoup/src/application/features/models/controller/llm_provider_labels.dart';
+import 'package:licoup/src/frontend/shared/ui/apple_buttons.dart';
 import 'package:licoup/src/frontend/shared/ui/apple_popup_select.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
@@ -142,6 +143,9 @@ final class LlmGatewayCredentialsCard extends StatelessWidget {
                       ),
                     FilledButton.tonalIcon(
                       key: const ValueKey<String>('credentials-add'),
+                      style: AppleControlButtons.lightSecondary(
+                        context.licoColors,
+                      ),
                       onPressed: _actionsLocked
                           ? null
                           : () => unawaited(_add(context)),

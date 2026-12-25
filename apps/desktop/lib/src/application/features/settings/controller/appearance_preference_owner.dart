@@ -3,8 +3,10 @@ import 'package:presentation_contract/presentation_contract.dart';
 import 'package:licoup/src/application/state/application_signal.dart';
 import 'package:licoup/src/contracts/appearance/appearance_preset_config.dart';
 import 'package:licoup/src/contracts/presentation/appearance_resource_state.dart';
+import 'package:licoup/src/contracts/presentation/loading_effect_preference.dart';
 import 'package:licoup/src/contracts/presentation/presentation_plan_appearance.dart';
 import 'package:licoup/src/contracts/presentation/presentation_preferences.dart';
+import 'package:licoup/src/contracts/presentation/wallpaper_preference.dart';
 
 /// Owns appearance preference and catalog state independently of locale and
 /// functional status.
@@ -44,12 +46,28 @@ final class AppearancePreferenceOwner extends ApplicationStateOwner {
 
   String _presetId;
   ReduceMotionPreference _reduceMotion;
-  String _loadingEffectId = 'spinner';
+  String _loadingEffectId = LoadingEffectIds.theme;
   String get loadingEffectId => _loadingEffectId;
+  String _wallpaperId = WallpaperIds.theme;
+  String get wallpaperId => _wallpaperId;
+  List<ImportedWallpaper> _wallpapers = const [];
+
+  /// The wallpapers the user imported on this device, oldest first.
+  List<ImportedWallpaper> get wallpapers => _wallpapers;
+
+  /// The imported wallpaper the preference names, while its file is present.
+  ImportedWallpaper? get wallpaper {
+    for (final wallpaper in _wallpapers) {
+      if (wallpaper.id == _wallpaperId) return wallpaper;
+    }
+    return null;
+  }
+
   String _fontPreference = 'system';
   List<AppearancePresetConfig> _presets;
   String _directoryPath = '';
   List<String> _loadErrors = const [];
+  List<String> _fileProblems = const [];
   Map<PresentationResourceKind, PresentationResourceReport> _resourceReports =
       const {};
   Map<String, PresentationResourceSelection> _resourceSelections;
@@ -69,6 +87,9 @@ final class AppearancePreferenceOwner extends ApplicationStateOwner {
       .toList(growable: false);
   String get directoryPath => _directoryPath;
   List<String> get loadErrors => _loadErrors;
+
+  /// What an edited appearance file asked for and could not have, in words.
+  List<String> get fileProblems => _fileProblems;
 
   /// The resource the user asked this client to serve, per resource kind id.
   ///
@@ -232,6 +253,33 @@ final class AppearancePreferenceOwner extends ApplicationStateOwner {
   bool replaceLoadingEffect(String id, {ApplicationCause? cause}) {
     if (_loadingEffectId == id) return false;
     _loadingEffectId = id;
+    publishChange(cause);
+    return true;
+  }
+
+  bool replaceWallpaper(String id, {ApplicationCause? cause}) {
+    if (_wallpaperId == id) return false;
+    _wallpaperId = id;
+    publishChange(cause);
+    return true;
+  }
+
+  bool replaceWallpapers(
+    List<ImportedWallpaper> wallpapers, {
+    ApplicationCause? cause,
+  }) {
+    if (_wallpapers.isEmpty && wallpapers.isEmpty) return false;
+    _wallpapers = List.unmodifiable(wallpapers);
+    publishChange(cause);
+    return true;
+  }
+
+  bool replaceFileProblems(List<String> problems, {ApplicationCause? cause}) {
+    if (_fileProblems.length == problems.length &&
+        problems.every(_fileProblems.contains)) {
+      return false;
+    }
+    _fileProblems = List.unmodifiable(problems);
     publishChange(cause);
     return true;
   }

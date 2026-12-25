@@ -1,12 +1,12 @@
 {
   "name": "@licoland/licoup",
   "version": "0.6.1",
-  "description": "LicoUp is the open-source official LicoUp client repository.",
+  "description": "Lico is the open-source official Lico client repository.",
   "private": false,
   "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",
-    "url": "https://github.com/LicoLand/LicoUp.git"
+    "url": "https://github.com/LicoLand/Lico.git"
   },
   "packageManager": "npm@11.13.0",
   "type": "module",

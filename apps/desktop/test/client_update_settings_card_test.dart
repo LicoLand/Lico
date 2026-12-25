@@ -7,6 +7,7 @@ import 'package:licoup/src/contracts/client_update_models.dart';
 import 'package:licoup/src/frontend/features/settings/ui/client_update_settings_card.dart';
 import 'package:licoup/src/frontend/features/settings/ui/settings_control_metrics.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/presentation/settings/settings_binding.dart';
@@ -40,7 +41,7 @@ void main() {
       final action = find.byKey(Key(key));
       final spinner = find.descendant(
         of: action,
-        matching: find.byType(CircularProgressIndicator),
+        matching: find.byType(LicoLoadingIndicator),
       );
       addTearDown(() => tester.binding.setSurfaceSize(null));
       for (final (locale, label) in [
@@ -178,7 +179,7 @@ void main() {
         availableVersion: '1.1.0',
         updateAvailable: true,
         githubReleaseUrl:
-            'https://github.com/LicoLand/LicoUp/releases/tag/v1.1.0',
+            'https://github.com/LicoLand/Lico/releases/tag/v1.1.0',
       ),
     );
     await _pumpCard(tester, fixture);

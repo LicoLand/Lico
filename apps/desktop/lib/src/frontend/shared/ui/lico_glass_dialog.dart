@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 
-/// The unified dark-glass dialog card shared by configuration surfaces
-/// (Assistant 配置, Acativa 策略配置): the same smoky translucent fill, crisp
+/// The unified dialog card shared by configuration surfaces (Assistant 配置,
+/// Acativa 策略配置). Light presets paint an opaque raised card; dark paints the same smoky translucent fill, crisp
 /// specular hairline rim and soft elevation the Desktop pane cards carry,
 /// tuned one step more opaque because a dialog floats above every pane.
 ///
@@ -31,16 +31,13 @@ class LicoGlassDialog extends StatelessWidget {
   /// workspace behind the dialog to read cleanly through the glass.
   static const Color darkFill = Color(0x6E0C0C14);
 
-  /// The light smoky fill.
-  static const Color lightFill = Color(0xC2FAF6F0);
-
   @override
   Widget build(BuildContext context) {
     final colors = context.licoColors;
     final radius = BorderRadius.circular(LicoRadius.floating);
     Widget card = DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.isDark ? darkFill : lightFill,
+        color: colors.isDark ? darkFill : colors.surfaceRaised,
         borderRadius: radius,
         border: Border.all(
           color: colors.isDark
@@ -71,6 +68,7 @@ class LicoGlassDialog extends StatelessWidget {
     card = ClipRRect(
       borderRadius: radius,
       child: BackdropFilter(
+        enabled: colors.isDark,
         filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: card,
       ),

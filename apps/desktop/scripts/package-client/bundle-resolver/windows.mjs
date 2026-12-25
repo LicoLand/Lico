@@ -15,7 +15,7 @@ export function findWindowsBundleSource(options) {
     path.join(buildRoot, "windows", "runner", modeDir),
   ];
   const bundleDir = candidates.find((item) =>
-    existsSync(path.join(item, "licoup.exe")),
+    existsSync(path.join(item, "lico.exe")),
   );
   if (!bundleDir) packageFailure("windows_bundle_missing");
   return bundleDir;
@@ -29,6 +29,6 @@ export function windowsBundleLayout(root) {
     portableDataDir: path.join(root, "portable-data"),
     moduleResourceDir: path.join(root, "modules"),
     pluginResourceDir: path.join(root, "resources"),
-    flutterExecutable: path.join(root, "licoup.exe"),
+    flutterExecutable: path.join(root, "lico.exe"),
   });
 }

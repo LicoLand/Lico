@@ -5,8 +5,10 @@ import 'package:licoup/src/application/controller/client_appearance_commands.dar
 import 'package:licoup/src/application/controller/client_functional_status_commands.dart';
 import 'package:licoup/src/application/controller/client_locale_commands.dart';
 import 'package:licoup/src/application/controller/client_lifecycle_coordinator.dart';
+import 'package:licoup/src/contracts/presentation/loading_effect_preference.dart';
 import 'package:licoup/src/contracts/presentation/presentation_preferences.dart';
 import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
+import 'package:licoup/src/contracts/presentation/wallpaper_preference.dart';
 
 import 'package:licoup/src/application/controller/client_maintenance_facade.dart';
 import 'package:licoup/src/application/controller/client_navigation_facade.dart';
@@ -103,6 +105,11 @@ mixin ClientLifecycleFacade
       action: loadPresentationMountPlan,
     ),
     ClientBootstrapStep(
+      id: 'client_appearance_files',
+      requiredForStartup: false,
+      action: _followAppearanceFiles,
+    ),
+    ClientBootstrapStep(
       id: 'client_target_order',
       requiredForStartup: false,
       action: targetController.loadTabOrder,
@@ -194,6 +201,9 @@ mixin ClientLifecycleFacade
       portableData,
     );
     applyAppearancePresetCatalog(catalog);
+    // Listed before the preferences are adopted, so a stored imported wallpaper
+    // resolves on the first frame that knows about it.
+    await loadWallpapers();
     // Installed language resources render the interface strings. A first launch
     // has none, and the compiled baseline renders instead.
     await loadInstalledLocaleResources();
@@ -249,7 +259,10 @@ mixin ClientLifecycleFacade
       presentation?.reduceMotion ?? ReduceMotionPreference.system,
     );
     appearancePreferenceOwner.replaceLoadingEffect(
-      presentation?.loadingEffectId ?? 'spinner',
+      presentation?.loadingEffectId ?? LoadingEffectIds.theme,
+    );
+    appearancePreferenceOwner.replaceWallpaper(
+      presentation?.wallpaperId ?? WallpaperIds.theme,
     );
     // The stored resource requests reach the owner as the user made them. No
     // availability answer is adopted here: the package owner reports that
@@ -257,6 +270,10 @@ mixin ClientLifecycleFacade
     appearancePreferenceOwner.adoptResourceSelections(
       presentation?.resourceSelections ?? const {},
     );
+  }
+
+  Future<void> _followAppearanceFiles() async {
+    if (!mobileClientRuntimePlatform) await appearanceFileSync.start();
   }
 
   Future<void> _initializeClientSkillPreferences() =>
@@ -289,11 +306,11 @@ mixin ClientLifecycleFacade
     if (lastError.isEmpty) {
       setLocalizedStatusMessage(
         appearancePresetLoadErrors.isEmpty
-            ? 'LicoUp client 已就绪。'
-            : 'LicoUp client 已就绪，部分外观预设配置无效。',
+            ? 'Lico client 已就绪。'
+            : 'Lico client 已就绪，部分外观预设配置无效。',
         appearancePresetLoadErrors.isEmpty
-            ? 'LicoUp client is ready.'
-            : 'LicoUp client is ready, but some appearance preset configurations are invalid.',
+            ? 'Lico client is ready.'
+            : 'Lico client is ready, but some appearance preset configurations are invalid.',
         displayChinese: appearancePresetLoadErrors.isEmpty
             ? '客户端已就绪。'
             : '客户端已就绪，但部分外观预设配置无效。',

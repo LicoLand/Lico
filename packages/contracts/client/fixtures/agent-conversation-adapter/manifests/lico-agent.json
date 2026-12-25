@@ -14,7 +14,7 @@
       "source": "unverified",
       "reason": "no_verified_vendor_bound"
     },
-    "interfaceName": "LicoUp-owned Lico Agent RPC stdio interface",
+    "interfaceName": "Lico-owned Lico Agent RPC stdio interface",
     "assessedVersion": "version reported by fixed Lico Agent probe",
     "versionProbe": "fixed --help probe",
     "capabilityProbe": "RPC get_state and prompt handshake",
@@ -24,7 +24,7 @@
     "historyMethod": "parent-owned exact session transcript read",
     "cleanupMethod": "supervised process termination and parent-owned session removal",
     "officialReferences": [
-      "https://github.com/LicoLand/LicoUp/blob/main/docs/protocols/lico-agent.md"
+      "https://github.com/LicoLand/Lico/blob/release/docs/protocols/lico-agent.md"
     ]
   },
   "transport": {

@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 /// Crisp quarter-ring crescent spinner: a 90-degree arc with rounded caps
-/// rotating once every 750ms. The ticker is driven through [TickerMode], so
+/// rotating once every 750ms over a faint full track. The ticker is driven through [TickerMode], so
 /// reduced motion renders the static crescent without scheduling frames.
 class LicoQuarterRingSpinner extends StatefulWidget {
   const LicoQuarterRingSpinner({
@@ -98,6 +98,16 @@ class _QuarterRingPainter extends CustomPainter {
       inset,
       size.width - strokeWidth,
       size.height - strokeWidth,
+    );
+    canvas.drawArc(
+      rect,
+      0,
+      math.pi * 2,
+      false,
+      Paint()
+        ..color = color.withValues(alpha: color.a * 0.16)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth,
     );
     final determinate = value != null;
     final sweep = determinate

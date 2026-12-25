@@ -179,7 +179,7 @@ void main() {
     expect(controller.canApplyUpdate, isFalse);
     expect(
       controller.sourceAddress,
-      'https://github.com/LicoLand/LicoUp/releases/tag/v1.1.0',
+      'https://github.com/LicoLand/Lico/releases/tag/v1.1.0',
     );
 
     await controller.downloadGithub();
@@ -641,7 +641,7 @@ final class _FakeClientUpdateGateway implements ClientUpdateGateway {
     artifactReceiptId: 'sha256:receipt',
     manifestSha256: 'sha256:manifest',
     targetId: 'test-target',
-    githubReleaseUrl: 'https://github.com/LicoLand/LicoUp/releases/tag/v1.1.0',
+    githubReleaseUrl: 'https://github.com/LicoLand/Lico/releases/tag/v1.1.0',
     admission: admission,
   );
 

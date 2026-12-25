@@ -1,5 +1,6 @@
 import 'package:licoup/src/contracts/client_update_models.dart';
 import 'package:licoup/src/contracts/presentation/layout_selection_status.dart';
+import 'package:licoup/src/contracts/presentation/wallpaper_preference.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings_base.dart';
 
 extension LicoStringsLabels on LicoStrings {
@@ -247,7 +248,7 @@ extension LicoStringsLabels on LicoStrings {
       'Client logs' => '客户端日志',
       'Conversation archive' => '对话归档',
       'Error' => '错误',
-      'LicoUp client' => '客户端',
+      'Lico client' => '客户端',
       'Devices' => '网络联机',
       'Network' => '网络联机',
       'Project archive' => '项目归档',
@@ -1038,6 +1039,21 @@ extension LicoStringsLabels on LicoStrings {
   String get conversationPermissionAllowAndRememberAction =>
       isChinese ? '允许并加入白名单' : 'Allow and remember';
   String get conversationPermissionDenyAction => isChinese ? '拒绝' : 'Deny';
+  String get nativeApprovalWaiting =>
+      isChinese ? '等待审批' : 'Waiting for approval';
+  String nativeApprovalRequest(String agent, String summary) =>
+      switch ((isChinese, summary.isEmpty)) {
+        (true, true) => '$agent 请求权限',
+        (true, false) => '$agent 请求：$summary',
+        (false, true) => '$agent requests permission',
+        (false, false) => '$agent requests: $summary',
+      };
+  String nativeApprovalTools(List<String> tools) =>
+      isChinese ? '要用的工具：${tools.join('、')}' : 'Tools: ${tools.join(', ')}';
+  String get nativeApprovalAllowOnceAction => isChinese ? '允许一次' : 'Allow once';
+  String nativeApprovalNotDelivered(String code) => isChinese
+      ? '审批未送达（$code），请重试。'
+      : 'The decision was not delivered ($code). Try again.';
 
   String get llmGatewayStart => isChinese ? '启动' : 'Start';
   String get llmGatewayStarting => isChinese ? '启动中…' : 'Starting…';
@@ -1065,7 +1081,94 @@ extension LicoStringsLabels on LicoStrings {
   String get reduceMotionTitle => isChinese ? '减少动态效果' : 'Reduce motion';
   String get reduceMotionOn => isChinese ? '开启' : 'On';
   String get reduceMotionOff => isChinese ? '关闭' : 'Off';
-  String get appearancePreset => isChinese ? '主题配色' : 'Theme colors';
+  String get appearancePreset => isChinese ? '主题风格' : 'Theme style';
+
+  String get wallpaper => isChinese ? '壁纸' : 'Wallpaper';
+
+  String get wallpaperFollowsTheme => isChinese ? '随主题' : 'Match theme';
+
+  String get wallpaperColor => isChinese ? '纯色' : 'Solid color';
+
+  String get wallpaperCustom => isChinese ? '自定义' : 'Custom';
+
+  String get wallpaperColorOfTheme => isChinese ? '主题底色' : 'Theme color';
+
+  String get wallpaperPalette => isChinese ? '调色盘' : 'Palette';
+
+  String wallpaperColorName(String preset) => switch (preset) {
+    'oat' => isChinese ? '燕麦' : 'Oat',
+    'apricot' => isChinese ? '杏色' : 'Apricot',
+    'rose' => isChinese ? '豆沙' : 'Rose',
+    'taro' => isChinese ? '香芋' : 'Taro',
+    'mist' => isChinese ? '雾蓝' : 'Mist',
+    'sage' => isChinese ? '鼠尾草' : 'Sage',
+    'stone' => isChinese ? '浅灰' : 'Stone',
+    'slate' => isChinese ? '青灰' : 'Slate',
+    _ => preset,
+  };
+
+  String wallpaperColorHint({required bool darker}) => isChinese
+      ? '什么颜色都可以选，影响看字时会自动调${darker ? '深' : '浅'}一点。'
+      : 'Any color works. One that would make text hard to read is shown '
+            '${darker ? 'darker' : 'lighter'}.';
+
+  String wallpaperColorAdjusted(String hex, {required bool darker}) => isChinese
+      ? '为了让文字看得清，实际显示为${darker ? '更深' : '更浅'}的 $hex。'
+      : 'Shown ${darker ? 'darker' : 'lighter'}, as $hex, so text stays '
+            'readable.';
+
+  String get colorPickerShade => isChinese ? '浓淡与明暗' : 'Shade';
+
+  String get colorPickerHue => isChinese ? '色相' : 'Hue';
+
+  String get colorPickerHex => isChinese ? '色值' : 'Hex';
+
+  String get wallpaperImport => isChinese ? '导入…' : 'Import…';
+
+  String wallpaperImporting(int? percent) =>
+      '${isChinese ? '正在导入' : 'Importing'}'
+      '${percent == null ? '…' : ' $percent%'}';
+
+  String get wallpaperRemove => isChinese ? '移除这张壁纸' : 'Remove this wallpaper';
+
+  String get wallpaperRemoveAction => isChinese ? '移除' : 'Remove';
+
+  String wallpaperRemoveConfirmation(String name) => isChinese
+      ? '会删除 Lico 里“$name”的副本，不影响你原来的文件。'
+      : 'This deletes the copy of “$name” kept in Lico. '
+            'Your original file is not touched.';
+
+  String wallpaperImportHint({required bool video}) =>
+      switch ((isChinese, video)) {
+        (true, true) =>
+          '可以导入图片或视频，视频会静音循环播放。Lico 在本机另存一份，'
+              '又大又长的视频会先转成轻快的版本。',
+        (true, false) => '可以导入图片，文件会在本机复制一份。',
+        (false, true) =>
+          'Import a picture or a video; videos loop silently. Lico keeps its '
+              'own copy, and makes a lighter one of a large video first.',
+        (false, false) => 'Import a picture. A copy is kept on this device.',
+      };
+
+  String wallpaperImportFailure(WallpaperImportFailure failure) =>
+      switch (failure) {
+        WallpaperImportFailure.unsupported =>
+          isChinese
+              ? '这个文件不是可用的图片或视频'
+              : 'This file is not a picture or video Lico can show',
+        WallpaperImportFailure.tooLarge =>
+          isChinese
+              ? '文件太大：图片最多 64 MB，视频最多 2 GB'
+              : 'Too large: pictures up to 64 MB, videos up to 2 GB',
+        WallpaperImportFailure.unreadable =>
+          isChinese
+              ? '没能导入这个文件，请重试'
+              : 'This file could not be imported. Try again',
+      };
+
+  String get loadingAnimation => isChinese ? '加载动画' : 'Loading animation';
+
+  String get loadingAnimationFollowsTheme => isChinese ? '随主题' : 'Match theme';
   String get layoutProfile => isChinese ? '界面布局' : 'Interface Layout';
   String get layoutProfileDescription => isChinese
       ? '选择整套组件风格、页面排布与交互外观。'
@@ -1092,17 +1195,46 @@ extension LicoStringsLabels on LicoStrings {
 
   String get appearancePresetDirectory =>
       isChinese ? '主题目录' : 'Theme directory';
-  String invalidPresetConfigs(int count) =>
-      isChinese ? '$count 个主题配置无效' : '$count invalid theme configurations';
-  String get portableData =>
-      isChinese ? 'LicoUp 数据目录' : 'LicoUp Data Directory';
+  String appearanceFileProblems(int count) => isChinese
+      ? '外观文件里有 $count 处没有生效，仍按原来的显示。原因写在 appearance-variables.json。'
+      : '$count changes in the appearance files could not be used, so nothing '
+            'moved there. appearance-variables.json says why.';
+
+  String get appearanceForAgents =>
+      isChinese ? '交给 Agent 调整' : 'Let an Agent do it';
+
+  String get appearanceForAgentsHint => isChinese
+      ? '这里的每一项都存在文件里，保存就生效。复制说明发给任意 Agent，再说你想要的样子。'
+      : 'Everything here lives in files and changes as soon as one is saved. '
+            'Copy the brief to any Agent and say what you would like.';
+
+  String get appearanceAgentBriefCopy => isChinese ? '复制说明' : 'Copy brief';
+
+  String get appearanceAgentBriefCopied => isChinese ? '说明已复制' : 'Brief copied';
+
+  String appearanceAgentBrief(String folder) => isChinese
+      ? '请帮我调整 Lico 的界面外观。能改什么、可用的取值和当前值都写在 '
+            '"$folder/appearance-variables.json"。先读它，再按里面的说明修改同一文件夹的 '
+            'appearance-preferences.json，或在 appearance-presets 里添加主题文件。'
+            '保存后立即生效；改完重新读一次说明文件，"problems" 会列出没有生效的地方。\n'
+            '我想要的效果：'
+      : 'Please adjust how Lico looks. What can change, the values it takes '
+            'and what is in use now are listed in '
+            '"$folder/appearance-variables.json". Read it first, then edit '
+            'appearance-preferences.json in the same folder or add a theme '
+            'file to appearance-presets, as it describes. A saved file applies '
+            'at once; read the description again afterwards, because '
+            '"problems" lists anything that could not be used.\n'
+            'What I would like: ';
+  String get portableData => isChinese ? 'Lico 数据目录' : 'Lico Data Directory';
   String dataHomeSource(String source) => switch (source) {
+    'launchArgument' => isChinese ? '由 --data-home 指定' : 'Set by --data-home',
     'explicitEnvironment' =>
-      isChinese ? '由 LICOUP_HOME 环境变量指定' : 'Set by LICOUP_HOME',
+      isChinese ? '由 LICO_HOME 环境变量指定' : 'Set by LICO_HOME',
     'legacyEnvironment' =>
       isChinese
-          ? '由已发布的 LICOUP_PORTABLE_DIR 别名指定'
-          : 'Set by the published LICOUP_PORTABLE_DIR alias',
+          ? '由 LICO_PORTABLE_DIR 别名指定'
+          : 'Set by the LICO_PORTABLE_DIR alias',
     'saved' => isChinese ? '已保存的位置' : 'Saved location',
     'mobileSandbox' => isChinese ? '应用沙盒' : 'Application sandbox',
     'testOverride' => isChinese ? '测试目录' : 'Test directory',
@@ -1111,21 +1243,21 @@ extension LicoStringsLabels on LicoStrings {
   String get moveDataHome => isChinese ? '移动数据目录' : 'Move data folder';
   String get moveDataHomeDescription => isChinese
       ? '选择新位置后，客户端会先停止写入，再复制应用数据。原目录会保留。'
-      : 'Choose a destination. LicoUp will stop its writers before copying. The original folder stays in place.';
+      : 'Choose a destination. Lico will stop its writers before copying. The original folder stays in place.';
   String get dataHomeMoveRequiresSavedSelection => isChinese
-      ? '环境变量指定的位置和移动设备沙盒由其各自的设置管理，不能在此移动。'
-      : 'Environment-selected locations and mobile sandbox data are managed by their respective settings.';
+      ? '启动时指定的位置和移动设备沙盒不能在此移动。'
+      : 'Locations selected at launch and mobile sandbox data cannot be moved here.';
   String get chooseDataHomeDestination =>
       isChinese ? '选择目标文件夹' : 'Choose destination folder';
   String get confirmDataHomeMove =>
-      isChinese ? '移动 LicoUp 数据？' : 'Move LicoUp data?';
+      isChinese ? '移动 Lico 数据？' : 'Move Lico data?';
   String dataHomeMoveConfirmation(String folder) => isChinese
-      ? '将在“$folder”中创建 LicoUp 文件夹并复制当前数据。迁移成功后，客户端会继续使用新位置，原目录仍会保留。'
-      : 'LicoUp will create a LicoUp folder inside “$folder”, copy the current data, and continue from the new location. The original folder will remain.';
+      ? '将在“$folder”中创建数据文件夹并复制当前数据。迁移成功后，客户端会继续使用新位置，原目录仍会保留。'
+      : 'Lico will create a data folder inside “$folder”, copy the current data, and continue from the new location. The original folder will remain.';
   String get move => isChinese ? '移动' : 'Move';
   String get dismiss => isChinese ? '关闭' : 'Dismiss';
   String get dataHomeMoveTitle =>
-      isChinese ? '正在移动 LicoUp 数据' : 'Moving LicoUp data';
+      isChinese ? '正在移动 Lico 数据' : 'Moving Lico data';
   String get dataHomeMoveSourcePreserved => isChinese
       ? '原目录会保留，直到你明确选择清理。'
       : 'The original folder stays in place until you choose to remove it.';
@@ -1136,29 +1268,29 @@ extension LicoStringsLabels on LicoStrings {
   String get confirmPreviousDataHomeCleanup =>
       isChinese ? '清理原数据目录？' : 'Move the original data folder to Trash?';
   String dataHomeCleanupConfirmation(String path) => isChinese
-      ? '“$path”将被移到系统废纸篓。当前 LicoUp 数据目录不会更改。'
-      : '“$path” will be moved to the system Trash. Your current LicoUp data folder will not change.';
+      ? '“$path”将被移到系统废纸篓。当前 Lico 数据目录不会更改。'
+      : '“$path” will be moved to the system Trash. Your current Lico data folder will not change.';
   String get cleaningPreviousDataHome =>
       isChinese ? '正在清理原数据目录' : 'Cleaning the original data folder';
   String get dataHomeRecoveryTitle =>
       isChinese ? '找不到已保存的数据目录' : 'Saved data folder not found';
   String get dataHomeRecoveryDescription => isChinese
-      ? 'LicoUp 不会创建空目录替代原数据。请重新连接原位置并重试，或选择一个已有的 LicoUp 数据目录。'
-      : 'LicoUp will not replace your data with an empty folder. Reconnect the saved location and retry, or choose an existing LicoUp data folder.';
+      ? 'Lico 不会创建空目录替代原数据。请重新连接原位置并重试，或选择一个已有的 Lico 数据目录。'
+      : 'Lico will not replace your data with an empty folder. Reconnect the saved location and retry, or choose an existing Lico data folder.';
   String get chooseExistingDataHome =>
       isChinese ? '选择已有数据目录' : 'Choose existing data folder';
   String get confirmDataHomeRecovery =>
       isChinese ? '使用此数据目录？' : 'Use this data folder?';
   String get dataHomeRecoveryConfirmation => isChinese
-      ? '此现有目录将成为 LicoUp 的数据位置。请确认它包含你要继续使用的数据。'
-      : 'This existing folder will become LicoUp’s data location. Confirm that it contains the data you want to use.';
+      ? '此现有目录将成为 Lico 的数据位置。请确认它包含你要继续使用的数据。'
+      : 'This existing folder will become Lico’s data location. Confirm that it contains the data you want to use.';
   String dataHomeRecoveryFailed(String _) => isChinese
-      ? '恢复失败，已保存的数据位置仍不可用，LicoUp 没有创建空目录。请重试或选择包含数据的现有目录。'
-      : 'Recovery failed. The saved location is still unavailable, and LicoUp did not create an empty folder. Retry or choose an existing folder that contains your data.';
+      ? '恢复失败，已保存的数据位置仍不可用，Lico 没有创建空目录。请重试或选择包含数据的现有目录。'
+      : 'Recovery failed. The saved location is still unavailable, and Lico did not create an empty folder. Retry or choose an existing folder that contains your data.';
   String get useThisFolder => isChinese ? '使用此文件夹' : 'Use this folder';
   String dataHomeOperationTitle(String operation) => switch (operation) {
     'cleanup' => cleaningPreviousDataHome,
-    'recovery' => isChinese ? '正在恢复 LicoUp 数据' : 'Recovering LicoUp data',
+    'recovery' => isChinese ? '正在恢复 Lico 数据' : 'Recovering Lico data',
     _ => dataHomeMoveTitle,
   };
   String dataHomeMovePhase(String phase) => switch (phase) {
@@ -1171,8 +1303,8 @@ extension LicoStringsLabels on LicoStrings {
     'stopping-gateway' => isChinese ? '正在停止网关…' : 'Stopping the Gateway…',
     'waiting-for-native-access' =>
       isChinese
-          ? '正在等待其他 LicoUp 进程释放数据目录…'
-          : 'Waiting for other LicoUp processes to release the data root…',
+          ? '正在等待其他 Lico 进程释放数据目录…'
+          : 'Waiting for other Lico processes to release the data root…',
     'copying-data' => isChinese ? '正在复制应用数据…' : 'Copying application data…',
     'publishing-data' =>
       isChinese ? '正在完成新目录…' : 'Finalizing the copied folder…',
@@ -1215,8 +1347,8 @@ extension LicoStringsLabels on LicoStrings {
           : 'The original folder could not be moved to Trash. The active data folder is unchanged, and the original remains available to retry later.',
     'data_home_previous_root_marker_cleanup_failed' =>
       isChinese
-          ? '原目录已移到废纸篓，但 LicoUp 未能清除保存的清理记录。当前数据位置未更改。'
-          : 'The original folder was moved to Trash, but LicoUp could not clear its saved cleanup record. The active data folder is unchanged.',
+          ? '原目录已移到废纸篓，但 Lico 未能清除保存的清理记录。当前数据位置未更改。'
+          : 'The original folder was moved to Trash, but Lico could not clear its saved cleanup record. The active data folder is unchanged.',
     _ when operation == 'cleanup' =>
       isChinese
           ? '清理未完成，当前数据位置未更改，原目录仍保留。请稍后重试。'
@@ -1237,7 +1369,7 @@ extension LicoStringsLabels on LicoStrings {
       : 'Export recent client runtime logs for diagnostics and support.';
   String get exportingLogs => isChinese ? '正在导出日志...' : 'Exporting logs...';
   String get conversationArchiveRoot =>
-      isChinese ? 'LicoUp 备份目录' : 'LicoUp Backup Directory';
+      isChinese ? 'Lico 备份目录' : 'Lico Backup Directory';
   String get snapshotRootPath => isChinese ? '快照根路径' : 'Snapshot Root Path';
   String get save => isChinese ? '保存' : 'Save';
   String get recommendedPlugins => isChinese ? '推荐插件' : 'Recommended Plugins';
@@ -1361,8 +1493,8 @@ extension LicoStringsLabels on LicoStrings {
       ? '此配对码只会展示一次。重新生成会清除当前码并创建全新的配对码。'
       : 'This pairing code is shown once. Regenerating clears it and creates a new code.';
   String get scanPairingPrompt => isChinese
-      ? '点击右上角扫描按钮，扫描 Mac 上的 LicoUp 配对二维码。'
-      : 'Tap the scan button in the top-right corner to scan the LicoUp pairing QR code on your Mac.';
+      ? '点击右上角扫描按钮，扫描 Mac 上的 Lico 配对二维码。'
+      : 'Tap the scan button in the top-right corner to scan the Lico pairing QR code on your Mac.';
   String get close => isChinese ? '关闭' : 'Close';
   String get scanQrToPairPhone =>
       isChinese ? '扫描此二维码完成手机配对' : 'Scan This QR Code To Pair Your Phone';
@@ -1537,14 +1669,14 @@ extension LicoStringsLabels on LicoStrings {
   String get terminalCommandUninstall =>
       isChinese ? '移除终端命令' : 'Remove terminal command';
   String get terminalCommandInstalled => isChinese
-      ? '已安装：licoup 指向本应用的内置二进制'
-      : 'Installed: licoup points at this app\'s bundled binary';
+      ? '已安装：lico 指向本应用的内置二进制'
+      : 'Installed: lico points at this app\'s bundled binary';
   String get terminalCommandStale => isChinese
       ? '链接已失效：指向一个不存在的位置'
       : 'Link is stale: it points at a missing location';
   String get terminalCommandNotInstalled => isChinese
-      ? '未安装：将 licoup 链接到 /usr/local/bin 以便在终端中使用'
-      : 'Not installed: link licoup into /usr/local/bin for terminal use';
+      ? '未安装：将 lico 链接到 /usr/local/bin 以便在终端中使用'
+      : 'Not installed: link lico into /usr/local/bin for terminal use';
   String terminalCommandOccupied(String occupiedPath) => isChinese
       ? '目标位置已被占用：$occupiedPath。不会更改现有文件。'
       : 'Destination is occupied: $occupiedPath. The existing file is left unchanged.';
@@ -1599,7 +1731,7 @@ extension LicoStringsLabels on LicoStrings {
 
   // Three-column Dashboard style: navigation rail, list filters and group
   // members panel.
-  String get layoutColumns => isChinese ? '栏位' : 'Columns';
+  String get layoutPanelStyle => isChinese ? '面板样式' : 'Panel style';
   String get viewMyProfile => isChinese ? '查看我的资料' : 'View my profile';
   String get conversationFilters => isChinese ? '筛选会话' : 'Filter conversations';
   String get conversationFilterAll => isChinese ? '全部' : 'All';

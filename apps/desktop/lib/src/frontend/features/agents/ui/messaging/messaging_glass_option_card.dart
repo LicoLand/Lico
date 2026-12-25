@@ -105,7 +105,11 @@ class MessagingGlassMenuItem extends StatelessWidget {
                   const SizedBox(width: 8),
                   trailing!,
                 ] else if (selected)
-                  Icon(Icons.check_rounded, size: 15, color: colors.accent),
+                  Icon(
+                    Icons.check_rounded,
+                    size: 15,
+                    color: colors.selectionInk,
+                  ),
               ],
             ),
           ),

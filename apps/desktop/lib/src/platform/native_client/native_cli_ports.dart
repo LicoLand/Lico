@@ -39,6 +39,28 @@ abstract interface class NativeCliProcessContext {
   });
 }
 
+abstract interface class NativeCliLaunchRoot {
+  Future<String?> launchDataHome();
+}
+
+extension NativeCliLaunch on NativeCliProcessContext {
+  Future<List<String>> launchArguments(
+    List<String> command, {
+    bool mutateLocator = false,
+  }) async {
+    final context = this;
+    final home = !mutateLocator && context is NativeCliLaunchRoot
+        ? await (context as NativeCliLaunchRoot).launchDataHome()
+        : null;
+    return [
+      if (home != null) ...['--data-home', home],
+      '--owner-pid',
+      '$pid',
+      ...command,
+    ];
+  }
+}
+
 /// Environment required by the dedicated process that changes the boot
 /// locator. It deliberately omits the selected data root so recovery can run
 /// while that root is unavailable.
@@ -94,8 +116,8 @@ class LicoClientRpcException implements Exception {
   @override
   String toString() {
     if (authorizationRequired) {
-      return 'licoup authorization is required.';
+      return 'lico authorization is required.';
     }
-    return 'licoup RPC request failed (code: $code).';
+    return 'lico RPC request failed (code: $code).';
   }
 }

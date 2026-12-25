@@ -696,7 +696,7 @@ class _ComposerRuntimeSelectorPanelState
                       filled: true,
                       fillColor: colors.isDark
                           ? Colors.white.withValues(alpha: 0.06)
-                          : Colors.black.withValues(alpha: 0.05),
+                          : colors.surfaceLow,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide.none,
@@ -860,14 +860,16 @@ class _DiscreteEffortSlider extends StatelessWidget {
                 selectedIndex: selectedIndex,
                 trackColor: colors.isDark
                     ? Colors.white.withValues(alpha: 0.12)
-                    : Colors.black.withValues(alpha: 0.10),
+                    : colors.lineStrong.withValues(alpha: 0.45),
                 fillColor: colors.isDark
                     ? Colors.white.withValues(alpha: 0.75)
-                    : const Color(0xFF1F1D1A).withValues(alpha: 0.72),
+                    : colors.primary,
                 dotColor: colors.isDark
                     ? Colors.white.withValues(alpha: 0.45)
-                    : Colors.black.withValues(alpha: 0.28),
-                activeDotColor: colors.isDark ? Colors.white : Colors.black,
+                    : colors.lineStrong,
+                activeDotColor: colors.isDark
+                    ? Colors.white
+                    : colors.selectionInk,
               ),
             ),
           ),
@@ -957,7 +959,7 @@ class _RuntimeSelectorOptionRow extends StatelessWidget {
       color: selected
           ? (colors.isDark
                 ? Colors.white.withAlpha(10)
-                : Colors.black.withAlpha(8))
+                : colors.selectedSurface)
           : Colors.transparent,
       child: InkWell(
         onTap: onTap,
@@ -985,7 +987,7 @@ class _RuntimeSelectorOptionRow extends StatelessWidget {
               ),
               if (selected) ...[
                 const SizedBox(width: 6),
-                Icon(Icons.check_rounded, size: 15, color: colors.accent),
+                Icon(Icons.check_rounded, size: 15, color: colors.selectionInk),
               ],
             ],
           ),
@@ -1199,7 +1201,7 @@ class _PermissionModeOptionRow extends StatelessWidget {
       color: selected
           ? (colors.isDark
                 ? Colors.white.withAlpha(10)
-                : Colors.black.withAlpha(8))
+                : colors.selectedSurface)
           : Colors.transparent,
       child: InkWell(
         onTap: onTap,
@@ -1252,7 +1254,7 @@ class _PermissionModeOptionRow extends StatelessWidget {
                   child: Icon(
                     Icons.check_rounded,
                     size: 15,
-                    color: colors.accent,
+                    color: colors.selectionInk,
                   ),
                 ),
               ],
@@ -1333,7 +1335,7 @@ class _LicoProfileChip extends StatelessWidget {
           color: selected
               ? (colors.isDark
                     ? Colors.white.withAlpha(22)
-                    : Colors.black.withAlpha(14))
+                    : colors.selectedSurface)
               : Colors.transparent,
         ),
         child: Text(
@@ -1554,7 +1556,7 @@ class _FusionModeToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.licoColors;
-    final accent = active ? colors.accent : colors.textMuted;
+    final accent = active ? colors.selectionInk : colors.textMuted;
     return InkWell(
       onTap: onToggle,
       borderRadius: BorderRadius.circular(13),
@@ -1563,7 +1565,7 @@ class _FusionModeToggle extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(13),
           color: active
-              ? colors.accent.withValues(alpha: 0.16)
+              ? colors.selectionInk.withValues(alpha: 0.16)
               : colors.textMuted.withValues(alpha: 0.08),
           border: Border.all(
             color: accent.withValues(alpha: active ? 0.55 : 0.3),

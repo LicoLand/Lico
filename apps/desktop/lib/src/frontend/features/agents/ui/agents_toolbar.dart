@@ -45,7 +45,7 @@ class AgentsToolbar extends StatelessWidget {
                       height: 16,
                       child: LicoLoadingIndicator(
                         strokeWidth: 2,
-                        color: colors.accent,
+                        color: colors.selectionInk,
                       ),
                     )
                   : const Icon(Icons.refresh, size: 18),

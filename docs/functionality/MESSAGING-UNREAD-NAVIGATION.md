@@ -17,7 +17,7 @@ a conversation counts as read.
 - **Contact**: one row in the messaging list that represents an agent product
   (merged targets share one row). Canonical group rows are conversations, not
   contacts; they keep their own single-conversation behavior.
-- **Engaged**: the user has sent a message from LicoUp to this exact Agent
+- **Engaged**: the user has sent a message from Lico to this exact Agent
   session, group or persona. Discovering, previewing, restoring or opening
   history does not engage it. A different session with the same Agent is
   independent, even when an external CLI or IDE keeps adding messages.

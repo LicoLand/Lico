@@ -18,10 +18,12 @@ import 'package:licoup/src/frontend/shared/ui/agent_brand_icon.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_status_dot.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/presentation/conversation/prism_room_runs_providers.dart';
 import 'package:licoup/src/presentation/conversation/prism_tree_providers.dart';
 
+import 'prism_approvals.dart';
 import 'room_blackboard.dart';
 
 class DynamicRoomWorkcard extends StatefulWidget {
@@ -52,6 +54,8 @@ class _DynamicRoomWorkcardState extends State<DynamicRoomWorkcard> {
   /// Trailing action-menu gutter reserved beside agent message bubbles in
   /// [MessagingParticipantFlow] (`6px` gap + `28px` [ConversationExecutionMenu]).
   static const double _agentBubbleTrailingGutter = 34;
+
+  static const _bandPadding = EdgeInsets.fromLTRB(16, 0, 16, 14);
 
   late bool _expanded = widget.initiallyExpanded;
   bool _hovered = false;
@@ -197,7 +201,7 @@ class _DynamicRoomWorkcardState extends State<DynamicRoomWorkcard> {
       ),
       RoomWorkStatus.running when liveRun?.isVerifying == true => (
         strings.dynamicRoomVerifying,
-        colors.accent,
+        colors.selectionInk,
         null,
       ),
       RoomWorkStatus.running when liveRun?.isQueued == true => (
@@ -210,7 +214,7 @@ class _DynamicRoomWorkcardState extends State<DynamicRoomWorkcard> {
         colors.warning,
         null,
       ),
-      RoomWorkStatus.running => (message.cardTitle, colors.accent, null),
+      RoomWorkStatus.running => (message.cardTitle, colors.selectionInk, null),
       RoomWorkStatus.completed => (
         message.cardTitle,
         colors.success,
@@ -249,7 +253,8 @@ class _DynamicRoomWorkcardState extends State<DynamicRoomWorkcard> {
           prettyRuntime.modelLabel.toLowerCase(),
         );
     final effort = prettyRuntime.effortLabel;
-    final summary = activeRun == null
+    // A waiting request says what it is about on its own line.
+    final summary = activeRun == null || activeRun.pendingApprovals.isNotEmpty
         ? ''
         : _liveProgressSummary(activeRun, strings);
     final showSubtitle =
@@ -283,7 +288,7 @@ class _DynamicRoomWorkcardState extends State<DynamicRoomWorkcard> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (icon == null)
-                  _WorkPulse(color: tone)
+                  LicoStatusDot(color: tone, size: 7, pulsing: true)
                 else
                   Icon(icon, color: tone, size: 13),
                 const SizedBox(width: 4),
@@ -406,7 +411,31 @@ class _DynamicRoomWorkcardState extends State<DynamicRoomWorkcard> {
             type: MaterialType.transparency,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [header, details],
+              children: [
+                header,
+                if (activeRun != null &&
+                    !activeRun.cancelRequested &&
+                    activeRun.pendingApprovals.isNotEmpty)
+                  Padding(
+                    padding: _bandPadding,
+                    child: PrismRunApprovals(
+                      conversationId: conversationId,
+                      run: activeRun,
+                    ),
+                  ),
+                if (liveRun != null &&
+                    liveRun.approvalDecisions.any((item) => item.delegated))
+                  Padding(
+                    padding: _bandPadding,
+                    child: PrismDecisionTrail(
+                      run: liveRun,
+                      onStop: activeRun == null || !liveRun.canCancel
+                          ? null
+                          : () => _cancel(conversationId, runId),
+                    ),
+                  ),
+                details,
+              ],
             ),
           ),
         ),
@@ -423,6 +452,16 @@ class _DynamicRoomWorkcardState extends State<DynamicRoomWorkcard> {
           child: SizedBox(width: double.infinity, child: card),
         );
       },
+    );
+  }
+
+  void _cancel(String conversationId, String runId) {
+    final container = _maybeContainer(context);
+    if (container == null) return;
+    unawaited(
+      container
+          .read(prismRoomRunsProvider(conversationId).notifier)
+          .cancelRun(runId),
     );
   }
 
@@ -447,15 +486,7 @@ class _DynamicRoomWorkcardState extends State<DynamicRoomWorkcard> {
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       onPressed: liveRun.canCancel
-          ? () {
-              final container = _maybeContainer(context);
-              if (container == null) return;
-              unawaited(
-                container
-                    .read(prismRoomRunsProvider(conversationId).notifier)
-                    .cancelRun(runId),
-              );
-            }
+          ? () => _cancel(conversationId, runId)
           : null,
       child: liveRun.cancelRequested
           ? LicoLoadingIndicator(
@@ -1256,7 +1287,7 @@ Color _coverageTone(String coverage, LicoThemeColors colors) =>
 
 Color _nodeStateTone(String state, LicoThemeColors colors) =>
     switch (state.trim().toLowerCase()) {
-      'running' => colors.accent,
+      'running' => colors.selectionInk,
       'completed' => colors.success,
       'failed' => colors.error,
       'cancelled' || 'interrupted' => colors.warning,
@@ -1654,7 +1685,7 @@ class _PrismPlaintextTranscriptSectionState
                               },
                               style: TextStyle(
                                 color: switch (record.kind) {
-                                  'user' => colors.accent,
+                                  'user' => colors.selectionInk,
                                   'assistant' => colors.success,
                                   _ => colors.textMuted,
                                 },
@@ -1755,45 +1786,4 @@ class _WorkcardScrollBoundaryHandoff extends StatelessWidget {
       ),
     );
   }
-}
-
-class _WorkPulse extends StatefulWidget {
-  const _WorkPulse({required this.color});
-  final Color color;
-  @override
-  State<_WorkPulse> createState() => _WorkPulseState();
-}
-
-class _WorkPulseState extends State<_WorkPulse>
-    with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-    vsync: this,
-    duration: LicoMotion.loopShort,
-    lowerBound: .35,
-    value: 1,
-  );
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (context.allowsAmbientMotion) {
-      if (!_controller.isAnimating) _controller.repeat(reverse: true);
-    } else {
-      _controller.stop();
-      _controller.value = 1;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: FadeTransition(
-      opacity: _controller,
-      child: Icon(Icons.circle, color: widget.color, size: 9),
-    ),
-  );
 }

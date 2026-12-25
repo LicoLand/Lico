@@ -16,16 +16,22 @@
 /// skipped.
 library;
 
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 
 import 'package:licoup/app.dart';
 import 'package:licoup/src/composition/client_app_composition.dart';
 
+import 'fixture_data.dart' show fixtureHome;
 import 'fixture_services.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final controller = buildFixtureController();
+  // The defines decide how each run starts, not what the last one left.
+  final stored = File('$fixtureHome/client-state/appearance-preferences.json');
+  if (stored.existsSync()) stored.deleteSync();
+  final controller = buildFixtureController(filed: true);
   runApp(
     LicoApp(
       compositionFactory: () => ClientAppComposition(

@@ -32,16 +32,9 @@ void main() {
 
     expect(
       decoration.color,
-      MessagingDesktopMetrics.conversationOverlayReadabilityVeilFill(
-        isDark: true,
-      ),
+      MessagingDesktopMetrics.conversationOverlayReadabilityVeilFill,
     );
-    expect(
-      decoration.color,
-      Colors.black.withAlpha(
-        MessagingDesktopMetrics.conversationOverlayReadabilityVeilDarkAlpha,
-      ),
-    );
+    expect(decoration.color, Colors.black.withAlpha(60));
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,20 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:presentation_contract/presentation_contract.dart';
 
+import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_display_names.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_approval_card.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/presentation/conversation/conversation_intent.dart';
 import 'package:licoup/src/presentation/conversation/conversation_projection.dart';
 
 /// Allow/Deny decisions for the local native permission requests an Agent
-/// parked in the visible conversation.
-final class NativeApprovalCard extends StatelessWidget {
-  const NativeApprovalCard({
+/// parked in the visible conversation: one card per request, above the
+/// composer.
+final class NativeApprovalCards extends StatelessWidget {
+  const NativeApprovalCards({
     super.key,
     required this.approvals,
     required this.intents,
     this.errorCode = '',
   });
+
+  static const double _gutter = 16;
 
   final List<NativeApprovalRequestProjection> approvals;
   final IntentSink<ConversationIntent> intents;
@@ -22,121 +28,84 @@ final class NativeApprovalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chinese = LicoStrings.of(context).isChinese;
-    final colors = context.licoColors;
-    return Card(
-      key: const Key('native-approval-card'),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.verified_user_outlined, color: colors.accent),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    chinese ? '等待审批' : 'Waiting for approval',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
+    final strings = LicoStrings.of(context);
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: strings.nativeApprovalWaiting,
+      child: ConstrainedBox(
+        key: const Key('native-approval-card'),
+        // Several long requests scroll here instead of covering the
+        // transcript, which stays reachable on both sides of the cards.
+        constraints: BoxConstraints(
+          maxWidth: LicoApprovalCard.maxWidth + _gutter * 2,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(_gutter, 4, _gutter, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (index, approval) in approvals.indexed)
+                Padding(
+                  padding: EdgeInsets.only(top: index == 0 ? 0 : 8),
+                  child: _card(strings, approval),
                 ),
-              ],
-            ),
-            for (final approval in approvals)
-              _ApprovalRow(
-                key: Key('native-approval-${approval.pendingOperationId}'),
-                approval: approval,
-                intents: intents,
-                chinese: chinese,
-              ),
-            if (errorCode.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  chinese
-                      ? '审批未送达（$errorCode），请重试。'
-                      : 'The decision was not delivered ($errorCode). '
-                            'Try again.',
-                  key: const Key('native-approval-error'),
-                  style: TextStyle(color: colors.error),
-                ),
-              ),
-          ],
+              if (errorCode.isNotEmpty) _failure(context, strings),
+            ],
+          ),
         ),
       ),
     );
   }
-}
 
-final class _ApprovalRow extends StatelessWidget {
-  const _ApprovalRow({
-    super.key,
-    required this.approval,
-    required this.intents,
-    required this.chinese,
-  });
+  Widget _card(LicoStrings strings, NativeApprovalRequestProjection approval) {
+    final id = approval.pendingOperationId;
+    VoidCallback? decide({required bool allow}) => approval.resolving
+        ? null
+        : () => intents.send(ResolveNativeApproval(id, allow: allow));
+    return LicoApprovalCard(
+      key: Key('native-approval-$id'),
+      message: strings.nativeApprovalRequest(
+        agentProductDisplayName(approval.agentId) ?? approval.agentId,
+        approval.summary,
+      ),
+      detail: approval.requestedTools.isEmpty
+          ? ''
+          : strings.nativeApprovalTools(approval.requestedTools),
+      busy: approval.resolving,
+      actions: [
+        LicoApprovalAction(
+          key: Key('native-approval-deny-$id'),
+          label: strings.conversationPermissionDenyAction,
+          kind: LicoApprovalActionKind.deny,
+          onPressed: decide(allow: false),
+        ),
+        LicoApprovalAction(
+          key: Key('native-approval-allow-$id'),
+          label: strings.nativeApprovalAllowOnceAction,
+          kind: LicoApprovalActionKind.primary,
+          onPressed: decide(allow: true),
+        ),
+      ],
+    );
+  }
 
-  final NativeApprovalRequestProjection approval;
-  final IntentSink<ConversationIntent> intents;
-  final bool chinese;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _failure(BuildContext context, LicoStrings strings) {
     final colors = context.licoColors;
-    final summary = approval.summary.isEmpty
-        ? (chinese ? '智能体请求权限' : 'The agent requests permission')
-        : approval.summary;
-    final enabled = !approval.resolving;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${approval.agentId} · $summary'),
-                if (approval.requestedTools.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      approval.requestedTools.join(', '),
-                      style: TextStyle(color: colors.textMuted, fontSize: 12),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          TextButton(
-            key: Key('native-approval-deny-${approval.pendingOperationId}'),
-            style: TextButton.styleFrom(foregroundColor: colors.error),
-            onPressed: enabled
-                ? () => intents.send(
-                    ResolveNativeApproval(
-                      approval.pendingOperationId,
-                      allow: false,
-                    ),
-                  )
-                : null,
-            child: Text(chinese ? '拒绝' : 'Deny'),
-          ),
-          const SizedBox(width: 4),
-          FilledButton(
-            key: Key('native-approval-allow-${approval.pendingOperationId}'),
-            onPressed: enabled
-                ? () => intents.send(
-                    ResolveNativeApproval(
-                      approval.pendingOperationId,
-                      allow: true,
-                    ),
-                  )
-                : null,
-            child: Text(chinese ? '允许' : 'Allow'),
-          ),
-        ],
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      constraints: const BoxConstraints(maxWidth: LicoApprovalCard.maxWidth),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      decoration: continuousHairlineDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(10),
+        stroke: colors.line,
+      ),
+      child: Text(
+        strings.nativeApprovalNotDelivered(errorCode),
+        key: const Key('native-approval-error'),
+        style: TextStyle(color: colors.error, fontSize: 12, height: 1.4),
       ),
     );
   }

@@ -15,12 +15,12 @@ export function macosAppDirFromBundle(bundle) {
 }
 
 export const macosCustodyHelper = Object.freeze({
-  bundleId: "land.lico.licoup.custody",
-  appName: "LicoUpCustody.app",
-  executableName: "licoup",
-  relativeAppPath: "Contents/Helpers/LicoUpCustody.app",
+  bundleId: "land.lico.desktop.custody",
+  appName: "LicoCustody.app",
+  executableName: "lico",
+  relativeAppPath: "Contents/Helpers/LicoCustody.app",
   relativeExecutablePath:
-    "Contents/Helpers/LicoUpCustody.app/Contents/MacOS/licoup",
+    "Contents/Helpers/LicoCustody.app/Contents/MacOS/lico",
 });
 
 export function macosCustodyHelperPaths(appDir) {
@@ -58,8 +58,8 @@ export function stampMacosAppPlist(appDir, options) {
   if (!existsSync(plistPath)) packageFailure("macos_info_plist_missing");
   for (const [key, value] of [
     ["CFBundleIdentifier", packageClientRuntime.bundleId],
-    ["CFBundleName", "LicoUp"],
-    ["CFBundleDisplayName", "LicoUp"],
+    ["CFBundleName", "Lico"],
+    ["CFBundleDisplayName", "Lico"],
     ["CFBundleShortVersionString", version.productVersion],
     ["CFBundleVersion", String(version.buildNumber)],
     ["LicoReleaseTrack", version.releaseTrack],

@@ -7,7 +7,7 @@
 | Persistence port | `frontend/shared/messaging/conversation_profile_store.dart` |
 | Registry | `frontend/shared/messaging/conversation_profile_registry.dart` |
 | Creation dialog | `frontend/features/agents/ui/conversation/conversation_profile_create_dialog.dart` |
-| Native intent | `licoup-conversation` `ProfileIntent`, `DirectTurnExecutionContext` |
+| Native intent | `lico-conversation` `ProfileIntent`, `DirectTurnExecutionContext` |
 
 This document owns the conversation-profile feature contract — what a
 Profile is, how it is created, and how its preferences reach dispatch.

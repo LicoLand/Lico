@@ -2,16 +2,16 @@
 
 English (normative) · [简体中文](ACATIVA.zh-CN.md) · [Functionality](README.md)
 
-Acativa is LicoUp's local strategy catalog and Graph execution
+Acativa is Lico's local strategy catalog and Graph execution
 runtime. A strategy is a user-imported JSON state-machine Graph plus an ordered
 candidate chain for each actor slot. The Graph alone decides whether one run is
 a one-shot pipeline, a branching workflow, or an Agent Loop with back-edges.
 The engine infers no topology from a strategy name and ships no built-in
-executable Graph. The bundled LicoUp guide explains how to use its existing
+executable Graph. The bundled Lico guide explains how to use its existing
 operations.
 
 The Graph definition, diagnostics, immutable compiler indexes
-and pure reducer now live in `licoup-workflow`; strategy catalog, package I/O,
+and pure reducer now live in `lico-workflow`; strategy catalog, package I/O,
 bindings, authorization and durable execution remain native responsibilities.
 
 ## Strategy sources
@@ -39,10 +39,10 @@ The engine does not auto-register a package or reserve a strategy identity.
 Neutral slot identifiers such as `entry` and `worker-a` are valid. Actual Agent
 bindings belong to the user's configuration and the active Membership Profiles.
 
-## LicoUp usage guide
+## Lico usage guide
 
-The bundled `licoup-guide` (`crates/licoup/resources/licoup-guide/SKILL.md` in LicoUp-CLI)
-is LicoUp's single software-use Skill. It guides the designated Assistant and
+The bundled `licoup-guide` (`crates/lico-conversation-host/resources/licoup-guide/SKILL.md` in Lico-CLI)
+is Lico's single software-use Skill. It guides the designated Assistant and
 other Agents through existing conversation, delegation, and workflow tools.
 Reading it grants no execution authority and selects no development process
 or model preset. Exact Agent catalogs and active Membership Profiles remain
@@ -87,7 +87,7 @@ Fallback receipts, and visible blocked or in-doubt outcomes. Ready
 dependency-frontier work may run concurrently within the Graph's declared and
 engine-enforced bounds.
 
-LicoUp persists Graph, bindings, run, and locator summaries. Each Agent keeps
+Lico persists Graph, bindings, run, and locator summaries. Each Agent keeps
 its native conversation. A group Conversation is the human entry and
 membership-event projection, not a second transcript store. The retired
 ordinal Conversation Flywheel model is not read or translated.

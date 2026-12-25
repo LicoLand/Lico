@@ -7,8 +7,9 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const MACOS_APP_NAME = "LicoUp.app";
-export const MACOS_BUNDLE_ID = "land.lico.licoup";
+export const MACOS_APP_NAME = "Lico.app";
+export const MACOS_BUNDLE_ID = "land.lico.desktop";
+const ACCEPTED_BUNDLE_NAMES = new Set(["Lico", "LicoUp"]);
 const LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 const METADATA_DIRECTORY = path.join("package-metadata", "licoup");
 const WORKSPACE_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -27,16 +28,16 @@ function fail(code, stage) {
 
 function isLicoUp(info) {
   return info?.CFBundleIdentifier === MACOS_BUNDLE_ID &&
-    [info.CFBundleName, info.CFBundleDisplayName].includes("LicoUp");
+    [info.CFBundleName, info.CFBundleDisplayName].some((name) => ACCEPTED_BUNDLE_NAMES.has(name));
 }
 
 // A bundle identifier alone is insufficient: another product can accidentally
-// reuse it. Missing paths are accepted only from LicoUp's own registration.
+// reuse it. Missing paths are accepted only from Lico/LicoUp's own registration.
 export function registeredLicoUpApps(dump) {
   const apps = new Set();
   for (const record of dump.split(/\n-{20,}\n/u)) {
     const field = (name) => record.match(new RegExp(`^${name}:\\s*(.+)$`, "m"))?.[1]?.trim();
-    if (field("identifier") !== MACOS_BUNDLE_ID || field("name") !== "LicoUp") continue;
+    if (field("identifier") !== MACOS_BUNDLE_ID || !ACCEPTED_BUNDLE_NAMES.has(field("name"))) continue;
     const app = field("path")?.replace(/ \(0x[\da-f]+\)$/iu, "");
     if (app && path.isAbsolute(app)) apps.add(path.normalize(app));
   }
@@ -275,7 +276,7 @@ function stopConversationHosts() {
   const pids = capture("/bin/ps", ["-axo", "pid=,args="])
     .split(/\r?\n/u).flatMap((line) => {
       const match = /^\s*(\d+)\s+(.+)$/u.exec(line);
-      return match && /\blicoup(?:-cli)?\s+rpc\s+conversation-host\b/u.test(match[2])
+      return match && /\blico(?:up)?(?:-cli)?(?:\s+\S+)*\s+rpc\s+conversation-host\b/u.test(match[2])
         ? [Number(match[1])]
         : [];
     });

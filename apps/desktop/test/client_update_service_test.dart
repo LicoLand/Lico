@@ -20,9 +20,17 @@ void main() {
         dataDirectory: () async => '/synthetic/isolated',
         startCliExecutable: (binary, args, env) async {
           expectSync(binary, '/synthetic/licoup');
-          expectSync(args, ['rpc', 'conversation-host', '--stop']);
-          expectSync(env?['LICOUP_CLIENT_PID'], '$pid');
-          expectSync(env?['LICOUP_HOME'], '/synthetic/isolated');
+          expectSync(args, [
+            '--data-home',
+            '/synthetic/isolated',
+            '--owner-pid',
+            '$pid',
+            'rpc',
+            'conversation-host',
+            '--stop',
+          ]);
+          expectSync(env?['LICOUP_CLIENT_PID'], isNull);
+          expectSync(env?['LICOUP_HOME'], isNull);
           return process;
         },
       );
@@ -102,14 +110,14 @@ void main() {
         agentService: runner,
         force: true,
         source: 'github',
-        repo: 'LicoLand/LicoUp',
+        repo: 'LicoLand/Lico',
         stagingRoot: '/data/client-update-staging',
         stateRoot: '/data/client-update-state',
       );
       await service.download(
         agentService: runner,
         source: 'github',
-        repo: 'LicoLand/LicoUp',
+        repo: 'LicoLand/Lico',
         stagingRoot: '/data/client-update-staging',
         stateRoot: '/data/client-update-state',
       );
@@ -117,7 +125,7 @@ void main() {
         agentService: runner,
         execute: true,
         source: 'github',
-        repo: 'LicoLand/LicoUp',
+        repo: 'LicoLand/Lico',
         stagingRoot: '/data/client-update-staging',
         stateRoot: '/data/client-update-state',
         dataRoot: '/data/lico',
@@ -125,7 +133,7 @@ void main() {
       expect(runner.calls, hasLength(3));
       for (final args in runner.calls) {
         expect(args, containsAll(['--source', 'github']));
-        expect(args, containsAll(['--repo', 'LicoLand/LicoUp']));
+        expect(args, containsAll(['--repo', 'LicoLand/Lico']));
         expect(
           args,
           containsAll(['--staging-root', '/data/client-update-staging']),

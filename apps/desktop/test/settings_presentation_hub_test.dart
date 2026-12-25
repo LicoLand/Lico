@@ -140,6 +140,10 @@ final class _HubPreferencesRepository
       value = value.copyWith(loadingEffectId: id);
 
   @override
+  Future<PresentationPreferences> setWallpaper(String id) async =>
+      value = value.copyWith(wallpaperId: id);
+
+  @override
   Future<PresentationPreferences> setAppearancePreset(String id) async =>
       value = value.copyWith(appearancePresetId: id);
 

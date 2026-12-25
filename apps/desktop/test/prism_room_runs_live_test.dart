@@ -97,6 +97,161 @@ final class _RoomPort implements PrismRoomRunsPort {
   }
 
   @override
+  Future<String> resolveApproval(
+    PrismApprovalRequest request, {
+    required bool allow,
+  }) async => '';
+
+  @override
+  Future<void> notifyDurableEventAdvanced(String conversationId) async {}
+}
+
+/// Answers every wait on the microtask queue instead of holding it open. It
+/// throws past a bound so a supervisor that never yields fails the test
+/// instead of hanging it.
+final class _ImmediatePort implements PrismRoomRunsPort {
+  bool news = false;
+  int waits = 0;
+
+  @override
+  bool get isLive => true;
+
+  @override
+  Future<PrismRoomRunsSnapshot> listRuns(String conversationId) async =>
+      PrismRoomRunsSnapshot(
+        conversationId: conversationId,
+        latestEventSeq: 0,
+        latestProgressSeq: 0,
+        activeCount: 1,
+        runs: const [_active],
+      );
+
+  @override
+  Future<PrismRoomWaitResult> waitRoom(
+    String conversationId, {
+    int? sinceEventSeq,
+    int? sinceProgressSeq,
+    int timeoutMs = 2500,
+  }) async {
+    if (++waits > 1000) throw StateError('wait loop never yielded');
+    final fresh = news && sinceProgressSeq == 0;
+    return PrismRoomWaitResult(
+      wakeReason: fresh ? 'progress' : 'timeout',
+      latestEventSeq: 0,
+      latestProgressSeq: news ? 1 : 0,
+      activeCount: 1,
+      stalledRunIds: const [],
+      runs: const [],
+      progressEvents: [
+        if (fresh)
+          const PrismProgressEvent(
+            progressSeq: 1,
+            conversationId: 'room',
+            runId: 'run-active',
+            agentId: 'codex',
+            kind: 'tool',
+            state: 'running',
+            summary: 'news',
+            timestampUnixMs: 1,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<bool> cancelRun(
+    String conversationId,
+    String runId, {
+    String? reason,
+  }) async => false;
+
+  @override
+  Future<String> resolveApproval(
+    PrismApprovalRequest request, {
+    required bool allow,
+  }) async => '';
+
+  @override
+  Future<void> notifyDurableEventAdvanced(String conversationId) async {}
+}
+
+const _request = PrismApprovalRequest(
+  runId: 'run-asking',
+  agentId: 'codex',
+  sessionId: 'native-session',
+  turnId: 'native-turn',
+  callbackToken: 'one-time-credential',
+  summary: 'Run the tests',
+  requestedTools: ['run_command'],
+);
+
+/// Holds every wait open and answers with whatever the test puts in.
+final class _ApprovalPort implements PrismRoomRunsPort {
+  List<PrismLiveRun> runs = [
+    const PrismLiveRun(
+      runId: 'run-asking',
+      agentId: 'codex',
+      state: 'waiting-approval',
+      pendingApprovals: [_request],
+    ),
+  ];
+  final answers = <(PrismApprovalRequest, bool)>[];
+  Completer<String> delivery = Completer();
+  Completer<PrismRoomWaitResult>? _wait;
+  int lists = 0;
+
+  @override
+  bool get isLive => true;
+
+  @override
+  Future<PrismRoomRunsSnapshot> listRuns(String conversationId) async {
+    lists++;
+    return PrismRoomRunsSnapshot(
+      conversationId: conversationId,
+      latestEventSeq: 0,
+      latestProgressSeq: 0,
+      activeCount: 1,
+      runs: runs,
+    );
+  }
+
+  @override
+  Future<PrismRoomWaitResult> waitRoom(
+    String conversationId, {
+    int? sinceEventSeq,
+    int? sinceProgressSeq,
+    int timeoutMs = 2500,
+  }) => (_wait = Completer()).future;
+
+  void wake() => _wait!.complete(
+    PrismRoomWaitResult(
+      wakeReason: 'progress',
+      latestEventSeq: 0,
+      latestProgressSeq: 1,
+      activeCount: 1,
+      stalledRunIds: const [],
+      runs: runs,
+      progressEvents: const [],
+    ),
+  );
+
+  @override
+  Future<bool> cancelRun(
+    String conversationId,
+    String runId, {
+    String? reason,
+  }) async => true;
+
+  @override
+  Future<String> resolveApproval(
+    PrismApprovalRequest request, {
+    required bool allow,
+  }) {
+    answers.add((request, allow));
+    return delivery.future;
+  }
+
+  @override
   Future<void> notifyDurableEventAdvanced(String conversationId) async {}
 }
 
@@ -248,6 +403,33 @@ void main() {
   );
 
   testWidgets(
+    'a wait that returns at once without news leaves the event loop running',
+    (tester) async {
+      final port = _ImmediatePort();
+      final container = ProviderContainer(
+        overrides: [prismRoomRunsPortProvider.overrideWithValue(port)],
+      );
+      final subscription = container.listen(activeProvider, (_, _) {});
+      await tester.idle();
+      expect(port.waits, 1);
+
+      await tester.pump(PrismRoomRunsNotifier.idleWaitFloor);
+      expect(port.waits, 2);
+
+      port.news = true;
+      await tester.pump(PrismRoomRunsNotifier.idleWaitFloor);
+      await tester.pump(_window);
+      expect(container.read(activeProvider)?.lastProgressSummary, 'news');
+
+      final waits = port.waits;
+      subscription.close();
+      container.dispose();
+      await tester.pump(PrismRoomRunsNotifier.idleWaitFloor * 4);
+      expect(port.waits, waits);
+    },
+  );
+
+  testWidgets(
     'active progress never rebuilds the settled run subscription or header',
     (tester) async {
       final port = _RoomPort();
@@ -298,6 +480,93 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  group('answering a request', () {
+    late _ApprovalPort port;
+    late ProviderContainer container;
+    PrismRoomRunsViewState state() =>
+        container.read(prismRoomRunsProvider('room'));
+    List<PrismApprovalRequest> waiting() =>
+        state().runFor('run-asking')!.pendingApprovals;
+    Future<void> answer(bool allow) => container
+        .read(prismRoomRunsProvider('room').notifier)
+        .resolveApproval(_request, allow: allow);
+
+    Future<void> open(WidgetTester tester) async {
+      port = _ApprovalPort();
+      container = ProviderContainer(
+        overrides: [prismRoomRunsPortProvider.overrideWithValue(port)],
+      );
+      addTearDown(container.dispose);
+      container.listen(prismRoomRunsProvider('room'), (_, _) {});
+      await tester.idle();
+      expect(waiting(), [_request]);
+    }
+
+    testWidgets('goes out once and the request leaves when it arrives', (
+      tester,
+    ) async {
+      await open(tester);
+      final first = answer(true);
+      final second = answer(false);
+      expect(port.answers, [(_request, true)]);
+      expect(state().resolvingApprovals, {_request.id});
+      expect(waiting(), [_request]);
+
+      port.delivery.complete('');
+      await Future.wait([first, second]);
+      expect(waiting(), isEmpty);
+      expect(state().resolvingApprovals, isEmpty);
+      expect(state().approvalFailures, isEmpty);
+
+      // A list read before the answer arrived still names the request.
+      port.wake();
+      await tester.idle();
+      await tester.pump(_window);
+      expect(waiting(), isEmpty);
+    });
+
+    testWidgets('that did not arrive leaves the request open and says why', (
+      tester,
+    ) async {
+      await open(tester);
+      port.delivery.complete('native_interaction_transport_closed');
+      await answer(true);
+      expect(port.lists, 2);
+      expect(waiting(), [_request]);
+      expect(state().approvalFailures, {
+        _request.id: 'native_interaction_transport_closed',
+      });
+
+      port.delivery = Completer()..complete('');
+      await answer(false);
+      expect(waiting(), isEmpty);
+      expect(state().approvalFailures, isEmpty);
+    });
+
+    testWidgets('too late says nothing about a request that is gone', (
+      tester,
+    ) async {
+      await open(tester);
+      port
+        ..runs = [
+          const PrismLiveRun(
+            runId: 'run-asking',
+            agentId: 'codex',
+            state: 'running',
+          ),
+        ]
+        ..delivery.complete('native_interaction_route_consumed');
+      await answer(true);
+      expect(waiting(), isEmpty);
+      expect(state().approvalFailures, isEmpty);
+    });
+  });
+
+  test('a request is named without giving its credential away', () {
+    expect('$_request', isNot(contains(_request.callbackToken)));
+    expect(_request.id, startsWith('run-asking:'));
+  });
 
   testWidgets(
     'one tap requests cancellation before acknowledgement without expanding',

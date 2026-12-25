@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/platform/native_client/native_cli_runtime_context.dart';
 import 'package:licoup/src/platform/storage/portable_data_root.dart';
 import 'package:path/path.dart' as p;
+import 'native_launch.dart';
 
 final class MacosStartupSandbox {
   MacosStartupSandbox._(this._environment, this._helper);
@@ -23,12 +24,16 @@ final class MacosStartupSandbox {
     ),
   );
 
-  static final _bundle = Platform.environment['LICOUP_MACOS_APP'];
-  static final _staged = Platform.environment['LICOUP_CLI_BIN'];
+  static final _bundle =
+      Platform.environment['LICO_MACOS_APP'] ??
+      Platform.environment['LICOUP_MACOS_APP'];
+  static final _staged =
+      Platform.environment['LICO_CLI_BIN'] ??
+      Platform.environment['LICOUP_CLI_BIN'];
   static Object get skip => !Platform.isMacOS
       ? 'Requires the macOS application runtime.'
       : _bundle == null && _staged == null
-      ? 'Supply a verified LICOUP_MACOS_APP or the staged LICOUP_CLI_BIN.'
+      ? 'Supply a verified LICO_MACOS_APP or the staged LICO_CLI_BIN.'
       : false;
 
   static Future<MacosStartupSandbox> create() async {
@@ -44,13 +49,13 @@ final class MacosStartupSandbox {
     final resolver = NativeCliRuntimeContext(
       environment: {
         ...environment,
-        if (bundle == null) 'LICOUP_CLI_BIN': _staged!,
+        if (bundle == null) 'LICO_CLI_BIN': _staged!,
       },
     );
     final helper = bundle == null
         ? await resolver.resolveCliBinary()
         : await resolver.resolveCliBinaryFor(
-            executablePath: p.join(bundle, 'Contents', 'MacOS', 'LicoUp'),
+            executablePath: p.join(bundle, 'Contents', 'MacOS', 'Lico'),
             environment: environment,
             workingDirectory: '/',
           );
@@ -78,7 +83,7 @@ final class MacosStartupSandbox {
     dataHomeSelection: root.dataHomeSelection,
     resolveCliBinary: () async => _helper,
     startCliExecutable: (binary, args, overlay) {
-      starts.add(args);
+      starts.add(nativeCommand(args));
       return Process.start(
         _sandbox,
         [..._options, binary, ...args],
@@ -91,7 +96,15 @@ final class MacosStartupSandbox {
   Future<void> stopHost() async {
     final stop = await Process.run(
       _sandbox,
-      [..._options, _helper.path, 'rpc', 'conversation-host', '--stop'],
+      [
+        ..._options,
+        _helper.path,
+        '--owner-pid',
+        '$pid',
+        'rpc',
+        'conversation-host',
+        '--stop',
+      ],
       environment: _environment,
       includeParentEnvironment: false,
       workingDirectory: '/',

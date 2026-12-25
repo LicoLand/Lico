@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'support/native_launch.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/application/composition/agent_resource_usage_gateway_adapter.dart';
 import 'package:licoup/src/application/composition/provider_quota_gateway_adapter.dart';
@@ -34,6 +36,8 @@ void main() {
 
       final fakeCli = File('${tempDir.path}/licoup');
       await fakeCli.writeAsString(r'''#!/bin/sh
+test "$1" = --data-home && test "$3" = --owner-pid || exit 1
+shift 4
 # Fail conversation stdio immediately to simulate a bricked conversation pipe.
 if [ "$1" = "conversation" ] && [ "$2" = "serve" ] && [ "$3" = "--stdio" ]; then
   echo "transport_failed" >&2
@@ -289,7 +293,8 @@ final class _ServiceExecutor implements NativeCommandExecutor {
       _service.runCli(arguments);
 }
 
-final class _RecordingProcessContext implements NativeCliProcessContext {
+final class _RecordingProcessContext
+    implements NativeCliProcessContext, NativeCliLaunchRoot {
   _RecordingProcessContext(this.executable, {this.environment});
 
   final File executable;
@@ -300,10 +305,9 @@ final class _RecordingProcessContext implements NativeCliProcessContext {
   Duration get requestTimeout => const Duration(seconds: 5);
 
   @override
-  Future<Map<String, String>?> buildEnvironment() async => {
-    'LICOUP_HOME': executable.parent.path,
-    ...?environment,
-  };
+  Future<String?> launchDataHome() async => executable.parent.path;
+  @override
+  Future<Map<String, String>?> buildEnvironment() async => {...?environment};
 
   @override
   Future<File?> resolveCliBinary() async => executable;
@@ -315,11 +319,14 @@ final class _RecordingProcessContext implements NativeCliProcessContext {
     Map<String, String>? environment, {
     ProcessStartMode mode = ProcessStartMode.normal,
   }) {
-    startedArguments.add(List<String>.from(arguments));
+    startedArguments.add(
+      nativeCommand(arguments, dataHome: this.executable.parent.path),
+    );
     return Process.start(
       executable,
       arguments,
       environment: environment,
+      includeParentEnvironment: false,
       mode: mode,
     );
   }

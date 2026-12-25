@@ -322,6 +322,10 @@ final class _MemoryPreferencesRepository
       value = value.copyWith(loadingEffectId: id);
 
   @override
+  Future<PresentationPreferences> setWallpaper(String id) async =>
+      value = value.copyWith(wallpaperId: id);
+
+  @override
   Future<PresentationPreferences> setResourceSelection(
     PresentationResourceKind kind,
     PresentationResourceSelection? selection,

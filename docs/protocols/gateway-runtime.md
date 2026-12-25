@@ -1,8 +1,8 @@
-# LicoUp Gateway Runtime
+# Lico Gateway Runtime
 
 English (normative) · [简体中文](gateway-runtime.zh-CN.md)
 
-The Private Gateway Runtime is one local process (`licoup gateway run`) owning one
+The Private Gateway Runtime is one local process (`lico gateway run`) owning one
 layer:
 
 1. **LLM Gateway** — loopback HTTP model-protocol routing and credential
@@ -11,14 +11,14 @@ layer:
 The Communication Channel layer no longer lives inside this process: the
 Telegram channel is the `org.licoland.channel.telegram` package's own process
 (`lico-telegram-channel`), installed on demand and managed by the host. The
-gateway package's Rust sources live in the LicoUp-CLI repository, which owns
+gateway package's Rust sources live in the Lico-CLI repository, which owns
 the Rust workspace.
 
 ## Process
 
-- Binary: `licoup`, the one shipped client binary. Its
+- Binary: `lico`, the one shipped client binary. Its
   `gateway run` entry runs the gateway runtime
-  (`crates/licoup`, LicoUp-CLI); the optional gateway package declares
+  (`crates/lico`, Lico-CLI); the optional gateway package declares
   `runtime.entry = "bin/licoup"`; the kernel declares no gateway target.
 - Start: the program itself. It accepts `--port`, `--config`, `--usage`,
   `--state-root`, `--credentials-fd`, `--credentials-control`,

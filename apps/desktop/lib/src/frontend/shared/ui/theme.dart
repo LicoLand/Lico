@@ -51,6 +51,10 @@ ThemeData buildLicoTheme({
     fontFamilyFallback: fonts.fallback,
   );
 
+  final interactionSurface = colors.isDark
+      ? colors.accentSurface
+      : colors.selectedSurface;
+
   return base.copyWith(
     scaffoldBackgroundColor: colors.background,
     textTheme: textTheme,
@@ -75,13 +79,15 @@ ThemeData buildLicoTheme({
       onPrimaryFixed: colors.text,
       onPrimaryFixedVariant: colors.textSecondary,
       // Secondary carries the interaction colour, not a second brand shade, so
-      // Material components that reach for `secondary` land on the accent.
-      secondary: colors.accent,
-      onSecondary: colors.textOnAccent,
-      secondaryContainer: colors.accentSurface,
+      // Material components that reach for `secondary` land on it.
+      secondary: colors.selectionInk,
+      onSecondary: colors.textOnSelection,
+      secondaryContainer: interactionSurface,
       onSecondaryContainer: colors.text,
-      secondaryFixed: colors.accentSurface,
-      secondaryFixedDim: colors.accentBorder,
+      secondaryFixed: interactionSurface,
+      secondaryFixedDim: colors.isDark
+          ? colors.accentBorder
+          : colors.brandBorder,
       onSecondaryFixed: colors.text,
       onSecondaryFixedVariant: colors.textSecondary,
       // There is no third brand hue. Tertiary mirrors the accent rather than
@@ -124,12 +130,12 @@ ThemeData buildLicoTheme({
     iconTheme: IconThemeData(color: colors.textMuted, size: 20),
     dividerTheme: DividerThemeData(color: colors.line, thickness: 1, space: 1),
     // The text selection colors are part of the interaction language: a
-    // selection is an interactive state, so it uses the accent rather than
-    // the brand.
+    // selection is an interactive state, so it uses the interaction ink rather
+    // than the brand fill.
     textSelectionTheme: TextSelectionThemeData(
-      cursorColor: colors.accent,
-      selectionColor: colors.accent.withValues(alpha: 0.28),
-      selectionHandleColor: colors.accent,
+      cursorColor: colors.selectionInk,
+      selectionColor: colors.selectionInk.withValues(alpha: 0.28),
+      selectionHandleColor: colors.selectionInk,
     ),
     tooltipTheme: TooltipThemeData(
       textStyle: textTheme.bodySmall?.copyWith(color: colors.text),
@@ -225,7 +231,7 @@ ThemeData buildLicoTheme({
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      // Dark = black-mask glass; light = the milk-latex cream surface.
+      // Dark = black-mask glass; light = the raised paper surface.
       fillColor: colors.isDark
           ? LicoPaneGlass.contentInnerCardFill
           : colors.surfaceRaised,
@@ -241,9 +247,9 @@ ThemeData buildLicoTheme({
       enabledBorder: _inputBorder(
         colors.isDark ? const Color(0x1AFFFFFF) : colors.line,
       ),
-      // Focus is an interaction, so the ring is the accent and it is two
-      // pixels wide: a one-pixel color change is not a reliable focus signal.
-      focusedBorder: _inputBorder(colors.accent, width: 2),
+      // Focus is an interaction, so the ring takes the interaction ink and is
+      // two pixels wide: a one-pixel color change is not a reliable signal.
+      focusedBorder: _inputBorder(colors.selectionInk, width: 2),
       disabledBorder: _inputBorder(colors.line.withValues(alpha: 0.5)),
       errorBorder: _inputBorder(colors.error),
       focusedErrorBorder: _inputBorder(colors.error, width: 2),

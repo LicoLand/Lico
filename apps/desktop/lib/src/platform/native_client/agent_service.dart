@@ -20,6 +20,7 @@ import 'package:licoup/src/platform/native_client/native_catalog_actions.dart';
 import 'package:licoup/src/platform/native_client/native_cli_runtime_context.dart';
 import 'package:licoup/src/platform/native_client/native_command_router.dart';
 import 'package:licoup/src/platform/native_client/native_conversation_port.dart';
+import 'package:licoup/src/platform/native_client/native_marketplace_actions.dart';
 import 'package:licoup/src/platform/native_client/native_mcp_actions.dart';
 import 'package:licoup/src/platform/native_client/native_one_shot_command_executor.dart';
 import 'package:licoup/src/platform/native_client/native_state_actions.dart';
@@ -148,6 +149,9 @@ class AgentService
           privateRunner: _processIo,
         );
     _mcpActions = NativeMcpActions(privateRunner: _processIo);
+    _marketplaceActions = NativeMarketplaceActions(
+      commandExecutor: commandExecutor,
+    );
     _catalogActions = NativeCatalogActions(stdioRpcTransport: rpcTransport);
     _stateActions = NativeStateActions(stdioRpcTransport: rpcTransport);
   }
@@ -161,8 +165,12 @@ class AgentService
   late final AgentCommandRunner _processIo;
   late final NativeCommandActions _commandActions;
   late final NativeMcpActions _mcpActions;
+  late final NativeMarketplaceActions _marketplaceActions;
   late final NativeCatalogActions _catalogActions;
   late final NativeStateActions _stateActions;
+
+  NativeMarketplaceActions get marketplaceActions => _marketplaceActions;
+  NativeStateActions get stateActions => _stateActions;
 
   static const List<String> packagedScanTargetIds =
       NativeCommandActions.packagedScanTargetIds;
@@ -484,10 +492,15 @@ class AgentService
       final binary = await _processContext.resolveCliBinary();
       if (binary == null || expired) return;
       final environment = await _processContext.buildEnvironment();
+      final arguments = await _processContext.launchArguments(const [
+        'rpc',
+        'conversation-host',
+        '--stop',
+      ]);
       if (expired) return;
       final process = helper = await _processContext.startProcess(
         binary.path,
-        const ['rpc', 'conversation-host', '--stop'],
+        arguments,
         environment,
       );
       process.stdout.drain<void>().ignore();

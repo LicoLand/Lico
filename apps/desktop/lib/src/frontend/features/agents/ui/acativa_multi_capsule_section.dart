@@ -562,7 +562,7 @@ final class _AcativaMultiCapsuleSectionState
                           ),
                           fillAlpha: colors.isDark ? 22 : 10,
                           focused: _draft.agentId.trim().isNotEmpty,
-                          focusColor: colors.accent,
+                          focusColor: colors.selectionInk,
                           child: Tooltip(
                             message: strings.confirmDailyConversationSelection,
                             waitDuration: LicoMotion.tooltipWait,
@@ -579,7 +579,7 @@ final class _AcativaMultiCapsuleSectionState
                                   size: 18,
                                   color: _draft.agentId.trim().isEmpty
                                       ? colors.textMuted.withAlpha(120)
-                                      : colors.accent,
+                                      : colors.selectionInk,
                                 ),
                               ),
                             ),
@@ -1319,7 +1319,7 @@ final class _AgentRuntimeAssignmentCascadeCardsState
                       ? Icons.check_box_rounded
                       : Icons.check_box_outline_blank_rounded,
                   size: 16,
-                  color: _fusionMode ? colors.accent : colors.textMuted,
+                  color: _fusionMode ? colors.selectionInk : colors.textMuted,
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -1451,7 +1451,7 @@ final class _AgentRuntimeAssignmentCascadeCardsState
               child: TextField(
                 key: Key('${widget.keyPrefix}-model-search'),
                 controller: _modelQueryController,
-                cursorColor: colors.accent,
+                cursorColor: colors.selectionInk,
                 cursorWidth: 1.5,
                 style: TextStyle(
                   color: colors.text,
@@ -1467,7 +1467,9 @@ final class _AgentRuntimeAssignmentCascadeCardsState
                 decoration: _modelSearchDecoration.copyWith(
                   hintText: strings.modelSearchHint,
                   hintStyle: TextStyle(
-                    color: MessagingDesktopMetrics.chromeSearchPlaceholder(),
+                    color: colors.isDark
+                        ? MessagingDesktopMetrics.chromeSearchPlaceholder()
+                        : colors.textDisabled,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w400,
                     height: 1.0,
@@ -1591,7 +1593,11 @@ final class _CascadeAgentRow extends StatelessWidget {
                     ),
                   ),
                   if (selected)
-                    Icon(Icons.check_rounded, size: 15, color: colors.accent)
+                    Icon(
+                      Icons.check_rounded,
+                      size: 15,
+                      color: colors.selectionInk,
+                    )
                   else if (hasModels)
                     Icon(
                       Icons.chevron_right_rounded,
@@ -1649,7 +1655,11 @@ final class _CascadeOptionRow extends StatelessWidget {
                   ),
                 ),
                 if (selected)
-                  Icon(Icons.check_rounded, size: 15, color: colors.accent),
+                  Icon(
+                    Icons.check_rounded,
+                    size: 15,
+                    color: colors.selectionInk,
+                  ),
               ],
             ),
           ),
@@ -1794,7 +1804,7 @@ final class _CapsuleSearchField extends StatelessWidget {
               focusNode: focusNode,
               autofocus: true,
               readOnly: readOnly,
-              cursorColor: colors.accent,
+              cursorColor: colors.selectionInk,
               cursorWidth: 1.5,
               style: TextStyle(
                 color: colors.text,
@@ -1810,7 +1820,9 @@ final class _CapsuleSearchField extends StatelessWidget {
               decoration: _borderless.copyWith(
                 hintText: readOnly ? null : hintText,
                 hintStyle: TextStyle(
-                  color: MessagingDesktopMetrics.chromeSearchPlaceholder(),
+                  color: colors.isDark
+                      ? MessagingDesktopMetrics.chromeSearchPlaceholder()
+                      : colors.textDisabled,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w400,
                   height: 1.0,
@@ -1893,7 +1905,7 @@ final class _SelectedAgentCapsule extends StatelessWidget {
       // Accent ring marks the Daily Conversation head as Current Conversation
       // — the plain-send dispatch owner.
       focused: isCurrentConversation,
-      focusColor: colors.accent,
+      focusColor: colors.selectionInk,
       focusedBorderWidth: isCurrentConversation ? 1.25 : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 5, 4, 5),
@@ -2197,7 +2209,7 @@ final class _SourceSegmentedPill extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: source.sourceId == selectedId
-                        ? colors.accent
+                        ? colors.selectionInk
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(5),
                   ),
@@ -2208,7 +2220,7 @@ final class _SourceSegmentedPill extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: source.sourceId == selectedId
-                          ? colors.textOnAccent
+                          ? colors.textOnSelection
                           : colors.textSecondary,
                       fontSize: 11,
                       fontWeight: source.sourceId == selectedId
