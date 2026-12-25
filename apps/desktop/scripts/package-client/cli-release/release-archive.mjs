@@ -22,17 +22,18 @@ export function writeArtifact(file, bytes, mode) {
  *
  * Only the requested root-level members are returned; every other entry is
  * left unread and nothing is written to disk, so the archive cannot place a
- * file outside the staging directory. A requested member that is missing,
- * repeated, or not a regular file fails closed.
+ * file outside the staging directory. Every matched member must be a unique
+ * regular file; any missing required member fails closed.
  */
-export function readArchiveMembers(archiveBytes, names) {
+export function readArchiveMembers(archiveBytes, names, optionalNames = []) {
   let tar;
   try {
     tar = gunzipSync(archiveBytes);
   } catch {
     packageFailure("cli_release_archive_invalid");
   }
-  const wanted = new Set(names);
+  const required = new Set(names);
+  const wanted = new Set([...names, ...optionalNames]);
   const members = new Map();
   let pendingPath = null;
   for (let offset = 0; offset + BLOCK <= tar.length;) {
@@ -58,7 +59,7 @@ export function readArchiveMembers(archiveBytes, names) {
     }
     members.set(name, Buffer.from(body));
   }
-  for (const name of wanted) {
+  for (const name of required) {
     if (!members.has(name)) packageFailure("cli_release_archive_member_missing");
   }
   return members;
