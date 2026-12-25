@@ -6,6 +6,41 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
+  test('launch root outranks aliases and is managed without a locator', () {
+    final root = PortableDataRoot(
+      launchArguments: const ['--data-home', 'chosen home'],
+      environmentOverride: const {
+        'LICOUP_HOME': 'ignored',
+        'LICOUP_PORTABLE_DIR': 'legacy',
+      },
+    );
+    expect(root.managedDataHome, isTrue);
+    return expectLater(
+      root.dataHomeSelection(),
+      completion(
+        isA<DataHomeSelection>()
+            .having((value) => value.path, 'path', p.absolute('chosen home'))
+            .having(
+              (value) => value.source,
+              'source',
+              DataHomeSelectionSource.launchArgument,
+            ),
+      ),
+    );
+  });
+
+  test('invalid launch arguments never fall back to the saved root', () {
+    for (final arguments in [
+      ['--data-home'],
+      ['--data-home='],
+      ['--data-home', 'a', '--data-home', 'b'],
+    ]) {
+      expect(
+        () => PortableDataRoot(launchArguments: arguments),
+        throwsFormatException,
+      );
+    }
+  });
   test(
     'creates and reuses the workspace manifest in override directory',
     () async {
@@ -135,7 +170,7 @@ void main() {
     final second = await portableData.dataDirectory();
 
     expect(first.path, second.path);
-    expect(first.path, p.join(home.path, '.lico-up'));
+    expect(first.path, p.join(home.path, '.lico'));
     expect(
       await File('${first.path}/.licoup-workspace.json').exists(),
       isFalse,
@@ -151,7 +186,7 @@ void main() {
 
     final selection = await portableData.dataHomeSelection();
 
-    expect(selection.path, p.normalize(p.join('$drive$path', '.lico-up')));
+    expect(selection.path, p.normalize(p.join('$drive$path', '.lico')));
     expect(selection.source, DataHomeSelectionSource.defaultHome);
   }, skip: !Platform.isWindows);
 
@@ -185,7 +220,8 @@ void main() {
 
     final portableData = PortableDataRoot(
       environmentOverride: {
-        'LICOUP_HOME': newRoot.path,
+        'LICO_HOME': newRoot.path,
+        'LICOUP_HOME': envDirectory.path,
         'LICOUP_PORTABLE_DIR': envDirectory.path,
         'HOME': home.path,
       },
@@ -205,6 +241,8 @@ void main() {
     'relative environment roots resolve against the process directory',
     () async {
       for (final (variable, source) in [
+        ('LICO_HOME', DataHomeSelectionSource.explicitEnvironment),
+        ('LICO_PORTABLE_DIR', DataHomeSelectionSource.legacyEnvironment),
         ('LICOUP_HOME', DataHomeSelectionSource.explicitEnvironment),
         ('LICOUP_PORTABLE_DIR', DataHomeSelectionSource.legacyEnvironment),
       ]) {
@@ -245,6 +283,44 @@ void main() {
   );
 
   test(
+    'desktop prefers Lico saved-root locator while preserving LicoUp locator fallback',
+    () async {
+      final home = await Directory.systemTemp.createTemp('lico-saved-home-');
+      final legacySaved = await Directory.systemTemp.createTemp(
+        'licoup-saved-root-',
+      );
+      final licoSaved = await Directory.systemTemp.createTemp(
+        'lico-saved-root-',
+      );
+      addTearDown(() => home.delete(recursive: true));
+      addTearDown(() => legacySaved.delete(recursive: true));
+      addTearDown(() => licoSaved.delete(recursive: true));
+
+      final legacyLocatorDir = _locatorDirectory(home.path);
+      await legacyLocatorDir.create(recursive: true);
+      await File(
+        p.join(legacyLocatorDir.path, 'data-home'),
+      ).writeAsString('${legacySaved.path}\n', flush: true);
+
+      final fallbackRoot = PortableDataRoot(
+        environmentOverride: {'HOME': home.path},
+      );
+      expect((await fallbackRoot.dataHomeSelection()).path, legacySaved.path);
+
+      final primaryLocatorDir = _primaryLocatorDirectory(home.path);
+      await primaryLocatorDir.create(recursive: true);
+      await File(
+        p.join(primaryLocatorDir.path, 'data-home'),
+      ).writeAsString('${licoSaved.path}\n', flush: true);
+
+      final primaryRoot = PortableDataRoot(
+        environmentOverride: {'HOME': home.path},
+      );
+      expect((await primaryRoot.dataHomeSelection()).path, licoSaved.path);
+    },
+  );
+
+  test(
     'empty Windows APPDATA uses the home-based locator directory',
     () async {
       final home = await Directory.systemTemp.createTemp(
@@ -276,7 +352,7 @@ void main() {
   test('saved-root locator uses the native 32 KiB read bound', () async {
     final home = await Directory.systemTemp.createTemp('licoup-bounded-home-');
     addTearDown(() => home.delete(recursive: true));
-    final locatorDirectory = _locatorDirectory(home.path);
+    final locatorDirectory = _primaryLocatorDirectory(home.path);
     await locatorDirectory.create(recursive: true);
     final locator = File(p.join(locatorDirectory.path, 'data-home'));
     final atLimit = '/${'x' * (32 * 1024 - 1)}';
@@ -338,6 +414,7 @@ void main() {
         portableData.dataDirectory(),
         throwsA(isA<MissingSavedDataHome>()),
       );
+      expect(await Directory(p.join(home.path, '.lico')).exists(), isFalse);
       expect(await Directory(p.join(home.path, '.lico-up')).exists(), isFalse);
     },
   );
@@ -421,7 +498,7 @@ void main() {
 
     expect(
       resolved.path,
-      p.join(applicationSupport.path, 'LicoUp', 'portable-data'),
+      p.join(applicationSupport.path, 'Lico', 'portable-data'),
     );
     expect(
       await Directory(
@@ -451,6 +528,269 @@ void main() {
       '/',
     );
   });
+
+  group('one-time legacy ~/.lico-up -> ~/.lico migration', () {
+    test(
+      'migrates legacy ~/.lico-up directory atomically on default startup',
+      () async {
+        final home = await Directory.systemTemp.createTemp('lico-migrate-dir-');
+        addTearDown(() => home.delete(recursive: true));
+        final legacy = Directory(p.join(home.path, '.lico-up'));
+        final nested = File(p.join(legacy.path, 'client-state', 'prefs.json'));
+        await nested.parent.create(recursive: true);
+        await nested.writeAsString('{"ok":true}\n', flush: true);
+
+        final portableData = PortableDataRoot(
+          environmentOverride: {'HOME': home.path},
+        );
+        final selection = await portableData.dataHomeSelection();
+
+        expect(selection.source, DataHomeSelectionSource.defaultHome);
+        expect(selection.path, p.join(home.path, '.lico'));
+        expect(await legacy.exists(), isFalse);
+        expect(
+          await File(
+            p.join(home.path, '.lico', 'client-state', 'prefs.json'),
+          ).readAsString(),
+          '{"ok":true}\n',
+        );
+      },
+    );
+
+    test(
+      'migrates legacy LicoUp/data-home locator to Lico/data-home and removes old locator',
+      () async {
+        final home = await Directory.systemTemp.createTemp('lico-migrate-loc-');
+        final savedRoot = await Directory.systemTemp.createTemp(
+          'lico-migrate-saved-',
+        );
+        addTearDown(() => home.delete(recursive: true));
+        addTearDown(() => savedRoot.delete(recursive: true));
+        final legacyLocatorDir = _locatorDirectory(home.path);
+        await legacyLocatorDir.create(recursive: true);
+        final legacyLocator = File(p.join(legacyLocatorDir.path, 'data-home'));
+        await legacyLocator.writeAsString('${savedRoot.path}\n', flush: true);
+
+        final portableData = PortableDataRoot(
+          environmentOverride: {'HOME': home.path},
+        );
+        final selection = await portableData.dataHomeSelection();
+
+        expect(selection.source, DataHomeSelectionSource.saved);
+        expect(selection.path, savedRoot.path);
+        final primaryLocator = File(
+          p.join(_primaryLocatorDirectory(home.path).path, 'data-home'),
+        );
+        expect(await primaryLocator.exists(), isTrue);
+        expect(await primaryLocator.readAsString(), '${savedRoot.path}\n');
+        expect(await legacyLocator.exists(), isFalse);
+        expect(await legacyLocatorDir.exists(), isFalse);
+      },
+    );
+
+    test(
+      'does not overwrite existing ~/.lico when legacy ~/.lico-up is also present',
+      () async {
+        final home = await Directory.systemTemp.createTemp(
+          'lico-no-overwrite-',
+        );
+        addTearDown(() => home.delete(recursive: true));
+        final current = Directory(p.join(home.path, '.lico'));
+        final legacy = Directory(p.join(home.path, '.lico-up'));
+        await File(
+          p.join(current.path, 'marker.txt'),
+        ).create(recursive: true).then((f) => f.writeAsString('new'));
+        await File(
+          p.join(legacy.path, 'marker.txt'),
+        ).create(recursive: true).then((f) => f.writeAsString('old'));
+
+        final selection = await PortableDataRoot(
+          environmentOverride: {'HOME': home.path},
+        ).dataHomeSelection();
+
+        expect(selection.path, current.path);
+        expect(
+          await File(p.join(current.path, 'marker.txt')).readAsString(),
+          'new',
+        );
+        expect(
+          await File(p.join(legacy.path, 'marker.txt')).readAsString(),
+          'old',
+        );
+      },
+    );
+
+    test(
+      'refuses migration when an active lock is held on legacy ~/.lico-up',
+      () async {
+        final home = await Directory.systemTemp.createTemp(
+          'lico-locked-legacy-',
+        );
+        addTearDown(() => home.delete(recursive: true));
+        final legacy = Directory(p.join(home.path, '.lico-up'));
+        final lockFile = File(p.join(legacy.path, 'host-owner.lock'));
+        await lockFile.parent.create(recursive: true);
+        await lockFile.writeAsString('', flush: true);
+
+        // Dart's RandomAccessFile.lock uses fcntl F_SETLK on macOS/Linux; hold
+        // an actual cross-process exclusive fcntl lock in a child process.
+        final fcntlLocker = await Process.start('python3', [
+          '-c',
+          'import fcntl, sys, time; f=open(sys.argv[1],"a+"); fcntl.lockf(f, fcntl.LOCK_EX|fcntl.LOCK_NB); print("LOCKED", flush=True); time.sleep(30)',
+          lockFile.path,
+        ]);
+        addTearDown(() => fcntlLocker.kill());
+        final fcntlReady = await fcntlLocker.stdout
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())
+            .first;
+        expect(fcntlReady, 'LOCKED');
+
+        await expectLater(
+          PortableDataRoot(
+            environmentOverride: {'HOME': home.path},
+          ).dataHomeSelection(),
+          throwsA(
+            isA<StateError>().having(
+              (error) => error.message,
+              'message',
+              'legacy_data_home_locked',
+            ),
+          ),
+        );
+        expect(await legacy.exists(), isTrue);
+        expect(await Directory(p.join(home.path, '.lico')).exists(), isFalse);
+      },
+      skip: Platform.isWindows,
+    );
+
+    for (final relativeLock in [
+      '.licoup-workspace.json.lock',
+      'runtime/conversation-host.lock',
+      'client-state/conversation-runtime/host-owner.lock',
+      'data-home-access.lock',
+    ]) {
+      test(
+        'refuses migration when an active lock is held on $relativeLock',
+        () async {
+          final home = await Directory.systemTemp.createTemp('lico-lock-set-');
+          addTearDown(() => home.delete(recursive: true));
+          final legacy = Directory(p.join(home.path, '.lico-up'));
+          final lockBase = relativeLock == 'data-home-access.lock'
+              ? _locatorDirectory(home.path)
+              : legacy;
+          await legacy.create(recursive: true);
+          final lockFile = File(p.join(lockBase.path, relativeLock));
+          await lockFile.parent.create(recursive: true);
+          await lockFile.writeAsString('', flush: true);
+
+          final fcntlLocker = await Process.start('python3', [
+            '-c',
+            'import fcntl, sys, time; f=open(sys.argv[1],"a+"); fcntl.lockf(f, fcntl.LOCK_EX|fcntl.LOCK_NB); print("LOCKED", flush=True); time.sleep(30)',
+            lockFile.path,
+          ]);
+          addTearDown(() => fcntlLocker.kill());
+          final ready = await fcntlLocker.stdout
+              .transform(utf8.decoder)
+              .transform(const LineSplitter())
+              .first;
+          expect(ready, 'LOCKED');
+
+          await expectLater(
+            PortableDataRoot(
+              environmentOverride: {'HOME': home.path},
+            ).dataHomeSelection(),
+            throwsA(
+              isA<StateError>().having(
+                (error) => error.message,
+                'message',
+                'legacy_data_home_locked',
+              ),
+            ),
+          );
+          expect(await legacy.exists(), isTrue);
+          expect(await Directory(p.join(home.path, '.lico')).exists(), isFalse);
+        },
+        skip: Platform.isWindows,
+      );
+    }
+
+    test('explicit overrides do not trigger legacy migration', () async {
+      final home = await Directory.systemTemp.createTemp(
+        'lico-no-migrate-ovr-',
+      );
+      final custom = await Directory.systemTemp.createTemp('lico-custom-ovr-');
+      addTearDown(() => home.delete(recursive: true));
+      addTearDown(() => custom.delete(recursive: true));
+      final legacy = Directory(p.join(home.path, '.lico-up'));
+      await legacy.create(recursive: true);
+      final legacyLocator = File(
+        p.join(_locatorDirectory(home.path).path, 'data-home'),
+      );
+      await legacyLocator.parent.create(recursive: true);
+      await legacyLocator.writeAsString('${custom.path}\n', flush: true);
+
+      final selected = await PortableDataRoot(
+        environmentOverride: {'HOME': home.path, 'LICO_HOME': custom.path},
+      ).dataHomeSelection();
+      expect(selected.path, custom.path);
+      expect(await legacy.exists(), isTrue);
+      expect(await legacyLocator.exists(), isTrue);
+      expect(await Directory(p.join(home.path, '.lico')).exists(), isFalse);
+    });
+
+    test(
+      'mobile runtime migrates legacy LicoUp portable-data to Lico',
+      () async {
+        final appSupport = await Directory.systemTemp.createTemp(
+          'lico-mob-sup-',
+        );
+        addTearDown(() => appSupport.delete(recursive: true));
+        final legacy = Directory(
+          p.join(appSupport.path, 'LicoUp', 'portable-data'),
+        );
+        await File(
+          p.join(legacy.path, 'state.json'),
+        ).create(recursive: true).then((f) => f.writeAsString('{"m":1}'));
+
+        final resolved = await PortableDataRoot(
+          mobileRuntimeOverride: true,
+          applicationSupportDirectoryResolver: () async => appSupport,
+        ).dataDirectory();
+
+        expect(resolved.path, p.join(appSupport.path, 'Lico', 'portable-data'));
+        expect(await legacy.exists(), isFalse);
+        expect(
+          await File(p.join(resolved.path, 'state.json')).readAsString(),
+          '{"m":1}',
+        );
+      },
+    );
+
+    test(
+      'LICO_PORTABLE_DIR takes precedence over legacy LICOUP_PORTABLE_DIR',
+      () async {
+        final newAlias = await Directory.systemTemp.createTemp(
+          'lico-alias-new-',
+        );
+        final oldAlias = await Directory.systemTemp.createTemp(
+          'lico-alias-old-',
+        );
+        addTearDown(() => newAlias.delete(recursive: true));
+        addTearDown(() => oldAlias.delete(recursive: true));
+
+        final selection = await PortableDataRoot(
+          environmentOverride: {
+            'LICO_PORTABLE_DIR': newAlias.path,
+            'LICOUP_PORTABLE_DIR': oldAlias.path,
+          },
+        ).dataHomeSelection();
+
+        expect(selection.path, newAlias.path);
+        expect(selection.source, DataHomeSelectionSource.legacyEnvironment);
+      },
+    );
+  });
 }
 
 Directory _locatorDirectory(String home) {
@@ -461,4 +801,14 @@ Directory _locatorDirectory(String home) {
     return Directory(p.join(home, 'AppData', 'Roaming', 'LicoUp'));
   }
   return Directory(p.join(home, '.config', 'licoup'));
+}
+
+Directory _primaryLocatorDirectory(String home) {
+  if (Platform.isMacOS) {
+    return Directory(p.join(home, 'Library', 'Application Support', 'Lico'));
+  }
+  if (Platform.isWindows) {
+    return Directory(p.join(home, 'AppData', 'Roaming', 'Lico'));
+  }
+  return Directory(p.join(home, '.config', 'lico'));
 }

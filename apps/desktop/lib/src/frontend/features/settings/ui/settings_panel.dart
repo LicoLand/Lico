@@ -5,11 +5,12 @@ import 'package:licoup/src/frontend/shared/ui/lico_toast.dart';
 import 'package:licoup/src/presentation/settings/settings_effect.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_selection_highlight.dart';
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:file_selector/file_selector.dart';
 import 'package:path/path.dart' as p;
-import 'package:licoup/src/frontend/appearance/loading_effect_catalog.dart';
 import 'package:presentation_contract/presentation_contract.dart';
 import 'package:presentation_flutter/presentation_flutter.dart';
 
@@ -24,7 +25,9 @@ import 'package:licoup/src/contracts/client_update_models.dart';
 import 'package:licoup/src/frontend/features/settings/ui/client_update_settings_card.dart';
 import 'package:licoup/src/frontend/features/settings/ui/diagnostics_settings_section.dart';
 import 'package:licoup/src/frontend/features/settings/ui/layout_profile_selector.dart';
+import 'package:licoup/src/frontend/features/settings/ui/loading_effect_selector.dart';
 import 'package:licoup/src/frontend/features/settings/ui/settings_panel_widgets.dart';
+import 'package:licoup/src/frontend/features/settings/ui/wallpaper_selector.dart';
 import 'package:licoup/src/frontend/shared/settings_section_catalog.dart';
 import 'package:licoup/src/frontend/features/settings/ui/startup_autostart_card.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_pane/resize.dart';
@@ -94,6 +97,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
   double _indexWidth = _settingsIndexMinWidth;
   bool _jumpInFlight = false;
   int _jumpRevision = 0;
+  double _contentTopInset = 0;
 
   /// Vertical distance from the viewport top within which a section counts
   /// as the active one for the scroll-spy.
@@ -303,12 +307,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
         _scrollController.hasClients) {
       final context = _keyFor(id).currentContext;
       if (context != null && context.mounted) {
-        await Scrollable.ensureVisible(
-          context,
-          duration: context.motion(LicoMotion.short),
-          curve: Curves.easeOutQuart,
-          alignment: 0.02,
-        );
+        await _settleOn(context);
         // Sections above the target can still be installing their
         // asynchronous regions; their growth shifts the target while the
         // alignment scroll runs. Re-verify against the settled geometry and
@@ -345,6 +344,28 @@ class _SettingsPanelState extends State<SettingsPanel> {
       _scrollController.jumpTo(destination);
       await WidgetsBinding.instance.endOfFrame;
     }
+  }
+
+  /// Brings a section to rest where the first one sits at the top of the
+  /// page, so every section arrives with its whole card in view.
+  Future<void> _settleOn(BuildContext section) async {
+    final target = section.findRenderObject()!;
+    final position = _scrollController.position;
+    final offset =
+        (RenderAbstractViewport.of(target).getOffsetToReveal(target, 0).offset -
+                _contentTopInset)
+            .clamp(position.minScrollExtent, position.maxScrollExtent)
+            .toDouble();
+    final duration = section.motion(LicoMotion.short);
+    if (duration == Duration.zero) {
+      position.jumpTo(offset);
+      return;
+    }
+    await position.animateTo(
+      offset,
+      duration: duration,
+      curve: Curves.easeOutQuart,
+    );
   }
 
   /// Whether the section's top edge sits inside the content viewport.
@@ -509,33 +530,46 @@ class _SettingsPanelState extends State<SettingsPanel> {
     final effectivePadding = hasTrafficLightTop
         ? resolvedPadding.copyWith(top: resolvedPadding.top + 48)
         : resolvedPadding;
-    return Scrollbar(
-      key: _contentKey,
-      controller: _scrollController,
-      child: NotificationListener<ScrollEndNotification>(
-        onNotification: (notification) => _handleScrollEnd(),
-        child: ListView.builder(
-          key: const Key('settings-content-scroll'),
+    _contentTopInset = effectivePadding.top;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The spare width goes into the scroll padding, so the scrollbar and
+        // the wheel area still reach the pane's edges.
+        final gutter = math.max(
+          0.0,
+          (constraints.maxWidth -
+                  effectivePadding.horizontal -
+                  settingsContentMaxWidth) /
+              2,
+        );
+        return Scrollbar(
+          key: _contentKey,
           controller: _scrollController,
-          padding: effectivePadding,
-          itemCount: sections.length * 2 - 1,
-          itemBuilder: (context, index) {
-            if (index.isOdd) {
-              // Equal space above and below the hairline; section headers
-              // and rows use the same vertical token so the gap stays even.
-              // Section cards separate with a clear gap; the clear pane
-              // reads between them, so there is no hairline divider.
-              return const SizedBox(height: 12);
-            }
-            final section = sections[index ~/ 2];
-            return presentation.frameSection(
-              context,
-              key: _keyFor(section.id),
-              child: section.builder(context),
-            );
-          },
-        ),
-      ),
+          child: NotificationListener<ScrollEndNotification>(
+            onNotification: (notification) => _handleScrollEnd(),
+            child: ListView.builder(
+              key: const Key('settings-content-scroll'),
+              controller: _scrollController,
+              padding:
+                  effectivePadding + EdgeInsets.symmetric(horizontal: gutter),
+              itemCount: sections.length * 2 - 1,
+              itemBuilder: (context, index) {
+                if (index.isOdd) {
+                  // Section cards separate with a clear gap; the clear pane
+                  // reads between them, so there is no hairline divider.
+                  return const SizedBox(height: 12);
+                }
+                final section = sections[index ~/ 2];
+                return presentation.frameSection(
+                  context,
+                  key: _keyFor(section.id),
+                  child: section.builder(context),
+                );
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -667,7 +701,8 @@ class _IndexItemState extends State<_IndexItem> {
     final bgColor = _hovered && !widget.selected
         ? LicoSelectionLight.hoverFill(context)
         : Colors.transparent;
-    final fgColor = widget.selected ? colors.selectionInk : colors.text;
+    final iconColor = widget.selected ? colors.selectionInk : colors.text;
+    final ramp = LicoListTypeRamp.of(context);
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -692,22 +727,14 @@ class _IndexItemState extends State<_IndexItem> {
               ),
               child: Row(
                 children: [
-                  Icon(widget.icon, size: 17, color: fgColor),
+                  Icon(widget.icon, size: 17, color: iconColor),
                   const SizedBox(width: LicoContentSpacing.compact),
                   Expanded(
                     child: Text(
                       widget.label,
-                      style:
-                          (widget.selected
-                                  ? LicoListTypeRamp.of(
-                                      context,
-                                    ).denseIndexLabelSelected
-                                  : LicoListTypeRamp.of(
-                                      context,
-                                    ).denseIndexLabel)
-                              .copyWith(
-                                color: fgColor == colors.text ? null : fgColor,
-                              ),
+                      style: widget.selected
+                          ? ramp.denseIndexLabelSelected
+                          : ramp.denseIndexLabel,
                     ),
                   ),
                 ],
@@ -751,7 +778,6 @@ class _GeneralSettings extends StatelessWidget {
               ),
               SettingsDropdownRow<String>(
                 dropdownKey: const Key('settings-locale-dropdown'),
-                icon: Icons.language_outlined,
                 title: strings.language,
                 value: locale,
                 items: [
@@ -850,7 +876,6 @@ class _AppearanceSettings extends StatelessWidget {
         ),
         SettingsDropdownRow<String>(
           dropdownKey: const Key('settings-appearance-dropdown'),
-          icon: Icons.palette_outlined,
           title: strings.appearancePreset,
           value: selectedPresetId,
           enabled: selectablePresets.isNotEmpty,
@@ -865,20 +890,14 @@ class _AppearanceSettings extends StatelessWidget {
             intents.send(SetAppearancePreference(presetId));
           },
         ),
-        SettingsDropdownRow<String>(
-          dropdownKey: const Key('settings-loading-effect-dropdown'),
-          icon: Icons.motion_photos_on_outlined,
-          title: strings.isChinese ? '加载动画' : 'Loading animation',
-          value: loadingEffectForId(projection.loadingEffectId).id,
-          items: [
-            for (final effect in builtInLoadingEffects)
-              SettingsDropdownItem(
-                value: effect.id,
-                label: strings.isChinese
-                    ? effect.chineseLabel
-                    : effect.englishLabel,
-              ),
-          ],
+        WallpaperSelector(
+          binding: binding,
+          selectedId: projection.wallpaperId,
+          wallpapers: projection.wallpapers,
+          canImport: surface == LayoutRuntimeSurface.desktop,
+        ),
+        LoadingEffectSelector(
+          selectedId: projection.loadingEffectId,
           onSelected: (id) => intents.send(SetLoadingEffectPreference(id)),
         ),
         _ReduceMotionSetting(
@@ -890,12 +909,36 @@ class _AppearanceSettings extends StatelessWidget {
           registry: layoutRegistry,
           surface: surface,
         ),
-        if (surface == LayoutRuntimeSurface.desktop)
+        if (surface == LayoutRuntimeSurface.desktop) ...[
+          SettingsControlRow(
+            title: strings.appearanceForAgents,
+            caption: strings.appearanceForAgentsHint,
+            control: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: OutlinedButton.icon(
+                key: const Key('settings-appearance-agent-brief'),
+                onPressed: () {
+                  intents.send(
+                    CopyAgentBrief(
+                      strings.appearanceAgentBrief(
+                        p.dirname(projection.appearancePresetDirectoryPath),
+                      ),
+                    ),
+                  );
+                  showLicoToast(
+                    context,
+                    message: strings.appearanceAgentBriefCopied,
+                  );
+                },
+                icon: const Icon(Icons.copy_rounded, size: 16),
+                label: Text(strings.appearanceAgentBriefCopy),
+              ),
+            ),
+          ),
           DirectoryPathField(
             title: strings.appearancePresetDirectory,
             label: strings.appearancePresetDirectory,
             path: projection.appearancePresetDirectoryPath,
-            icon: Icons.folder_copy_outlined,
             readOnly: true,
             padding: presentation.rowPadding,
             onOpen: (_) {
@@ -908,7 +951,8 @@ class _AppearanceSettings extends StatelessWidget {
               return Future<void>.value();
             },
           ),
-        if (projection.appearancePresetLoadErrorCount > 0)
+        ],
+        if (projection.appearanceFileProblemCount > 0)
           Padding(
             padding: EdgeInsets.fromLTRB(
               presentation.rowPadding.resolve(Directionality.of(context)).left,
@@ -917,8 +961,8 @@ class _AppearanceSettings extends StatelessWidget {
               LicoContentSpacing.item,
             ),
             child: Text(
-              strings.invalidPresetConfigs(
-                projection.appearancePresetLoadErrorCount,
+              strings.appearanceFileProblems(
+                projection.appearanceFileProblemCount,
               ),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.error,
@@ -985,59 +1029,20 @@ class _ReduceMotionSetting extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = LicoStrings.of(context);
-    final colors = context.licoColors;
-    final presentation = layoutSettingsPresentationOf(context);
-    final titleStyle = settingsRowTitleStyle(context);
-    final segments = [
-      (value: ReduceMotionPreference.system, label: strings.followSystem),
-      (value: ReduceMotionPreference.on, label: strings.reduceMotionOn),
-      (value: ReduceMotionPreference.off, label: strings.reduceMotionOff),
-    ];
-    final toggle = SettingsSegmentedControl<ReduceMotionPreference>(
-      key: const Key('settings-reduce-motion'),
-      segments: segments,
-      selected: manualReduced,
-      segmentMinWidth: 72,
-      width: settingsControlWidth,
-      onChanged: (value) =>
-          binding.intents.send(SetReduceMotionPreference(value)),
-    );
-    return Padding(
-      padding: presentation.rowPadding,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 560;
-          final titleRow = Row(
-            children: [
-              Icon(
-                Icons.motion_photos_off_outlined,
-                size: 18,
-                color: colors.textSecondary,
-              ),
-              const SizedBox(width: LicoContentSpacing.compact),
-              Expanded(
-                child: Text(strings.reduceMotionTitle, style: titleStyle),
-              ),
-            ],
-          );
-          if (compact) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                titleRow,
-                const SizedBox(height: LicoContentSpacing.compact),
-                toggle,
-              ],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(child: titleRow),
-              const SizedBox(width: LicoContentSpacing.item),
-              toggle,
-            ],
-          );
-        },
+    return SettingsControlRow(
+      title: strings.reduceMotionTitle,
+      control: SettingsSegmentedControl<ReduceMotionPreference>(
+        key: const Key('settings-reduce-motion'),
+        segments: [
+          (value: ReduceMotionPreference.system, label: strings.followSystem),
+          (value: ReduceMotionPreference.on, label: strings.reduceMotionOn),
+          (value: ReduceMotionPreference.off, label: strings.reduceMotionOff),
+        ],
+        selected: manualReduced,
+        segmentMinWidth: 72,
+        width: settingsControlWidth,
+        onChanged: (value) =>
+            binding.intents.send(SetReduceMotionPreference(value)),
       ),
     );
   }
@@ -1183,7 +1188,6 @@ class _StorageSettingsState extends State<_StorageSettingsBody> {
           label: strings.portableData,
           path: widget.inputs.portableDataPath,
           subtitle: strings.dataHomeSource(widget.inputs.portableDataSource),
-          icon: Icons.folder_outlined,
           readOnly: true,
           padding: presentation.rowPadding,
           onOpen: (_) {
@@ -1207,6 +1211,7 @@ class _StorageSettingsState extends State<_StorageSettingsBody> {
                 alignment: AlignmentDirectional.centerEnd,
                 child: FilledButton.icon(
                   key: const Key('settings-data-home-relocate'),
+                  style: settingsSecondaryActionStyle(context),
                   onPressed: _canRelocateDataHome(context)
                       ? () => unawaited(_chooseDataHomeDestination(context))
                       : null,
@@ -1246,7 +1251,6 @@ class _StorageSettingsState extends State<_StorageSettingsBody> {
           title: strings.conversationArchiveRoot,
           label: strings.snapshotRootPath,
           controller: _snapshotRootController,
-          icon: Icons.inventory_2_outlined,
           padding: presentation.rowPadding,
           enabled: !widget.inputs.savingSnapshotRoot,
           busy: widget.inputs.savingSnapshotRoot,

@@ -88,12 +88,10 @@ export function stageRunnableClient(result, options) {
   copyTree(result.bundle.root, root);
   let appPath = "";
   if (options.platform === "macos") {
-    const defaultAppPath = path.join(root, "licoup.app");
     appPath = path.join(root, packageClientRuntime.appName);
-    if (!existsSync(defaultAppPath)) {
+    if (!existsSync(appPath)) {
       packageFailure("packaged_macos_app_missing");
     }
-    renameSync(defaultAppPath, appPath);
   }
   const executable = runnableExecutableForRoot(root, options.platform);
   if (!existsSync(executable)) packageFailure("runnable_executable_missing");
@@ -119,28 +117,19 @@ export function flutterExecutableForRoot(root, platform) {
   if (platform === "macos") {
     return path.join(
       root,
-      "licoup.app",
+      packageClientRuntime.appName,
       "Contents",
       "MacOS",
-      "licoup",
+      "Lico",
     );
   }
   return path.join(
     root,
-    platform === "windows" ? "licoup.exe" : "licoup",
+    platform === "windows" ? "lico.exe" : "lico",
   );
 }
 
 export function runnableExecutableForRoot(root, platform) {
-  if (platform === "macos") {
-    return path.join(
-      root,
-      packageClientRuntime.appName,
-      "Contents",
-      "MacOS",
-      "licoup",
-    );
-  }
   return flutterExecutableForRoot(root, platform);
 }
 
@@ -151,7 +140,10 @@ function stageFlutterBundle(options) {
   mkdirSync(path.dirname(target), { recursive: true });
   if (options.platform === "macos") {
     // Xcode places build intermediates and debug symbols beside the app.
-    copyTree(path.join(source, "licoup.app"), path.join(target, "licoup.app"));
+    copyTree(
+      path.join(source, packageClientRuntime.appName),
+      path.join(target, packageClientRuntime.appName),
+    );
   } else {
     copyTree(source, target);
   }
@@ -181,11 +173,11 @@ function copySidecar(binaryName, bundle, options) {
     `${binaryName}${suffix}`,
   );
   if (!existsSync(source)) packageFailure("sidecar_binary_missing");
-  if (options.platform === "macos" && binaryName === "licoup") {
+  if (options.platform === "macos" && binaryName === "lico") {
     return stageMacosCustodyHelper(source, bundle, options);
   }
   // Windows and Linux keep the sidecar under `helpers/` beside the GUI
-  // executable — the frontend binary is itself named `licoup`, so the
+  // executable — the frontend binary is itself named `lico`, so the
   // custody-equivalent helper path is what keeps the two products distinct.
   const target = path.join(
     bundle.sidecarDir ?? bundle.executableDir,
@@ -199,6 +191,7 @@ function copySidecar(binaryName, bundle, options) {
 
 export function stageMacosCustodyHelper(source, bundle, options) {
   const appDir = macosAppDirFromBundle(bundle);
+  rmSync(path.join(appDir, "Contents", "Helpers", "LicoUpCustody.app"), { recursive: true, force: true });
   rmSync(macosCustodyHelperPaths(appDir).appPath, { recursive: true, force: true });
   const helper = stageMacosCustodyMetadata(appDir, options);
   copyFileSync(source, helper.executablePath);

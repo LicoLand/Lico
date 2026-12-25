@@ -29,8 +29,8 @@ export const packageClientRuntime = Object.freeze((() => {
       "package-metadata/licoup/packaging-modules.json",
     macosArm64TargetId: "macos-arm64",
     windowsX64TargetId: "windows-x64",
-    bundleId: "land.lico.licoup",
-    appName: "LicoUp.app",
+    bundleId: "land.lico.desktop",
+    appName: "Lico.app",
   };
 })());
 
@@ -188,8 +188,14 @@ export function assertCliReleaseEnvironment(mode, environment) {
   if (environment.LICO_CLI_RELEASE_ARCHIVE?.trim()) {
     packageFailure("cli_release_local_archive_release_refused");
   }
-  if (["LICO_CLI_ARTIFACTS_DIR", "LICOUP_CLI_BIN", "LICO_CLIENT_PATH", "LICOUP_CLI_REPO"]
-    .some((key) => environment[key]?.trim())) {
+  if ([
+    "LICO_CLI_ARTIFACTS_DIR",
+    "LICO_CLI_BIN",
+    "LICOUP_CLI_BIN",
+    "LICO_CLIENT_PATH",
+    "LICO_CLI_REPO",
+    "LICOUP_CLI_REPO",
+  ].some((key) => environment[key]?.trim())) {
     packageFailure("cli_release_override_not_permitted");
   }
 }
@@ -282,8 +288,7 @@ export function runtimeDataPolicyRecord(platform = "generic") {
           ? "system-xdg-data"
           : "system-application-support",
     directoryName: "portable-data",
-    environmentOverride: "LICOUP_HOME",
-    packagedMacAppIgnoresEnvironmentOverride: true,
+    launchArgument: "--data-home",
   });
 }
 

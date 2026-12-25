@@ -10,9 +10,9 @@ import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 
 /// Asserts the conversation material identity [presentation] owns: every
-/// profile renders the demo bubble pair — the user's own bubble as the solid
-/// brand gradient and the agent bubble as an opaque neutral surface. An
-/// opaque profile also paints its sidebar as a solid surface.
+/// profile renders the demo bubble pair — the user's own bubble in the
+/// scheme's violet body and the agent bubble as an opaque neutral surface.
+/// An opaque profile also paints its sidebar as a solid surface.
 Future<void> verifyConversationMaterialIdentity(
   WidgetTester tester, {
   required LayoutAgentsPresentation presentation,
@@ -74,7 +74,7 @@ Future<void> verifyConversationMaterialIdentity(
     );
     final decoration = bubble.decoration! as ShapeDecoration;
     if (type == MessagingUserBubbleGlass) {
-      // Dark: flat accent tint over glass; light keeps the brand gradient.
+      // Dark: flat accent tint over glass; light keeps its gradient body.
       if (decoration.gradient == null) {
         if (opaque) {
           // Dark opaque fill is re-grounded: accent@18% blended over

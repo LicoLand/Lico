@@ -6,9 +6,9 @@ Updated: 2026-10-03
 |:---|:---|:---|
 | **Normative Version** | English (Normative) | Authoritative contract for the extension platform |
 | **Deployment and ownership** | [DEPLOYMENT-PROFILES.md](DEPLOYMENT-PROFILES.md) | Profiles, install closure, the kernel table and the first-party package rule |
-| **Schemas** | `schemas/extensions/` (LicoUp-CLI) | Machine-readable form of every shape below |
-| **Contract crate** | `crates/licoup-extension-contracts/` (LicoUp-CLI) | The rules, catalogs and refusals in executable form |
-| **Package lifecycle** | `crates/licoup/src/platform/extension_packages/` (LicoUp-CLI) | Install, journal, state machines, storage accounting and uninstall |
+| **Schemas** | `schemas/extensions/` (Lico-CLI) | Machine-readable form of every shape below |
+| **Contract crate** | `crates/lico-extension-contracts/` (Lico-CLI) | The rules, catalogs and refusals in executable form |
+| **Package lifecycle** | `crates/lico-extensions-host/src/extension_packages/` (Lico-CLI) | Install, journal, state machines, storage accounting and uninstall |
 | **Agent adapters** | [AGENT-ADAPTERS-ARCHITECTURE.md](AGENT-ADAPTERS-ARCHITECTURE.md) | Current adapter and runtime layering |
 | **Security and data boundaries** | [SECURITY-AND-DATA-BOUNDARY.md](SECURITY-AND-DATA-BOUNDARY.md) | Trust, isolation and data-handling rules |
 | **Documentation Index** | [docs/README.md](../README.md) | Complete documentation table of contents |
@@ -68,7 +68,7 @@ The smallest useful Agent implements exactly the six `agent-execution` methods a
 is complete. It needs no model, no tool call, no session resume, no usage
 reporting and no remote idempotency, and none of those absences is a defect. The
 sample under
-`crates/licoup-extension-contracts/samples/echo-agent/` (LicoUp-CLI)
+`crates/lico-extension-contracts/samples/echo-agent/` (Lico-CLI)
 is that smallest complete Agent.
 
 ## 3. The carrier
@@ -101,7 +101,7 @@ withdrawn.
 
 A `process` runtime may declare the interpreter or virtual machine its entry needs,
 and where that reference points decides who owns it
-(`crates/licoup-extension-contracts/src/manifest.rs`, LicoUp-CLI). A `user:` reference names
+(`crates/lico-extension-contracts/src/manifest.rs`, Lico-CLI). A `user:` reference names
 something the user installed: the host reuses it, never removes it, and never
 bundles an interpreter of its own for it. Any other shared runtime the host
 installed is reference-counted and released only when no package needs it. A
@@ -142,7 +142,7 @@ epoch are four separate identities.
 
 Replacing an installed version, or activating one, changes state that running work
 is reading, so both mutating maintenance operations pass one seam
-(`platform/extension_packages/maintenance.rs`, LicoUp-CLI). The verdict that no local work is
+(`crates/lico-extensions-host/src/extension_packages/maintenance.rs`, Lico-CLI). The verdict that no local work is
 in flight belongs to a single idle-guard owner, it is read as data for the data
 root the operation would change, and a verdict nobody read is a refusal rather
 than an assumed idle host. Read-only work — checking for an update, reading the
@@ -182,18 +182,18 @@ to emit client JSON, and text that merely *looks* like an envelope is still text
 
 A declared cancel capability states what the extension can do; the host never
 upgrades it. The four `agent.cancel` outcomes stay distinct
-(`crates/licoup-extension-contracts/src/agent.rs`, LicoUp-CLI): only `acknowledged` means the
+(`crates/lico-extension-contracts/src/agent.rs`, Lico-CLI): only `acknowledged` means the
 work has demonstrably stopped, `requested` means the request left the machine and
 the effect may still be running, `unsupported` means the extension has no cancel at
 all, and `unknown` means the answer was not observed. Cancellation is a request in
 every case, and no outcome settles an external effect.
 
 Manual stop and force stop are separate authorities
-(`platform/stop_control.rs`, LicoUp-CLI). One manual-stop entry point resolves the durable
+(`platform/stop_control.rs`, Lico-CLI). One manual-stop entry point resolves the durable
 owner of a piece of admitted work — the persistent conversation turn, the durable
 workflow run, the Subagent MCP dispatch claim, or the supervised lane session — and
 routes the request to that owner's own dispatcher. Force stop is narrower: it may
-terminate only a LicoUp-owned process group whose durable ownership record is
+terminate only a Lico-owned process group whose durable ownership record is
 re-verified at execution time, and it never widens to a shared or external process.
 A request is never proof of exit: a bounded observation that sees no exit reports
 the stop as unconfirmed rather than as a stopped process, and every outcome is
@@ -360,12 +360,12 @@ review:
   whose format only that package reads and rewrites and which is not one of the
   formats a migration converts. A silent manifest is a gap rather than a complete
   declaration, and the release contract test reads every `crates/*/package` and
-  `components/*/package` manifest (LicoUp-CLI) to refuse one.
+  `components/*/package` manifest (Lico-CLI) to refuse one.
 
 A package that converts a published client-state format declares how it does so,
 and the contract publishes one kind: a native executable the package itself
 carries (`ConverterKind::NativeExecutable`,
-`crates/licoup-extension-contracts/src/manifest.rs`, LicoUp-CLI). The entry must be a program
+`crates/lico-extension-contracts/src/manifest.rs`, Lico-CLI). The entry must be a program
 inside the package payload, so a converter cannot borrow the client's own runtime
 and make a migration depend on what happens to be installed instead of on the
 package that declared the format. The declaration names the published source
@@ -378,21 +378,21 @@ bounded, and every refusal names the rule and the field it broke
 
 Diagnostics a package writes stay local and bounded. `stdout` carries the program
 protocol and nothing else, diagnostics go to `stderr`
-(`crates/licoup-extension-contracts/src/transport.rs`, LicoUp-CLI), and a diagnostic line over
+(`crates/lico-extension-contracts/src/transport.rs`, Lico-CLI), and a diagnostic line over
 the published bound is truncated rather than allowed to stop the client from
 responding. An instance identity token is not diagnostics: an identity prints its
-label and never its token (`platform/extension_host/identity.rs`, LicoUp-CLI).
+label and never its token (`crates/lico-extensions-host/src/extension_host/identity.rs`, Lico-CLI).
 
 ## 12. Implemented contracts
 
 | Part | State |
 |:---|:---|
-| Profile, transport, Agent, provider, usage, manifest, deployment and UI contracts | Implemented in `licoup-extension-contracts` (LicoUp-CLI), with the schemas under `schemas/extensions/` (LicoUp-CLI) pinned to the crate by the agreement test |
+| Profile, transport, Agent, provider, usage, manifest, deployment and UI contracts | Implemented in `lico-extension-contracts` (Lico-CLI), with the schemas under `schemas/extensions/` (Lico-CLI) pinned to the crate by the agreement test |
 | Kernel ownership table and the first-party package rule | Implemented in the contract crate: the Assistant and the workflow/flywheel are kernel capabilities, and the optional capabilities stay outside the kernel's dependency closure |
 | Compatibility list | Implemented in the manifest contract and enforced by the package store at install and at activation |
 | Data-package category and typed resources | Implemented in the manifest contract and admitted by the package store: a `data` runtime carries no program, and theme, layout, style, font, language and composition resources are typed declarations that name the host primitives and host actions the manifest declares. An executable declaration on a data package, a resource kind or shape this client does not publish, and a binding outside the declared set are refused with a stable reason before anything is published |
-| Package lifecycle transactions | Implemented in `extension_packages` (LicoUp-CLI): offline local import, staged install with an install journal, crash recovery, the package and instance state machines, storage accounting, garbage collection and the uninstall transaction |
-| Package program execution, generation management, the package center and first-launch recommendation | Implemented since: the isolation carrier starts an installed package's own declared entry (`platform/extension_host/runtime.rs`, `platform/extension_host/isolation/package_program.rs`, both LicoUp-CLI), the host owns package generations and the maintenance admission (`platform/extension_packages`, `PackageGenerationAdmission` in `src/lib.rs`, both LicoUp-CLI), the package center matches small declarative rules and records a recommendation without installing, downloading or starting anything (`platform/extension_packages/discovery.rs`, LicoUp-CLI), and the client surfaces are under `apps/desktop/lib/src/application/features/plugin_management/`. `tests/integration/extension_isolation/package_execution.rs` and `codex_package_turn.rs` (both LicoUp-CLI) execute the real carrier |
+| Package lifecycle transactions | Implemented in `extension_packages` (Lico-CLI): offline local import, staged install with an install journal, crash recovery, the package and instance state machines, storage accounting, garbage collection and the uninstall transaction |
+| Package program execution, generation management, the package center and first-launch recommendation | Implemented since: the isolation carrier starts an installed package's own declared entry (`crates/lico-extensions-host/src/extension_host/runtime.rs`, `crates/lico-extensions-host/src/extension_host/isolation/package_program.rs`, both Lico-CLI), the host owns package generations and the maintenance admission (`crates/lico-extensions-host/src/extension_packages`, `PackageGenerationAdmission` in `src/lib.rs`, both Lico-CLI), the package center matches small declarative rules and records a recommendation without installing, downloading or starting anything (`crates/lico-extensions-host/src/extension_packages/discovery.rs`, Lico-CLI), and the client surfaces are under `apps/desktop/lib/src/application/features/plugin_management/`. `tests/integration/extension_isolation/package_execution.rs` and `codex_package_turn.rs` (both Lico-CLI) execute the real carrier |
 
 Nothing above says a package was downloaded, signed or published: the package
 center reads cached catalogue metadata and the probe locations the user allowed,

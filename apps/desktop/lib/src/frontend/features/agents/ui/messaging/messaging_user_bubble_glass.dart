@@ -6,12 +6,11 @@ import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 
-/// User message surface: the demo's own-speaker bubble — a solid violet
-/// body bordered by a hairline rim. Dark presets paint a deep violet
-/// diagonal lifted toward the top edge by the accent lamp, with a soft
-/// violet glow underneath; light presets keep the taro brand gradient.
-/// On hover the **edge light** fades in — a thin bright rim in the
-/// shared white light, nothing more.
+/// User message surface: the demo's own-speaker bubble. Light presets paint
+/// the flat pastel `userBubble` with no rim. Dark presets paint a deep violet
+/// diagonal lifted toward the top edge by the accent lamp, inside a hairline
+/// rim with a soft violet glow underneath; on hover the **edge light** fades
+/// in — a thin bright rim in the shared white light, nothing more.
 class MessagingUserBubbleGlass extends StatelessWidget {
   const MessagingUserBubbleGlass({
     super.key,
@@ -46,18 +45,19 @@ class MessagingUserBubbleGlass extends StatelessWidget {
     final colors = context.licoColors;
     final isDark = colors.isDark;
     // The dark bubble is a solid deep violet, brighter toward the top
-    // where the lamp light lands, with a faint violet glow beneath it;
-    // light presets keep the taro brand gradient.
+    // where the lamp light lands, with a faint violet glow beneath it. The
+    // flat light body stays a gradient too: a theme switch animates this
+    // decoration, and ShapeDecoration cannot lerp a color into a gradient.
     final gradient = LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: isDark
           ? deepVioletBody(colors.accent)
-          : [colors.primaryStrong, colors.primary],
+          : [colors.userBubble, colors.userBubble],
     );
     final restingBorder = isDark
         ? _violetRim(colors.accent).withAlpha(140)
-        : colors.brandBorder.withAlpha(110);
+        : Colors.transparent;
     final content = AnimatedContainer(
       duration: context.motion(LicoMotion.micro),
       curve: LicoMotion.standard,
@@ -81,7 +81,7 @@ class MessagingUserBubbleGlass extends StatelessWidget {
     );
     return MessagingBubbleEdgeGlow(
       borderRadius: borderRadius,
-      lit: hovered,
+      lit: hovered && isDark,
       child: ClipRRect(borderRadius: borderRadius, child: content),
     );
   }

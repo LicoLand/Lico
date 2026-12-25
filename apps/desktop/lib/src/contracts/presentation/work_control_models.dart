@@ -500,8 +500,8 @@ String forceStopRiskLabel(
     chinese ? '正在运行的任务会丢失未保存的进度。' : 'Running tasks lose unsaved progress.',
   'owned-service-terminated' =>
     chinese
-        ? 'LicoUp 启动的本地 Agent 服务会被终止。'
-        : 'The local Agent service LicoUp started is terminated.',
+        ? 'Lico 启动的本地 Agent 服务会被终止。'
+        : 'The local Agent service Lico started is terminated.',
   'service-restart-required' =>
     chinese ? '该服务需要在之后重新启动。' : 'The service must be started again afterwards.',
   _ => chinese ? '强制停止会中断正在运行的任务。' : 'A force stop interrupts running tasks.',

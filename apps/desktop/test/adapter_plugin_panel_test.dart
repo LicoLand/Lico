@@ -285,7 +285,7 @@ void main() {
     expect(find.text('Installed: yes'), findsWidgets);
     expect(find.text('Enabled: yes'), findsWidgets);
     expect(find.text('Active: yes'), findsWidgets);
-    expect(find.text('This package is managed by LicoUp.'), findsWidgets);
+    expect(find.text('This package is managed by Lico.'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -776,6 +776,10 @@ final class _PanelPreferencesRepository
   @override
   Future<PresentationPreferences> setLoadingEffect(String id) async =>
       _preferences = _preferences.copyWith(loadingEffectId: id);
+
+  @override
+  Future<PresentationPreferences> setWallpaper(String id) async =>
+      _preferences = _preferences.copyWith(wallpaperId: id);
 
   @override
   Future<PresentationPreferences> setAppearancePreset(String id) async =>

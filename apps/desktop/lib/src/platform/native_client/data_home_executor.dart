@@ -94,10 +94,11 @@ final class DataHomeExecutor {
         : await context.buildEnvironment();
     final process = await context.startProcess(
       binary.path,
-      dedicated ? exclusiveStdioArguments : stdioArguments,
-      mutateLocator
-          ? environmentWithoutInheritedRoot(builtEnvironment)
-          : builtEnvironment,
+      await context.launchArguments(
+        dedicated ? exclusiveStdioArguments : stdioArguments,
+        mutateLocator: mutateLocator,
+      ),
+      builtEnvironment,
     );
     // A submitted move must finish even after malformed/oversized output.
     // Drain both pipes and wait for exit; never cancel the filesystem writer.
@@ -129,17 +130,6 @@ final class DataHomeExecutor {
     }
   }
 }
-
-Map<String, String> environmentWithoutInheritedRoot(
-  Map<String, String>? environment,
-) => <String, String>{
-  ...?environment,
-  // buildEnvironment may add its internal effective root. The one-shot
-  // process must resolve the boot locator itself, after the UI has closed all
-  // old-root consumers; an inherited shell override is never forwarded.
-  'LICOUP_HOME': '',
-  'LICOUP_PORTABLE_DIR': '',
-};
 
 Future<List<int>> _readBounded(Stream<List<int>> stream, int limit) async {
   final output = BytesBuilder(copy: false);

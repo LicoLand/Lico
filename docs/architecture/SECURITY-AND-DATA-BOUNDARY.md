@@ -4,7 +4,7 @@ Updated: 2026-10-01
 
 English (Normative) · [简体中文](SECURITY-AND-DATA-BOUNDARY.zh-CN.md) · [Back to Architecture README](README.md)
 
-This document defines LicoUp client security boundaries, data flow rules, virtual machine integration isolation, and endpoint encryption standards.
+This document defines Lico client security boundaries, data flow rules, virtual machine integration isolation, and endpoint encryption standards.
 
 ## 1. Virtual Machine Discovery and Remote Protocol Boundaries
 
@@ -20,13 +20,13 @@ It passes one fixed, shell-quoted guest command. Both ACP and Hermes TUI gateway
 
 ## 2. Endpoint protection
 
-The [Devices session](../protocols/licoarc-station-adapter.md) uses `licoarc-client`.
+The [Devices session](../protocols/licoarc-station-adapter.md) uses `cordinary-client`.
 
 Algorithms are combined only when they have distinct roles and validated compositions. The profile locks during the initial handshake. Missing or failed security checks strictly prohibit fallback to plaintext communication.
 
 ## 3. Platform Secret Custody
 
-The client probes platform capabilities and selects system secure storage when available, otherwise explicitly falling back to ephemeral in-memory storage. Private key custody and local Provider selection remain LicoUp responsibilities; wire-observable profiles and negotiation belong to the fixed Lico Arc Protocol Line.
+The client probes platform capabilities and selects system secure storage when available, otherwise explicitly falling back to ephemeral in-memory storage. Private key custody and local Provider selection remain Lico responsibilities; wire-observable profiles and negotiation belong to the fixed Cordinary Protocol Line.
 
 ## 4. Data Boundaries and Rules
 
@@ -48,7 +48,7 @@ The client strictly adheres to these data boundaries:
 - **Controlled Disclosure**: External MCP requests contain only exact text and files shown in one-shot user confirmations.
 - **Ciphertext in Transit**: Content leaving the client without explicit external service confirmation must be encrypted for the designated peer.
 - **Encrypt-then-Send, Verify-then-Use**: Senders encrypt before network transmission; receivers authenticate and verify freshness/anti-replay before consumption.
-- **Zero-Trust Stations**: Compatible stations are outside the trusted boundary and outside LicoUp's history path. Private keys and approval policies stay entirely with endpoints.
+- **Zero-Trust Stations**: Compatible stations are outside the trusted boundary and outside Lico's history path. Private keys and approval policies stay entirely with endpoints.
 - **Safe Summaries**: Logs and reports retain only security summaries, never raw user content or secret keys.
 
 ## 5. Collaboration authority and isolation

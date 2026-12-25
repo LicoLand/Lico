@@ -24,7 +24,7 @@ final class FilePresentationPreferencesRepository
        _fallback = fallback,
        _beforeReplace = beforeReplace;
 
-  static const _fileName = 'appearance-preferences.json';
+  static const fileName = 'appearance-preferences.json';
   static int _temporarySequence = 0;
 
   final PortableDataRoot _portableData;
@@ -68,6 +68,10 @@ final class FilePresentationPreferencesRepository
       _update((current) => current.copyWith(loadingEffectId: id));
 
   @override
+  Future<PresentationPreferences> setWallpaper(String id) =>
+      _update((current) => current.copyWith(wallpaperId: id));
+
+  @override
   Future<PresentationPreferences> setResourceSelection(
     PresentationResourceKind kind,
     PresentationResourceSelection? selection,
@@ -81,9 +85,13 @@ final class FilePresentationPreferencesRepository
       return _withFileLock(
         destination,
         () async {
-          final loaded = await _read(destination);
-          final next = mutate(loaded.preferences);
-          await _writeAtomically(destination, next);
+          final document = await _readDocument(destination);
+          final next = mutate(_parse(document));
+          await _writeAtomically(destination, {
+            for (final MapEntry(:key, :value) in (document ?? const {}).entries)
+              if (!PresentationPreferences.fields.contains(key)) key: value,
+            ...next.toJson(),
+          });
           return next;
         },
         errorCode: PresentationPreferencesRepositoryErrorCode.writeFailed,
@@ -95,21 +103,30 @@ final class FilePresentationPreferencesRepository
     final destination = await _preferencesFile();
     return _withFileLock(
       destination,
-      () => _read(destination),
+      () async => PresentationPreferencesLoadResult(
+        preferences: _parse(await _readDocument(destination)),
+      ),
       errorCode: PresentationPreferencesRepositoryErrorCode.readFailed,
     );
   }
 
-  Future<PresentationPreferencesLoadResult> _read(File destination) async {
-    if (!await destination.exists()) {
-      return PresentationPreferencesLoadResult(preferences: _fallback);
-    }
+  Future<Map<String, Object?>?> _readDocument(File destination) async {
+    if (!await destination.exists()) return null;
     try {
       final decoded = jsonDecode(await destination.readAsString());
-      if (decoded is! Map) {
-        throw const FormatException('presentation_document_invalid');
-      }
-      final document = Map<String, Object?>.from(decoded);
+      if (decoded is Map) return Map<String, Object?>.from(decoded);
+    } on FormatException {
+      // Reported below like any other document this build cannot use.
+    }
+    throw const PresentationPreferencesRepositoryException(
+      PresentationPreferencesRepositoryErrorCode.readFailed,
+    );
+  }
+
+  PresentationPreferences _parse(Map<String, Object?>? stored) {
+    if (stored == null) return _fallback;
+    try {
+      final document = Map<String, Object?>.of(stored);
       // Load-time legacy id upgrade: a document persisted before the
       // dashboard/desktop rename keeps the user's layout choice by resolving
       // the retired id to the renamed profile. The write path is untouched;
@@ -120,12 +137,7 @@ final class FilePresentationPreferencesRepository
               document['layoutProfileId']! as String,
             );
       }
-      return PresentationPreferencesLoadResult(
-        preferences: PresentationPreferences.fromJson(
-          document,
-          fallback: _fallback,
-        ),
-      );
+      return PresentationPreferences.fromJson(document, fallback: _fallback);
     } on FormatException {
       throw const PresentationPreferencesRepositoryException(
         PresentationPreferencesRepositoryErrorCode.readFailed,
@@ -135,7 +147,7 @@ final class FilePresentationPreferencesRepository
 
   Future<void> _writeAtomically(
     File destination,
-    PresentationPreferences preferences,
+    Map<String, Object?> document,
   ) async {
     await destination.parent.create(recursive: true);
     final temporary = File(
@@ -146,7 +158,7 @@ final class FilePresentationPreferencesRepository
     );
     try {
       await temporary.writeAsString(
-        const JsonEncoder.withIndent('  ').convert(preferences.toJson()),
+        const JsonEncoder.withIndent('  ').convert(document),
         flush: true,
       );
       await _beforeReplace?.call(temporary, destination);
@@ -197,7 +209,7 @@ final class FilePresentationPreferencesRepository
   Future<File> _preferencesFile() async {
     try {
       final root = await _portableData.clientDirectory();
-      return File(p.join(root.path, _fileName));
+      return File(p.join(root.path, fileName));
     } on FileSystemException {
       throw const PresentationPreferencesRepositoryException(
         PresentationPreferencesRepositoryErrorCode.readFailed,

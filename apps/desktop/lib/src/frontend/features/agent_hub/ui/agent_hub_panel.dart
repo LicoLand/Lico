@@ -1,3 +1,4 @@
+import 'package:licoup/src/frontend/shared/ui/apple_buttons.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 import 'dart:async';
@@ -1055,9 +1056,7 @@ final class _HubTileSurfaceState extends State<_HubTileSurface> {
         decoration: BoxDecoration(
           color: colors.isDark
               ? LicoPaneGlass.contentInnerCardFill
-              : (colors.isDark
-                    ? LicoPaneGlass.contentInnerCardFill
-                    : colors.surfaceLow),
+              : colors.surface,
           borderRadius: borderRadius,
           boxShadow: _hovered ? LicoElevation.raised.shadows(colors) : const [],
         ),
@@ -1147,7 +1146,7 @@ final class _HubFilterChip extends StatelessWidget {
     final fill = selected
         ? (isDark
               ? Colors.white.withValues(alpha: 0.12)
-              : Colors.white.withValues(alpha: 0.88))
+              : colors.selectedSurface)
         : (isDark ? Colors.transparent : colors.surfaceLow);
     final gradient = selected && isDark
         ? RadialGradient(
@@ -1160,9 +1159,7 @@ final class _HubFilterChip extends StatelessWidget {
           )
         : null;
     final stroke = selected
-        ? (isDark
-              ? Colors.white.withValues(alpha: 0.20)
-              : Colors.black.withValues(alpha: 0.10))
+        ? (isDark ? Colors.white.withValues(alpha: 0.20) : colors.brandBorder)
         : colors.line;
     return Material(
       color: Colors.transparent,
@@ -1339,7 +1336,9 @@ final class _AgentHubDetailPage extends StatelessWidget {
                       if (recipe.updateAvailable)
                         FilledButton.tonal(
                           key: Key('agent-hub-update-${recipe.id}'),
-                          style: _ctaStyle(buttonHeight),
+                          style: _ctaStyle(
+                            buttonHeight,
+                          ).merge(AppleControlButtons.lightSecondary(colors)),
                           onPressed: actions.updateEnabled && !busy
                               ? onUpdate
                               : null,
@@ -1747,7 +1746,7 @@ final class _DetailPluginCard extends StatelessWidget {
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
-                    ),
+                    ).merge(AppleControlButtons.lightSecondary(colors)),
                     onPressed: () => binding.intents.send(
                       PlanPluginInstall(agentId, entry.id),
                     ),

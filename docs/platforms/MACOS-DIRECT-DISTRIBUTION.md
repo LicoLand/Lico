@@ -18,7 +18,7 @@ and submission model is a different product boundary.
 | Request only resources the macOS app actually needs, and only when the current user action needs them | Camera purpose strings stay out of the macOS target. Automatic discovery probes only the Agent Scan Path Manifest, does not execute third-party Agent binaries at launch, resolves home from the environment (including firmlink-equivalent home paths), and classifies personal library roots, photo/music libraries, network volumes, iCloud containers, and other-app containers lexically without stating them. Token usage waits until Monitoring is opened. Opening an Agent's conversation interface may still read that Agent's own store | Implemented |
 | Accurately disclose privacy behavior and bundled SDK practices | The policy gate checks `PrivacyInfo.xcprivacy`; the manifest declares no tracking or project-operated collection and lists File Timestamp, System Boot Time, and User Defaults API reasons. The DMG packager includes the bilingual privacy policy. | Check the disclosures in the finished app and DMG for each release |
 | Protect users from changed or substituted update code | A macOS update must match the installed app's exact Developer ID designated requirement and team and pass code-signing, Hardened Runtime, timestamp, stapled-ticket, and Gatekeeper checks before replacement; the replacement script repeats the checks | Implemented; real update proof pending |
-| Take responsibility for distributed code and dependencies | LicoUp no longer downloads, installs, updates, rolls back, or synchronizes skills. It only discovers local skills and can move a selected local directory to the system Trash. The release bundles the AGPL license, project notice, Flutter/Dart notices, and a target-filtered inventory plus available license texts from the locked Rust dependency graph | Implemented for skills and bundled notices |
+| Take responsibility for distributed code and dependencies | Lico no longer downloads, installs, updates, rolls back, or synchronizes skills. It only discovers local skills and can move a selected local directory to the system Trash. The release bundles the AGPL license, project notice, Flutter/Dart notices, and a target-filtered inventory plus available license texts from the locked Rust dependency graph | Implemented for skills and bundled notices |
 | Keep protected credentials out of source and remote verification jobs | The verification workflow does not sign or notarize releases. Local install and custody-signing modes do not produce a notarized release. | Required for each release |
 
 ## Direct distribution versus the Mac App Store
@@ -26,14 +26,14 @@ and submission model is a different product boundary.
 Apple's App Review Guideline 2.5.2 restricts App Store apps from downloading,
 installing, or executing code that changes app functionality. That review rule
 is not a substitute for the Developer ID rules used by this direct channel.
-LicoUp nevertheless keeps skill delivery out of the product, and the repository
+Lico nevertheless keeps skill delivery out of the product, and the repository
 does not present the current process-running, self-update, or optional adapter
 model as Mac App Store compatible.
 
 Any optional third-party adapter or collaboration package obtained separately
-from LicoUp remains third-party software. It is not made trustworthy by the
-LicoUp app's notarization ticket. The publisher remains responsible for code
-bundled in or distributed as part of an official LicoUp release, while users
+from Lico remains third-party software. It is not made trustworthy by the
+Lico app's notarization ticket. The publisher remains responsible for code
+bundled in or distributed as part of an official Lico release, while users
 remain responsible for software they independently place in local agent roots.
 
 ## Release acceptance boundary
@@ -64,10 +64,10 @@ local gates. Follow the [macOS release guide](../releases/PROMOTION-GATES.md).
 
 ## Local custody validation
 
-The sole custody binary is `licoup` inside
-`Contents/Helpers/LicoUpCustody.app/Contents/MacOS`, with bundle ID
-`land.lico.licoup.custody`. The main app retains `land.lico.licoup`.
-The app ships no `Contents/MacOS/licoup` alias; the single signed binary lives in the helper's
+The sole custody binary is `lico` inside
+`Contents/Helpers/LicoCustody.app/Contents/MacOS`, with bundle ID
+`land.lico.desktop.custody`. The main app uses `land.lico.desktop`.
+The app ships no `Contents/MacOS/lico` alias; the single signed binary lives in the helper's
 executable, preserving existing launch agents and provider token helpers
 without rewriting private configuration. Flutter invokes the helper directly
 and does not fall back to an external or old sibling binary. The helper layout is defined by `package-client/macos/metadata.mjs` and

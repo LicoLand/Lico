@@ -54,6 +54,38 @@ void main() {
     expect(opened, ['codex']);
   });
 
+  testWidgets('the light portrait badge opens the avatar picker', (
+    tester,
+  ) async {
+    final picked = <String>[];
+    await pumpPanel(
+      tester,
+      brightness: Brightness.light,
+      onSelfMascotChanged: picked.add,
+      onOpenSettings: () {},
+    );
+    await tester.tap(find.byKey(const Key('canonical-group-member-self')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('member-profile-cover')), findsOneWidget);
+    expect(find.byKey(const Key('messaging-mascot-pick-luna')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('member-profile-change-avatar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('messaging-mascot-pick-luna')));
+    await tester.pumpAndSettle();
+    expect(picked, ['luna']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dark keeps the inline portrait without a cover', (tester) async {
+    await pumpPanel(tester, onSelfMascotChanged: (_) {});
+    await tester.tap(find.byKey(const Key('canonical-group-member-self')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('member-profile-card-self')), findsOneWidget);
+    expect(find.byKey(const Key('member-profile-cover')), findsNothing);
+    expect(find.byKey(const Key('member-profile-change-avatar')), findsNothing);
+  });
+
   testWidgets('tapping self opens the self card with identity rows', (
     tester,
   ) async {

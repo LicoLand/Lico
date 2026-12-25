@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('native history policy states the local read-only responsibility', () {
-    expect(nativeConversationReadOnlyMessageZh, contains('LicoUp'));
+    expect(nativeConversationReadOnlyMessageZh, contains('Lico'));
     expect(nativeConversationReadOnlyMessageZh, contains('本机只读'));
     expect(nativeConversationReadOnlyMessageZh, contains('不会修改或删除源智能体会话'));
     expect(nativeConversationReadOnlyMessageEn, contains('on this device'));

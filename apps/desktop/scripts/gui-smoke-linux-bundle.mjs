@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createDesktopTestHomes } from "./desktop-test-environment.mjs";
 import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -12,7 +13,7 @@ function findLinuxBundle() {
   const candidates = [];
   for (const mode of existsSync(bundleRoot) ? readdirSync(bundleRoot) : []) {
     const bundleDir = path.join(bundleRoot, mode, "bundle");
-    if (existsSync(path.join(bundleDir, "licoup"))) {
+    if (existsSync(path.join(bundleDir, "lico"))) {
       candidates.push(bundleDir);
     }
   }
@@ -112,8 +113,8 @@ async function main() {
   requireTool("identify");
 
   const bundleDir = findLinuxBundle();
-  const flutterBinary = path.join(bundleDir, "licoup");
-  const cli = path.join(bundleDir, "helpers", "licoup");
+  const flutterBinary = path.join(bundleDir, "lico");
+  const cli = path.join(bundleDir, "helpers", "lico");
   const packagingManifest = path.join(
     bundleDir,
     "package-metadata",
@@ -148,18 +149,19 @@ async function main() {
   );
   mkdirSync(artifactDir, { recursive: true });
 
-  const dataDir = path.join(os.tmpdir(), `lico-linux-gui-${process.pid}-${Date.now()}`);
-  mkdirSync(dataDir, { recursive: true });
+  const home = mkdtempSync(path.join(os.tmpdir(), "lico-linux-gui-"));
+  const { env: homes, dataHome: dataDir } = createDesktopTestHomes(home);
 
   const display = `:${100 + (process.pid % 400)}`;
   const env = {
-    ...process.env,
+    ...homes,
+    PATH: process.env.PATH,
+    LANG: process.env.LANG,
     DISPLAY: display,
     GDK_BACKEND: "x11",
     GDK_GL: "software",
     LIBGL_ALWAYS_SOFTWARE: "1",
     NO_AT_BRIDGE: "1",
-    LICOUP_HOME: dataDir,
   };
   const xvfb = spawn(
     "Xvfb",
@@ -176,7 +178,7 @@ async function main() {
       throw new Error(`Xvfb exited early with code ${xvfb.exitCode}`);
     }
 
-    app = spawn(flutterBinary, ["--enable-software-rendering"], {
+    app = spawn(flutterBinary, ["--enable-software-rendering", "--data-home", dataDir], {
       cwd: bundleDir,
       env,
       stdio: ["ignore", "pipe", "pipe"],
@@ -258,7 +260,7 @@ async function main() {
     if (xvfb.exitCode == null) {
       xvfb.kill("SIGTERM");
     }
-    rmSync(dataDir, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
   }
 }
 

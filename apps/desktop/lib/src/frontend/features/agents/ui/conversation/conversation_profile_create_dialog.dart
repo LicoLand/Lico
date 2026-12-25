@@ -249,7 +249,7 @@ class _ConversationProfileCreateDialogState
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(LicoRadius.chip),
-          borderSide: BorderSide(color: colors.accent),
+          borderSide: BorderSide(color: colors.selectionInk),
         ),
       );
 

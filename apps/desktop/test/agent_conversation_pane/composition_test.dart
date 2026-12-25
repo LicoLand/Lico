@@ -51,6 +51,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('requests that wait for the user dock above the composer', (
+    tester,
+  ) async {
+    Widget build(Widget? approvals) => LayoutAgentsStrategyScope(
+      strategy: const AgentsPresentationStrategy.messaging(),
+      child: FixtureLayoutPresentationScope(
+        agents: const FixtureLayoutAgentsPresentation(),
+        child: paneTestApp(
+          AgentConversationActivePane(
+            state: paneTestState(
+              liveMessages: const [
+                AgentConversationMessage(
+                  id: 'm1',
+                  role: 'user',
+                  text: 'hello',
+                  createdAt: '2026-07-23T00:00:01Z',
+                ),
+              ],
+            ),
+            actions: paneTestActions(),
+            header: paneTestHeader(),
+            approvals: approvals,
+          ),
+        ),
+      ),
+    );
+    double bottomInset() => tester
+        .widget<AgentConversationMessageList>(
+          find.byType(AgentConversationMessageList),
+        )
+        .bottomOverlayInset;
+
+    await tester.pumpWidget(build(null));
+    await tester.pumpAndSettle();
+    final idle = bottomInset();
+
+    const request = SizedBox(key: Key('request'), width: 200, height: 90);
+    await tester.pumpWidget(build(request));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.byKey(const Key('request'))).bottom,
+      lessThanOrEqualTo(
+        tester.getRect(find.byType(RuntimeMessageComposer)).top,
+      ),
+    );
+    // The newest message stays above the request instead of behind it.
+    expect(bottomInset(), idle + 90);
+  });
+
   testWidgets('transcript fade boundary follows the header extent', (
     tester,
   ) async {

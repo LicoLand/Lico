@@ -8,6 +8,8 @@ import 'package:licoup/src/contracts/agent_conversation_tab_activity.dart';
 import 'package:licoup/src/contracts/generated/conversation_protocol.g.dart';
 import 'package:licoup/src/frontend/features/agents/ui/native_approval_card.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_approval_card.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
 import 'package:licoup/src/presentation/conversation/conversation_intent.dart';
@@ -149,7 +151,7 @@ void main() {
     expect(rpc.requests, isEmpty);
   });
 
-  testWidgets('the card sends Allow and Deny decisions', (tester) async {
+  testWidgets('each request gets its own card and decisions', (tester) async {
     final intents = _RecordingIntents();
     await tester.pumpWidget(
       MaterialApp(
@@ -162,7 +164,7 @@ void main() {
         ],
         theme: buildLicoTheme(platformBrightness: Brightness.light),
         home: Scaffold(
-          body: NativeApprovalCard(
+          body: NativeApprovalCards(
             approvals: [
               NativeApprovalRequestProjection(
                 pendingOperationId: 'op-1',
@@ -184,8 +186,16 @@ void main() {
       ),
     );
 
-    expect(find.text('Waiting for approval'), findsOneWidget);
-    expect(find.text('codex · Run npm test'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('Waiting for approval')),
+      findsOneWidget,
+    );
+    expect(find.byType(LicoApprovalCard), findsNWidgets(2));
+    expect(find.text('Codex requests: Run npm test'), findsOneWidget);
+    expect(find.text('Tools: shell'), findsOneWidget);
+    expect(find.text('Allow once'), findsNWidgets(2));
+    // Only the request being answered shows progress.
+    expect(find.byType(LicoLoadingIndicator), findsOneWidget);
     expect(find.byKey(const Key('native-approval-error')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('native-approval-allow-op-1')));

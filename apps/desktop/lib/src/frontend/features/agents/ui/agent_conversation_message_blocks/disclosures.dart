@@ -158,7 +158,7 @@ class _MessageDetailsDisclosureState extends State<_MessageDetailsDisclosure> {
       child: MessageMarkdown(
         data: widget.details,
         foreground: colors.textMuted,
-        accent: colors.accent,
+        accent: colors.selectionInk,
         codeBackground: widget.codeBackground,
         blockBackground: widget.blockBackground,
         borderColor: Colors.white.withAlpha(colors.isDark ? 36 : 56),
@@ -208,7 +208,7 @@ class _RecommendedPluginsDisclosureState
       child: MessageMarkdown(
         data: widget.blocks.join('\n\n'),
         foreground: colors.text,
-        accent: colors.accent,
+        accent: colors.selectionInk,
         codeBackground: widget.codeBackground,
         blockBackground: widget.blockBackground,
         borderColor: Colors.white.withAlpha(colors.isDark ? 36 : 56),

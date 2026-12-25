@@ -53,7 +53,7 @@ String formatMemoryCapacity(int bytes) {
   return '${gigaBytes.toStringAsFixed(0)} GB';
 }
 
-/// Stable segment palette for LicoUp plus running agents.
+/// Stable segment palette for Lico plus running agents.
 List<Color> memoryUsageSegmentPalette(LicoThemeColors colors) {
   return [
     colors.accent,
@@ -66,7 +66,7 @@ List<Color> memoryUsageSegmentPalette(LicoThemeColors colors) {
 }
 
 /// Full-circle ring whose arc length is machine capacity. Filled segments are
-/// LicoUp and each running agent; the remainder of the track stays dim.
+/// Lico and each running agent; the remainder of the track stays dim.
 final class MemoryUsageRingPainter extends CustomPainter {
   const MemoryUsageRingPainter({
     required this.segments,

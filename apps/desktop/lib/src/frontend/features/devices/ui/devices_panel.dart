@@ -13,7 +13,7 @@ import 'package:licoup/src/presentation/devices/devices_intent.dart';
 import 'package:licoup/src/presentation/devices/devices_projection.dart';
 import 'package:licoup/src/presentation/presentation_semantics.dart';
 
-/// The Devices surface: join a LicoArc station, pair with another desktop,
+/// The Devices surface: join a Cordinary station, pair with another desktop,
 /// manage paired devices, and send an agent message to a paired device.
 class DevicesPanel extends StatefulWidget {
   const DevicesPanel({super.key, required this.binding});

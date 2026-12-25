@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'package:licoup/src/frontend/appearance/appearance_visuals.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/messaging_desktop_tokens.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_content_spacing.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 
 // Shared Demo `.profile-card` primitives: gradient cover band, avatar ring,
@@ -140,7 +142,7 @@ final class LicoProfileCapChip extends StatelessWidget {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 11, color: colors.accent),
+        style: TextStyle(fontSize: 11, color: colors.selectionInk),
       ),
     );
   }
@@ -148,8 +150,9 @@ final class LicoProfileCapChip extends StatelessWidget {
 
 enum LicoProfileActionKind { filled, quiet, danger }
 
-/// One `.pc-actions .btn`: equal-width capsule — brand-filled, quiet
-/// raised-surface, or danger-outlined — matching the demo's action row.
+/// One `.pc-actions .btn`: equal-width button — filled, quiet or
+/// danger-outlined — matching the demo's action row. Light presets paint the
+/// shared primary and secondary button colors; dark keeps glass capsules.
 final class LicoProfileAction extends StatelessWidget {
   const LicoProfileAction({
     super.key,
@@ -176,7 +179,20 @@ final class LicoProfileAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.licoColors;
     final textTheme = Theme.of(context).textTheme;
+    final isDark = colors.isDark;
     final filled = kind == LicoProfileActionKind.filled;
+    if (filled && enabled && context.appearanceVisuals.raisedControls) {
+      return FilledButton(
+        key: actionKey,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(88, 36),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+        ),
+        onPressed: onPressed,
+        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      );
+    }
     final Color foreground;
     final Color background;
     final Color borderColor;
@@ -191,39 +207,43 @@ final class LicoProfileAction extends StatelessWidget {
       background = Colors.transparent;
       borderColor = colors.error.withAlpha(120);
     } else if (filled) {
-      foreground = colors.text;
-      background = colors.isDark
+      foreground = isDark ? colors.text : colors.textOnPrimary;
+      background = isDark
           ? Colors.white.withValues(alpha: 0.14)
-          : colors.surfaceLow;
-      borderColor = colors.isDark
+          : colors.primary;
+      borderColor = isDark
           ? Colors.white.withValues(alpha: 0.14)
-          : colors.line;
+          : Colors.transparent;
     } else {
       foreground = colors.textSecondary;
-      background = colors.surfaceLow;
+      background = isDark ? colors.surfaceLow : colors.surface;
       borderColor = colors.line;
     }
+    final borderRadius = BorderRadius.circular(
+      isDark ? 999 : LicoRadius.floating,
+    );
+    final compact = isDark && kind == LicoProfileActionKind.quiet;
     return Material(
       color: Colors.transparent,
       child: InkWell(
         key: actionKey,
         onTap: enabled ? onPressed : null,
-        borderRadius: _profileChipBorderRadius,
+        borderRadius: borderRadius,
         child: Ink(
           decoration: continuousHairlineDecoration(
             color: background,
-            borderRadius: _profileChipBorderRadius,
+            borderRadius: borderRadius,
             stroke: borderColor,
             strokeWidth: MessagingDesktopMetrics.hairline,
           ),
           child: ConstrainedBox(
-            constraints: kind == LicoProfileActionKind.quiet
+            constraints: compact
                 ? const BoxConstraints()
                 : const BoxConstraints(minHeight: 36, minWidth: 88),
             child: Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: kind == LicoProfileActionKind.quiet ? 12 : 16,
-                vertical: kind == LicoProfileActionKind.quiet ? 7 : 8,
+                horizontal: compact ? 12 : 16,
+                vertical: compact ? 7 : 8,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -238,14 +258,14 @@ final class LicoProfileAction extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: kind == LicoProfileActionKind.quiet
+                      style: compact
                           ? TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: foreground,
                             )
                           : textTheme.labelSmall?.copyWith(
-                              fontSize: 12,
+                              fontSize: isDark ? 12 : 13,
                               height: 1,
                               fontWeight: FontWeight.w600,
                               color: foreground,
@@ -265,7 +285,3 @@ final class LicoProfileAction extends StatelessWidget {
     );
   }
 }
-
-const BorderRadius _profileChipBorderRadius = BorderRadius.all(
-  Radius.circular(999),
-);

@@ -1,5 +1,5 @@
 name: licoup
-description: "LicoUp Flutter desktop client."
+description: "Lico Flutter desktop client."
 # This application package is distributed as source and platform artifacts,
 # not as a reusable pub.dev package.
 publish_to: 'none'

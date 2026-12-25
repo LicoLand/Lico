@@ -1,5 +1,7 @@
+import 'package:licoup/src/contracts/presentation/loading_effect_preference.dart';
 import 'package:licoup/src/contracts/presentation/presentation_preferences.dart';
 import 'package:licoup/src/contracts/client_update_models.dart';
+import 'package:licoup/src/contracts/presentation/wallpaper_preference.dart';
 import 'package:licoup/src/presentation/presentation_semantics.dart';
 
 export 'package:licoup/src/contracts/terminal_command.dart'
@@ -226,7 +228,7 @@ final class SettingsResourceUsageProjection {
 
 enum SettingsAutostartPhase { loading, ready, applying, unsupported, failed }
 
-/// The macOS "install terminal command" entry (/usr/local/bin/licoup).
+/// The macOS "install terminal command" entry (/usr/local/bin/lico).
 enum TerminalCommandPhase { loading, ready, applying, unsupported }
 
 enum TerminalCommandLinkStatus { notInstalled, installed, stale, occupied }
@@ -355,7 +357,8 @@ final class SettingsProjection {
   SettingsProjection({
     required this.appearancePresetId,
     this.reduceMotion = ReduceMotionPreference.system,
-    this.loadingEffectId = 'spinner',
+    this.loadingEffectId = LoadingEffectIds.theme,
+    this.wallpaperId = WallpaperIds.theme,
     required Iterable<SettingsAppearancePresetProjection> appearancePresets,
     required Iterable<PresentationChoice> localeChoices,
     required Iterable<PresentationChoice> layoutChoices,
@@ -365,7 +368,7 @@ final class SettingsProjection {
     required this.layoutPhase,
     required this.layoutFailureReasonCode,
     required this.appearancePresetDirectoryPath,
-    required this.appearancePresetLoadErrorCount,
+    required this.appearanceFileProblemCount,
     required this.portableDataPath,
     this.portableDataSource = '',
     required this.snapshotRootPath,
@@ -386,6 +389,7 @@ final class SettingsProjection {
   final String appearancePresetId;
   final ReduceMotionPreference reduceMotion;
   final String loadingEffectId;
+  final String wallpaperId;
   final List<SettingsAppearancePresetProjection> appearancePresets;
   final List<PresentationChoice> localeChoices;
   final List<PresentationChoice> layoutChoices;
@@ -398,7 +402,7 @@ final class SettingsProjection {
   final PresentationPhase layoutPhase;
   final String layoutFailureReasonCode;
   final String appearancePresetDirectoryPath;
-  final int appearancePresetLoadErrorCount;
+  final int appearanceFileProblemCount;
   final String portableDataPath;
   final String portableDataSource;
   final String snapshotRootPath;

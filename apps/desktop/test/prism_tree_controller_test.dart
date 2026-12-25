@@ -6,7 +6,9 @@ import 'package:riverpod/riverpod.dart';
 import 'package:licoup/src/application/features/conversations/client_conversation_controller.dart';
 import 'package:licoup/src/backend/features/conversations/services/client_conversation_service.dart';
 import 'package:licoup/src/contracts/conversation_native_port.dart';
+import 'package:licoup/src/contracts/prism_approval.dart';
 import 'package:licoup/src/contracts/prism_tree.dart';
+import 'package:licoup/src/presentation/conversation/prism_room_runs_providers.dart';
 import 'package:licoup/src/presentation/conversation/prism_tree_providers.dart';
 
 void main() {
@@ -330,6 +332,84 @@ void main() {
       ));
       await Future<void>.delayed(Duration.zero);
     });
+
+    test(
+      'secondary status path reconciles pendingApprovals and approvalDecisions into room runs',
+      () async {
+        final runner = _PrismRoomRunner()
+          ..statusResponse = {
+            'runId': 'run-1',
+            'agentId': 'codex',
+            'state': 'waiting-approval',
+            'pendingApprovals': [
+              {
+                'sessionId': 'sess-1',
+                'turnId': 'turn-1',
+                'payload': {
+                  'agentId': 'codex',
+                  'approvalId': 'ap-2',
+                  'adapterCallbackTokenRef': 'tok-2',
+                  'displaySummary': 'Execute verification',
+                  'requestedTools': ['run_command'],
+                },
+              },
+            ],
+            'approvalDecisions': [
+              {
+                'approvalId': 'ap-1',
+                'outcome': 'allowed',
+                'by': 'assistant',
+                'risk': 'low',
+                'summary': 'Inspect config',
+                'requestedTools': ['read_file'],
+                'reason': 'Low-risk inspection',
+                'feasibility': 'Read-only',
+                'requestedAtUnixMs': 10,
+                'decidedAtUnixMs': 20,
+              },
+            ],
+            'nativeTree': {
+              'coverage': 'observed',
+              'revision': 'rev-3',
+              'nodes': [
+                {
+                  'id': '0.a',
+                  'label': 'Session',
+                  'state': 'running',
+                  'coverage': 'observed',
+                },
+              ],
+            },
+          };
+        final controller = ClientConversationController(native: runner);
+        addTearDown(controller.dispose);
+        await controller.initialize();
+        await controller.selectConversation('room');
+
+        final container = ProviderContainer(
+          overrides: [
+            prismTreeReaderProvider.overrideWithValue(controller.readPrismTree),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final key = (conversationId: 'room', runId: 'run-1');
+        final treeState = await container.read(prismTreeProvider(key).future);
+        expect(treeState.pendingApprovals, hasLength(1));
+        expect(treeState.pendingApprovals.single.approvalId, 'ap-2');
+        expect(treeState.approvalDecisions, hasLength(1));
+        expect(
+          treeState.approvalDecisions.single.authority,
+          PrismApprovalAuthority.assistant,
+        );
+
+        final liveRun = container.read(prismLiveRunProvider(key));
+        expect(liveRun, isNotNull);
+        expect(liveRun!.isWaitingApproval, isTrue);
+        expect(liveRun.pendingApprovals.single.approvalId, 'ap-2');
+        expect(liveRun.approvalDecisions.single.reason, 'Low-risk inspection');
+      },
+    );
   });
 }
 

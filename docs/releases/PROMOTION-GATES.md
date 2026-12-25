@@ -25,7 +25,7 @@ later `nightly` tip into the same in-flight publication.
 
 ## Matching Desktop and CLI releases
 
-Publish the official stable `LicoLand/LicoUp-CLI` release `v<version>` before
+Publish the official stable `LicoLand/Lico-CLI` release `v<version>` before
 packaging Desktop, where `<version>` is `productVersion` in
 `tools/client-version.json`. Desktop and CLI share the product version but
 number their builds independently. Both Stable and Nightly Desktop builds use
@@ -41,7 +41,7 @@ verification fails, stop. Release packaging accepts no CLI overrides.
 
 ## Local macOS installation
 
-For a local install on Apple silicon, build `licoup` from a LicoUp-CLI
+For a local install on Apple silicon, build `lico` from a Lico-CLI
 checkout alongside this repository:
 
 ```sh
@@ -49,9 +49,9 @@ npm run client:install:macos -- --launch
 ```
 
 The installer builds the macOS bundle, ad-hoc signs every bundle layer,
-replaces `/Applications/LicoUp.app`, and smoke-checks the installed custody
+replaces `/Applications/Lico.app`, and smoke-checks the installed custody
 helper against a throwaway data home. Without a sibling checkout, set
-`LICOUP_CLI_BIN` to a built `licoup` binary outside the installer's staging
+`LICO_CLI_BIN` to a built `lico` binary outside the installer's staging
 directory. `client:stage:cli` alone does not select the installer's input.
 Installation preserves
 personal histories, settings, keys, and other user data.
@@ -86,7 +86,7 @@ node tools/scripts/macos-release/build.mjs
    profiles. Include `PrivacyInfo.xcprivacy`, the privacy policy, the license,
    and the project and third-party notices in the app before signing it.
    Sign nested code inside-out, then sign
-   `LicoUp.app` using **Developer ID Application**, Hardened Runtime, and a
+   `Lico.app` using **Developer ID Application**, Hardened Runtime, and a
    secure timestamp. Verify all signatures. Notarize the app in a ZIP; after
    acceptance, review the log, staple and validate the ticket on the app, and
    require Gatekeeper to accept it.
@@ -104,7 +104,7 @@ node tools/scripts/macos-release/build.mjs
    manifest covering the update ZIP:
 
    ```sh
-   node tools/scripts/macos-release/write-update-manifest.mjs --tag "$tag" --repository LicoLand/LicoUp --version "$version"
+   node tools/scripts/macos-release/write-update-manifest.mjs --tag "$tag" --repository LicoLand/Lico --version "$version"
    ```
 
    Supply the offline-root and online-channel Ed25519 keys through
@@ -112,7 +112,7 @@ node tools/scripts/macos-release/build.mjs
    The signer checks both against `tools/client-update-public-keys.json`.
 
 Only after these steps, tag the frozen Stable commit with the immutable
-`v{version}` and publish the GitHub Release `LicoUp {version}`. For Nightly,
+`v{version}` and publish the GitHub Release `Lico {version}`. For Nightly,
 move the rolling `refs/tags/nightly` tag to the exact verified `origin/nightly`
 commit used for the build. Confirm the remote tag resolves to that commit
 **before replacing** the five assets on the `nightly` GitHub prerelease.

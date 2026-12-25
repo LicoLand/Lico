@@ -10,6 +10,7 @@ import 'package:licoup/src/application/features/settings/controller/agent_resour
 import 'package:licoup/src/composition/renderer_intent_trace.dart';
 import 'package:licoup/src/contracts/presentation/layout_profile.dart';
 import 'package:licoup/src/contracts/presentation/layout_style.dart';
+import 'package:licoup/src/contracts/presentation/wallpaper_preference.dart';
 import 'package:licoup/src/presentation/settings/settings_binding.dart';
 import 'package:licoup/src/presentation/settings/settings_effect.dart';
 import 'package:licoup/src/presentation/settings/settings_intent.dart';
@@ -200,6 +201,14 @@ final class _SettingsIntents implements IntentSink<SettingsIntent> {
         );
       case SetLoadingEffectPreference(:final id):
         _run(() => _controller.setLoadingEffect(id, cause: cause), trace);
+      case SetWallpaperPreference(:final id):
+        _run(() => _controller.setWallpaper(id, cause: cause), trace);
+      case ImportWallpaper(:final sourcePath):
+        _importWallpaper(sourcePath, trace);
+      case CopyAgentBrief(:final text):
+        _run(() => _controller.clientClipboardService.writeText(text), trace);
+      case RemoveWallpaper(:final id):
+        _run(() => _controller.removeWallpaper(id, cause: cause), trace);
       case SetLayoutPreference(:final profileId):
         _run(
           () => _controller.layoutManager.selectLayout(
@@ -327,6 +336,28 @@ final class _SettingsIntents implements IntentSink<SettingsIntent> {
         );
       }),
     );
+  }
+
+  void _importWallpaper(String sourcePath, TraceContext? trace) {
+    unawaited(() async {
+      final cause = applicationCauseForTrace(trace);
+      WallpaperImportFailure? failure;
+      try {
+        await _controller.importWallpaper(
+          sourcePath,
+          onProgress: (percent) =>
+              _effects.emit(WallpaperImportProgressed(percent, trace: trace)),
+          cause: cause,
+        );
+      } on WallpaperImportException catch (error) {
+        failure = error.failure;
+      } catch (_) {
+        failure = WallpaperImportFailure.unreadable;
+      }
+      _projection.refresh(cause);
+      _presentationHub.refresh(cause);
+      _effects.emit(WallpaperImportCompleted(failure: failure, trace: trace));
+    }());
   }
 
   void _restoreArchived(String conversationId, TraceContext? trace) {

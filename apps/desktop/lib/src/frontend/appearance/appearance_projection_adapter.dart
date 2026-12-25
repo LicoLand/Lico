@@ -35,16 +35,6 @@ List<AppearancePresetConfig> appearancePresetConfigsFromProjection(
   AppearanceProjection projection,
 ) {
   final planTokens = projection.planTokens;
-  final lightPresetId = _fixedPresetId(
-    projection,
-    mode: AppearancePresetMode.light,
-    preferredId: AppearancePresetIds.taroWaffle,
-  );
-  final darkPresetId = _fixedPresetId(
-    projection,
-    mode: AppearancePresetMode.dark,
-    preferredId: AppearancePresetIds.starlitGold,
-  );
   return List.unmodifiable(
     projection.presets.map((preset) {
       final mode = AppearancePresetMode.parse(preset.modeId);
@@ -57,9 +47,25 @@ List<AppearancePresetConfig> appearancePresetConfigsFromProjection(
         label: {'en': preset.label, 'zh-CN': preset.label},
         mode: mode,
         lightPresetId: mode == AppearancePresetMode.system
-            ? lightPresetId
+            ? _fixedPresetId(
+                projection,
+                mode: AppearancePresetMode.light,
+                preferredIds: [
+                  ?preset.lightPresetId,
+                  AppearancePresetIds.taroWaffle,
+                ],
+              )
             : null,
-        darkPresetId: mode == AppearancePresetMode.system ? darkPresetId : null,
+        darkPresetId: mode == AppearancePresetMode.system
+            ? _fixedPresetId(
+                projection,
+                mode: AppearancePresetMode.dark,
+                preferredIds: [
+                  ?preset.darkPresetId,
+                  AppearancePresetIds.starlitGold,
+                ],
+              )
+            : null,
         tokens: Map.unmodifiable({
           for (final token in preset.tokens) token.name: token.value,
           ...planTokens,
@@ -72,11 +78,11 @@ List<AppearancePresetConfig> appearancePresetConfigsFromProjection(
 String? _fixedPresetId(
   AppearanceProjection projection, {
   required AppearancePresetMode mode,
-  required String preferredId,
+  required List<String> preferredIds,
 }) {
-  for (final preset in projection.presets) {
-    if (preset.id == preferredId && preset.modeId == mode.id) {
-      return preset.id;
+  for (final id in preferredIds) {
+    for (final preset in projection.presets) {
+      if (preset.id == id && preset.modeId == mode.id) return id;
     }
   }
   for (final preset in projection.presets) {

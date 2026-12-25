@@ -41,7 +41,7 @@ Selected-target discovery reads the installed official `dsh-llm-deepseek`
 adapter's `listModels` and `resolveModel` metadata through the existing opt-in
 Agent lookup. It does not boot a profile, apply plugins, read credentials or
 user settings, or send a model request. The installed package supplies the
-advisory model list and supported reasoning options; LicoUp preserves its native
+advisory model list and supported reasoning options; Lico preserves its native
 IDs and serving-provider route. Catalog membership does not prove account access
 or establish a historical request's model, and no default model is invented.
 

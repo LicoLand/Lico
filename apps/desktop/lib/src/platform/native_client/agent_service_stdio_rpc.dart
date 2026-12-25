@@ -41,7 +41,7 @@ final class NativeStdioRpcClient
       if (binary == null) throw const LicoClientRpcException('setup_failed');
       final process = await _context.startProcess(
         binary.path,
-        stdioArguments,
+        await _context.launchArguments(stdioArguments),
         await _context.buildEnvironment(),
       );
       process.stderr.drain<void>().ignore();

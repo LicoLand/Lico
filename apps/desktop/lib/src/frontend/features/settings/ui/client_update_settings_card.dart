@@ -8,6 +8,7 @@ import 'package:licoup/src/frontend/features/settings/ui/settings_panel_widgets.
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/layout/layout_destination_presentation.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_content_spacing.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_section_header.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
@@ -182,12 +183,10 @@ class _ClientUpdateSettingsCardState extends State<ClientUpdateSettingsCard> {
                               mainAxisSize: MainAxisSize.min,
                               spacing: LicoContentSpacing.compact,
                               children: [
-                                SizedBox.square(
-                                  dimension: 12,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 1.6,
-                                    color: colors.textSecondary,
-                                  ),
+                                LicoLoadingIndicator(
+                                  size: 12,
+                                  strokeWidth: 1.6,
+                                  color: colors.textSecondary,
                                 ),
                                 Text(statusLabel),
                               ],
@@ -476,7 +475,9 @@ class _UpdateHeadline extends StatelessWidget {
           ),
         ),
         _UpdateBadge(
-          fill: colors.text.withValues(alpha: 0.05),
+          fill: colors.isDark
+              ? colors.text.withValues(alpha: 0.05)
+              : colors.surfaceLow,
           stroke: colors.line,
           child: Text(
             channel,
@@ -750,7 +751,7 @@ Color _updateStatusColor(ClientUpdatePhase phase, LicoThemeColors colors) =>
       ClientUpdatePhase.applied ||
       ClientUpdatePhase.verified ||
       ClientUpdatePhase.applyPlanned => colors.success,
-      ClientUpdatePhase.updateAvailable => colors.accent,
+      ClientUpdatePhase.updateAvailable => colors.selectionInk,
       ClientUpdatePhase.blocked => colors.warning,
       ClientUpdatePhase.failed => colors.error,
       _ => colors.textSecondary,

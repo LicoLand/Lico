@@ -20,6 +20,8 @@ enum ClientStateCollection {
   localServerAssemblyTransaction("local-server-assembly-transaction"),
   mcpInstallTransactions("mcp-install-transactions"),
   agentHubCatalog("agent-hub-catalog"),
+  appearancePreferences("appearance-preferences"),
+  appearanceVariables("appearance-variables"),
   unknown('');
 
   const ClientStateCollection(this.wireName);

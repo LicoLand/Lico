@@ -13,9 +13,12 @@ const Set<String> isolatedOneShotCliDomains = {
 
 /// The generic command runner is a stateless boundary. Conversation namespaces
 /// are admitted only by the semantic conversation port, including when an
-/// injected one-shot executor is present.
+/// injected one-shot executor is present. Canonical `conversation mcp` and
+/// `conversation subagents` sub-domains are stateless/control CLI operations.
 bool nativeCliTargetsConversation(List<String> arguments) =>
     switch (arguments) {
+      ['conversation', 'mcp', ...] ||
+      ['conversation', 'subagents', ...] => false,
       ['agent', 'conversation', ...] || ['conversation', ...] => true,
       _ => false,
     };

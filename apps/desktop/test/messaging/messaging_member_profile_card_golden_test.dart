@@ -35,32 +35,60 @@ void main() {
     await tester.tap(find.text('编辑资料'));
     await tester.pumpAndSettle();
     final card = find.byKey(const Key('member-profile-card-self'));
-    final portraits = find.descendant(of: card, matching: find.byType(Image));
-    await tester.runAsync(() async {
-      await Future.wait([
-        for (final element in portraits.evaluate())
-          precacheImage((element.widget as Image).image, element),
-      ]);
-    });
-    await tester.pumpAndSettle();
-    for (final raw in tester.widgetList<RawImage>(
-      find.descendant(of: card, matching: find.byType(RawImage)),
-    )) {
-      expect(raw.image, isNotNull);
-    }
-
-    // Keep the real row, font and constraints, but never capture the host's
-    // device name in a repository image.
-    final device = find.descendant(
-      of: card,
-      matching: find.textContaining('设备 · '),
-    );
-    final label = tester.renderObject<RenderParagraph>(device);
-    label.text = TextSpan(text: '设备 · Studio', style: label.text.style);
-    await tester.pump();
+    await _showPortraits(tester, card);
+    await _maskDeviceName(tester, card);
     await expectLater(
       card,
       matchesGoldenFile('goldens/member_profile_self.png'),
     );
   });
+
+  testWidgets('light self profile hangs the portrait over a lavender cover', (
+    tester,
+  ) async {
+    await loadBundledVisualFonts();
+    await pumpMemberProfileCardTestPanel(
+      tester,
+      brightness: Brightness.light,
+      onSelfMascotChanged: (_) {},
+      onOpenSettings: () {},
+    );
+    await tester.tap(find.byKey(const Key('canonical-group-member-self')));
+    await tester.pumpAndSettle();
+    final card = find.byKey(const Key('member-profile-card-self'));
+    await _showPortraits(tester, card);
+    await _maskDeviceName(tester, card);
+    await expectLater(
+      card,
+      matchesGoldenFile('goldens/member_profile_self_light.png'),
+    );
+  });
+}
+
+Future<void> _showPortraits(WidgetTester tester, Finder card) async {
+  final portraits = find.descendant(of: card, matching: find.byType(Image));
+  await tester.runAsync(() async {
+    await Future.wait([
+      for (final element in portraits.evaluate())
+        precacheImage((element.widget as Image).image, element),
+    ]);
+  });
+  await tester.pumpAndSettle();
+  for (final raw in tester.widgetList<RawImage>(
+    find.descendant(of: card, matching: find.byType(RawImage)),
+  )) {
+    expect(raw.image, isNotNull);
+  }
+}
+
+/// Keeps the real row, font and constraints, but never captures the host's
+/// device name in a repository image.
+Future<void> _maskDeviceName(WidgetTester tester, Finder card) async {
+  final device = find.descendant(
+    of: card,
+    matching: find.textContaining('设备 · '),
+  );
+  final label = tester.renderObject<RenderParagraph>(device);
+  label.text = TextSpan(text: '设备 · Studio', style: label.text.style);
+  await tester.pump();
 }

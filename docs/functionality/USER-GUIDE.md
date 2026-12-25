@@ -1,4 +1,4 @@
-# LicoUp User Guide
+# Lico User Guide
 
 English (normative) · [简体中文](USER-GUIDE.zh-CN.md) · [Documentation](../README.md) · [Project](../../README.md)
 
@@ -13,10 +13,10 @@ npm run client:get
 npm run client:stage:cli
 ```
 
-Staging verifies the official stable `LicoLand/LicoUp-CLI` release `v<version>`
+Staging verifies the official stable `LicoLand/Lico-CLI` release `v<version>`
 for the `productVersion` in `tools/client-version.json`. If that archive is
-unavailable, you can skip staging and set `LICOUP_CLI_BIN` to a matching
-development build of `licoup` for a local macOS launch only.
+unavailable, you can skip staging and set `LICO_CLI_BIN` to a matching
+development build of `lico` for a local macOS launch only.
 [Release packaging](../releases/PROMOTION-GATES.md) accepts no CLI overrides.
 
 Common launch and build commands are:
@@ -34,12 +34,12 @@ command alone does not establish platform support.
 ## Work with local agents
 
 1. Open **Agents**.
-2. Let LicoUp find supported agents installed on the device.
+2. Let Lico find supported agents installed on the device.
 3. Choose an agent.
 4. Start a new conversation or continue an existing one when the adapter
    supports it.
 
-Agent history, settings, and process details stay local. LicoUp shows safe
+Agent history, settings, and process details stay local. Lico shows safe
 summaries in the interface instead of exposing raw tool input, credentials, or
 local paths.
 
@@ -69,7 +69,7 @@ usage is read when you open Monitoring, not at launch. The probes run
 concurrently with a fixed bound. Normalized paths and configuration references
 stay in the client cache so later launches do not need a full scan.
 
-When continuing a conversation, LicoUp prefers the agent's native attach or
+When continuing a conversation, Lico prefers the agent's native attach or
 resume operation. If an adapter cannot accept input during a running turn, the
 client keeps projecting its live output and starts the next turn only after the
 agent has completed its reply.
@@ -89,7 +89,7 @@ mode may only write the bound local plan file under OS sandbox. See
 Open **Acativa** to choose everyday conversation agents and configure
 the Assistant workflow surface. The flywheel is the only route-selection
 authority: each workflow entry resolves to one agent, model, and reasoning
-effort, and LicoUp freezes that decision in the run receipt.
+effort, and Lico freezes that decision in the run receipt.
 
 The Assistant is the long-lived owner of your goal in the same native
 conversation. It either completes the work itself or submits one bounded
@@ -120,13 +120,13 @@ background target batch.
 DeepSeek Harness is an adaptation target through the official SDK JSON-RPC
 runtime carrier. It supports text sessions, exact session continuity,
 structured streaming events, and explicit model selection. Its release
-readiness remains unverified, and LicoUp does not claim cancel, active-prompt
+readiness remains unverified, and Lico does not claim cancel, active-prompt
 steer, history readback, reasoning override, or multimodal input for this lane.
 
 ## Continue work in ordinary chat
 
 Ordinary chat stays in the current conversation. When the Assistant accepts
-durable follow-through, LicoUp opens one child conversation in the parent's
+durable follow-through, Lico opens one child conversation in the parent's
 second-level list and keeps one task card on the original parent message. The
 people and agents who write in that child keep their own authorship. The parent
 card does not add executor badges.
@@ -149,7 +149,7 @@ This desktop flow is for a VM you control. Install and configure OpenClaw or
 Hermes in the VM first. OpenClaw's ACP command must be able to reach its
 configured Gateway inside the VM.
 
-Open **Agents** while your local OrbStack machines are running. LicoUp
+Open **Agents** while your local OrbStack machines are running. Lico
 checks the Agent Scan Path Manifest for these install families:
 
 - OpenClaw: the installer prefix under `~/.openclaw`, the user wrapper under
@@ -160,17 +160,17 @@ checks the Agent Scan Path Manifest for these install families:
 These locations follow the
 [OpenClaw installer](https://docs.openclaw.ai/install/installer) and
 [Hermes installation guide](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/getting-started/installation.md).
-For Hermes, LicoUp checks the optional ACP package first. A default Hermes
+For Hermes, Lico checks the optional ACP package first. A default Hermes
 installer environment without that extra uses Hermes'
 [built-in TUI Gateway JSON-RPC](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/developer-guide/programmatic-integration.md)
-instead; LicoUp does not install or change anything in the VM. Select the
+instead; Lico does not install or change anything in the VM. Select the
 discovered VM target to list sessions, open an existing session, or create a
 new conversation.
 
 For a non-OrbStack VM or a nonstandard install:
 
 1. Configure system OpenSSH key or agent authentication for the VM and add its
-   host key to the system `known_hosts` file. LicoUp uses strict host checking
+   host key to the system `known_hosts` file. Lico uses strict host checking
    and noninteractive authentication, so it will not open a password, key, or
    first-connect trust prompt.
 2. Choose **Add target**, then select **OpenClaw** or **Hermes**.
@@ -182,7 +182,7 @@ For a non-OrbStack VM or a nonstandard install:
 
 The conversation header shows the exact SSH destination before you send.
 
-LicoUp starts `openclaw acp` or `hermes acp` through the system SSH client and
+Lico starts `openclaw acp` or `hermes acp` through the system SSH client and
 uses ACP `session/list`, `session/load`, and the native new/prompt lifecycle. It
 does not read or copy the VM's private history database. Passwords and private
 keys are not accepted as target fields, local MCP server descriptors are not
@@ -194,10 +194,10 @@ exact prompt over the authenticated SSH transport.
 
 Open **Plugin Management** from the desktop navigation to inspect every
 packaged agent adapter. Native Support and Native ACP lanes need no additional
-installation. A LicoUp Adaptive Bridge owns the target-specific adaptation
+installation. A Lico Adaptive Bridge owns the target-specific adaptation
 when neither category applies. Install or uninstall appears only when its
 catalog entry declares a real lifecycle action. Each bridge action requires
-direct confirmation and changes only LicoUp-owned files or namespaced hooks.
+direct confirmation and changes only Lico-owned files or namespaced hooks.
 Discovery and installation do not by themselves prove that an agent is ready
 for conversation. Plugin readiness is reported separately from the native
 Assistant workflow and Acativa authorities.
@@ -230,7 +230,7 @@ external transfer remains disabled.
   the latest 30 days; choose the Agent, Model, or Workflow dimension and a
   custom window when needed. Workflow shows Graph runs, commands, and exact
   Membership attribution with checked numeric usage and exact coverage.
-  LicoUp owns workflow accounting, Acativa
+  Lico owns workflow accounting, Acativa
   owns route selection, and raw native conversation locations remain a private
   adapter binding. The view does not expose prompts, replies, tool payloads, summaries,
   compaction, or cache controls; active work plus the newest twenty terminal
@@ -242,19 +242,19 @@ Do not attach raw logs, histories, paths, or device details to a public issue.
 
 ## Preview a protected transfer to another client
 
-This preview uses `licoarc-client` and the candidate
-`licoarc.mailbox.v1` subprotocol. Configure a `BadTower.js` candidate station;
+This preview uses `cordinary-client` and the candidate
+`cordinary.mailbox.v1` subprotocol. Configure a `BadTower.js` candidate station;
 no hosted station is supplied. The earlier local exchange with a BadTower
 candidate used a different adapter and does not establish release support for
 this one. Use test content or content you explicitly accept for the preview:
 
-1. Choose the receiving LicoUp client.
+1. Choose the receiving Lico client.
 2. Review the exact message or file and its destination.
 3. Approve that one transfer.
-4. LicoUp encrypts the content on the sending device.
+4. Lico encrypts the content on the sending device.
 5. The receiving client verifies and decrypts it.
 
-The current transport is not trusted with plaintext. LicoUp sends it only
+The current transport is not trusted with plaintext. Lico sends it only
 encrypted content and the minimum routing data needed for the transfer.
 Changing the peer or content requires a new approval.
 

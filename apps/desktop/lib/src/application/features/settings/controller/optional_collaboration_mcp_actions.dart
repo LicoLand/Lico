@@ -91,8 +91,8 @@ final class OptionalCollaborationMcpActions {
       );
       context.mcpInstallPlan = null;
       context.reportAction(
-        'MCP 文件和 LicoUp 私有智能体注册已按精确计划一次完成；认证审批代理尚未实现，因此外发桥接保持关闭。',
-        'MCP files and private LicoUp registrations were applied in one exact transaction. Outbound bridge activation remains disabled because the authenticated review broker is not implemented.',
+        'MCP 文件和 Lico 私有智能体注册已按精确计划一次完成；认证审批代理尚未实现，因此外发桥接保持关闭。',
+        'MCP files and private Lico registrations were applied in one exact transaction. Outbound bridge activation remains disabled because the authenticated review broker is not implemented.',
       );
       return true;
     } catch (_) {

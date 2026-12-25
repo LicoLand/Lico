@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key>
-  <string>land.lico.licoup.custody</string>
+  <string>land.lico.desktop.custody</string>
   <key>CFBundleExecutable</key>
-  <string>licoup</string>
+  <string>lico</string>
   <key>CFBundleName</key>
-  <string>LicoUpCustody</string>
+  <string>LicoCustody</string>
   <key>CFBundleDisplayName</key>
-  <string>LicoUp</string>
+  <string>Lico</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>

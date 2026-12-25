@@ -42,13 +42,6 @@ abstract final class MessagingDesktopMetrics {
   /// = 20 − 4 = 16.
   static const double conversationListCardCornerRadius = 16;
 
-  /// Translucent card fill on the dark chat canvas — thin enough that the
-  /// window veil reads through instead of stacking into a gray haze.
-  static const int conversationListCardTintDarkAlpha = 12;
-
-  /// Translucent card fill on the light chat canvas.
-  static const int conversationListCardTintLightAlpha = 92;
-
   /// Hairline border alpha on the floating list card (dark canvas).
   static const int conversationListCardBorderAlphaDark = 90;
 
@@ -216,10 +209,10 @@ abstract final class MessagingDesktopMetrics {
   /// Max height of the bounded, scrollable runtime selector submenu.
   static const double composerRuntimeSelectorSubmenuMaxHeight = 220;
 
-  /// Shared overlay-glass fill for header capsules and composer — same wash
-  /// family as the conversation-list card (not a heavier black slab).
-  static Color conversationOverlayGlassFill({required bool isDark}) =>
-      conversationListCardFill(isDark: isDark);
+  /// Dark overlay-glass fill for header capsules and composer: a black mask
+  /// over the galaxy, slightly translucent, never a white or grey wash. Light
+  /// overlays are opaque palette surfaces and take no wash.
+  static const Color conversationOverlayGlassFill = Color(0xB807070A);
 
   /// Shared overlay-glass border on [line].
   static Color conversationOverlayGlassBorder(
@@ -281,40 +274,12 @@ abstract final class MessagingDesktopMetrics {
   /// the avatar), bottom-right for the user's own (toward the screen edge).
   static const double bubbleAnchorCornerRadius = 6;
 
-  /// Black readability veil on floating conversation overlays (dark).
-  /// Layered with [conversationOverlayGlassFill] and blur so menus and
-  /// popovers remain distinct from live content without becoming opaque.
-  /// Thinner than the original frosted recipe — the clear-glass direction
-  /// keeps the veil minimal and lets the blur do the separation work.
-  static const int conversationOverlayReadabilityVeilDarkAlpha = 60;
-
-  /// Lighter counterpart for floating overlays on the light preset.
-  static const int conversationOverlayReadabilityVeilLightAlpha = 28;
-
-  /// Shared black readability veil for floating conversation overlays — use
-  /// with overlay glass, not as a standalone opaque panel.
-  static Color conversationOverlayReadabilityVeilFill({required bool isDark}) =>
-      Color.fromARGB(
-        isDark
-            ? conversationOverlayReadabilityVeilDarkAlpha
-            : conversationOverlayReadabilityVeilLightAlpha,
-        0,
-        0,
-        0,
-      );
-
-  /// Fill wash for the floating conversation-list card. Widgets must use this
-  /// helper (or the named alphas above) — do not hardcode tint alphas in
-  /// presentation code.
-  static Color conversationListCardFill({required bool isDark}) => isDark
-      // Black mask over the galaxy — slightly translucent, never a
-      // white/gray wash.
-      ? const Color(0xB807070A)
-      : const Color.fromARGB(conversationListCardTintLightAlpha, 255, 255, 255);
-
-  /// Header capsule fill — aliases the shared conversation overlay glass.
-  static Color conversationHeaderCapsuleFill({required bool isDark}) =>
-      conversationOverlayGlassFill(isDark: isDark);
+  /// Black readability veil on dark floating conversation overlays. Layered
+  /// with [conversationOverlayGlassFill] and blur so menus and popovers
+  /// remain distinct from live content without becoming opaque; it is not a
+  /// standalone opaque panel. Thinner than the original frosted recipe — the
+  /// clear-glass direction lets the blur do the separation work.
+  static const Color conversationOverlayReadabilityVeilFill = Color(0x3C000000);
 
   /// Header capsule border — aliases the shared conversation overlay glass.
   static Color conversationHeaderCapsuleBorder(

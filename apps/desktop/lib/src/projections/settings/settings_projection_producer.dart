@@ -105,6 +105,7 @@ final class SettingsProjectionProducer
       appearancePresetId: controller.appearancePresetId,
       reduceMotion: controller.reduceMotion,
       loadingEffectId: controller.loadingEffectId,
+      wallpaperId: controller.wallpaperId,
       appearancePresets: [
         for (final config in controller.appearancePresetConfigs)
           SettingsAppearancePresetProjection(
@@ -172,8 +173,7 @@ final class SettingsProjectionProducer
       },
       layoutFailureReasonCode: layoutFailure,
       appearancePresetDirectoryPath: controller.appearancePresetDirectoryPath,
-      appearancePresetLoadErrorCount:
-          controller.appearancePresetLoadErrors.length,
+      appearanceFileProblemCount: controller.appearanceFileProblems.length,
       portableDataPath: controller.portableDataPath,
       portableDataSource: controller.portableDataSource,
       snapshotRootPath: controller.snapshotRootDraft,
@@ -233,6 +233,7 @@ final class SettingsProjectionProducer
       left.appearancePresetId == right.appearancePresetId &&
       left.reduceMotion == right.reduceMotion &&
       left.loadingEffectId == right.loadingEffectId &&
+      left.wallpaperId == right.wallpaperId &&
       samePresentationList(left.appearancePresets, right.appearancePresets) &&
       samePresentationList(left.localeChoices, right.localeChoices) &&
       samePresentationList(left.layoutChoices, right.layoutChoices) &&
@@ -246,8 +247,7 @@ final class SettingsProjectionProducer
       left.layoutFailureReasonCode == right.layoutFailureReasonCode &&
       left.appearancePresetDirectoryPath ==
           right.appearancePresetDirectoryPath &&
-      left.appearancePresetLoadErrorCount ==
-          right.appearancePresetLoadErrorCount &&
+      left.appearanceFileProblemCount == right.appearanceFileProblemCount &&
       left.portableDataPath == right.portableDataPath &&
       left.portableDataSource == right.portableDataSource &&
       left.snapshotRootPath == right.snapshotRootPath &&

@@ -337,9 +337,9 @@ sequenceDiagram
 
 ## 8. Configuration-Owned Conversation Lifecycles
 
-`crates/licoup-conversation/resources/state-machines.json` (LicoUp-CLI) is the
+`crates/lico-conversation/resources/state-machines.json` (Lico-CLI) is the
 single source for the durable Conversation transition relations; the crate
-lives in the LicoUp-CLI repository, which owns the Rust workspace. The crate
+lives in the Lico-CLI repository, which owns the Rust workspace. The crate
 build compiles its six selected machines into private Rust types and
 transition tables: direct turns, sends, memberships, dispatches, subagent
 claims, and dispatch deliveries. The generated types retain the persisted
@@ -348,7 +348,7 @@ kebab-case names used by current callers.
 The generated tables answer which state follows a given state and event. They do
 not perform database, process, network, or scheduling work. The Conversation
 store owns guards, effects, and transactions in `src/store/lifecycle.rs`
-(LicoUp-CLI) and its repositories; each durable state change is committed with
+(Lico-CLI) and its repositories; each durable state change is committed with
 its associated store effects. This keeps the transition relation declarative
 while the runtime remains responsible for executing it.
 

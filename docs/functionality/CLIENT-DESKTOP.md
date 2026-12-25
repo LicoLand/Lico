@@ -1,4 +1,4 @@
-# LicoUp Client Functionality
+# Lico Client Functionality
 
 ## Metadata
 
@@ -8,7 +8,7 @@
 
 ## Desktop components
 
-LicoUp is a local-first client. Flutter owns presentation and application
+Lico is a local-first client. Flutter owns presentation and application
 coordination; Rust owns bounded local execution, protocol adaptation, local state,
 and cryptographic substrate.
 
@@ -58,8 +58,8 @@ requires a separate direct approval for each file.
 | Rust ACP adapter | Owns ACP framing and capability translation; per-agent semantics stay in target-specific leaves. |
 | Rust MCP adapter | Owns strict bounded JSON-RPC request/notification/response codecs plus a short-lived one-shot direction/destination/purpose/digest-bound transfer gate. |
 | Platform adapters | Own OS discovery, secure storage, authorization, paths, process launch, and packaging behind platform-neutral ports. |
-| Devices | Owns desktop-to-desktop enroll, pairing, session custody, and protected message exchange on the client-owned `licoarc-client` line, plus private-key/Provider custody, user trust and approval, and local effects. |
-| Lico Arc Protocol Line | Owns stable wire-observable Pairwise Protection, Generic Message, Reliable Exchange, negotiation, and Transport Profile semantics. LicoUp executes one pinned line; it does not redefine one. |
+| Devices | Owns desktop-to-desktop enroll, pairing, session custody, and protected message exchange on the client-owned `cordinary-client` line, plus private-key/Provider custody, user trust and approval, and local effects. |
+| Cordinary Protocol Line | Owns stable wire-observable Pairwise Protection, Generic Message, Reliable Exchange, negotiation, and Transport Profile semantics. Lico executes one pinned line; it does not redefine one. |
 
 The architecture gate rejects cross-layer reverse dependencies, duplicate protocol
 implementations, unbounded lifecycle resources, and feature behavior hidden in a
@@ -90,7 +90,7 @@ shared facade.
 
 | Item | Contract |
 | --- | --- |
-| Objective | Let LicoUp issue MCP requests or forward MCP responses through a narrow protocol adapter. |
+| Objective | Let Lico issue MCP requests or forward MCP responses through a narrow protocol adapter. |
 | Processing | Validate JSON-RPC/MCP shape, correlate requests, bound payloads, sanitize errors, and bind any external request or response transfer to a one-shot approval over direction, destination, and exact message digest. |
 | Rejection | Invalid id, malformed response, changed destination or message, missing/cancelled approval, replay, or payload overflow fails closed. |
 | Regression | MCP codec/ID tests, bounded stdio/HTTP bodies, request-send and response-forward direction/destination/purpose/digest binding, cancellation, expiry, replay, mutation, and approval negative tests. |
@@ -164,7 +164,7 @@ The local execution viewer follows the exact-dispatch contract in
 Its presentation and first-reply waiting behavior are owned by the
 [design system](DESIGN-SYSTEM.md#conversation-loading-and-hierarchy).
 
-When official mid-turn injection is unavailable, LicoUp may stream the active
+When official mid-turn injection is unavailable, Lico may stream the active
 turn for display and start the next user message only after the native reply is
 complete. It must not emulate mid-turn injection by editing private databases,
 scraping a terminal UI, or starting a replacement conversation.
@@ -252,7 +252,7 @@ the share list keeps its fifteen-row limit, with one Others row for unattributed
 usage and any overflow. Source disclosure never changes the selected window or
 the underlying counts.
 
-LicoUp is the scheduling authority and Acativa is the route-selection
+Lico is the scheduling authority and Acativa is the route-selection
 authority. A raw native conversation location is handed to a selected adapter
 privately; it is never part of the desktop report. The native ledger keeps active
 workflows and the newest twenty terminal rollups, while the client adds no second
@@ -302,12 +302,12 @@ only bounded routing metadata and opaque ciphertext. A compromised relay must be
 unable to decrypt messages, commands, or results.
 
 The Rust `devices` domain owns session custody and protocol state on the
-client-owned `licoarc-client` line; platform code provides authorization and
+client-owned `cordinary-client` line; platform code provides authorization and
 secret custody but does not reimplement cryptographic algorithms. Replay, wrong
 recipient, revoked endpoint, stale key, modified ciphertext, unapproved local
 effect, and plaintext relay attempts fail closed.
 
-Lico Arc owns the wire-observable protocol semantics; LicoUp retains private
+Cordinary owns the wire-observable protocol semantics; Lico retains private
 keys, Provider configuration, plaintext, history, backups, user trust, approval,
 and local-effect handling.
 

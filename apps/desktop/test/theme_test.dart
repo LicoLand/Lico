@@ -5,6 +5,7 @@ import 'package:licoup/src/frontend/appearance/appearance_preset_config.dart';
 import 'package:licoup/src/contracts/appearance/appearance_preset_config.dart';
 import 'package:licoup/src/frontend/appearance/appearance_projection_adapter.dart';
 import 'package:licoup/src/frontend/appearance/appearance_visuals.dart';
+import 'package:licoup/src/frontend/shared/ui/apple_buttons.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
@@ -116,9 +117,9 @@ void main() {
       expect(theme.textTheme.bodyLarge?.color, colors.text);
       expect(theme.colorScheme.surface, colors.surface);
       expect(theme.colorScheme.primary, colors.primary);
-      // Secondary carries the interaction color so Material components that
-      // reach for `secondary` land on the accent rather than on the brand.
-      expect(theme.colorScheme.secondary, colors.accent);
+      // Secondary carries the interaction ink so Material components that
+      // reach for `secondary` match links and focus rather than the brand.
+      expect(theme.colorScheme.secondary, colors.selectionInk);
       expect(theme.colorScheme.error, colors.error);
       expect(theme.colorScheme.onSurface, colors.text);
       expect(theme.colorScheme.surfaceContainerHighest, colors.surfaceRaised);
@@ -148,8 +149,8 @@ void main() {
       );
       expect(
         theme.textSelectionTheme.cursorColor,
-        colors.accent,
-        reason: 'selection is an interaction, so it uses the accent',
+        colors.selectionInk,
+        reason: 'the cursor is an interaction mark',
       );
     }
   });
@@ -224,6 +225,73 @@ void main() {
           reason: '${preset.id}: accent-strong must be legible as link text',
         );
       }
+    });
+
+    test('the interaction ink is safe as text where light marks use it', () {
+      for (final preset in _fixedPresets) {
+        final c = licoColorsFor(preset.id);
+        for (final ground in [c.background, c.surface, c.surfaceRaised]) {
+          expect(
+            _contrast(c.selectionInk, ground),
+            greaterThanOrEqualTo(bodyText),
+            reason: '${preset.id}: selection-ink on a page surface',
+          );
+        }
+      }
+      final light = licoColorsFor(AppearancePresetIds.taroWaffle);
+      for (final (name, fill) in [
+        ('selected-surface', light.selectedSurface),
+        ('user-bubble', light.userBubble),
+      ]) {
+        for (final ink in [
+          light.text,
+          light.textSecondary,
+          light.selectionInk,
+        ]) {
+          expect(
+            _contrast(ink, fill),
+            greaterThanOrEqualTo(bodyText),
+            reason: '$name must stay readable',
+          );
+        }
+      }
+    });
+
+    test('a theme without the newer roles stays inside its own palette', () {
+      AppearancePresetConfig custom(String baseId, Map<String, String> own) {
+        final base = builtInAppearancePresetConfigs.firstWhere(
+          (preset) => preset.id == baseId,
+        );
+        return AppearancePresetConfig.fromJson({
+          'schemaVersion': 2,
+          'id': 'custom-${base.mode.id}',
+          'label': {'en': 'Custom', 'zh-CN': '自定义'},
+          'mode': base.mode.id,
+          'tokens': {...base.tokens, ...own}
+            ..remove('selection-ink')
+            ..remove('user-bubble'),
+        });
+      }
+
+      LicoThemeColors resolve(AppearancePresetConfig preset) => licoColorsFor(
+        preset.id,
+        presets: [...builtInAppearancePresetConfigs, preset],
+      );
+
+      final light = resolve(
+        custom(AppearancePresetIds.taroWaffle, const {
+          'brand': '#1f7a4d',
+          'brand-strong': '#15603b',
+        }),
+      );
+      expect(light.selectionInk, light.primaryStrong);
+      expect(light.userBubble.a, 1);
+      expect(_hue(light.userBubble), closeTo(_hue(light.primary), 3));
+
+      final dark = resolve(
+        custom(AppearancePresetIds.starlitGold, const {'accent': '#7fd6e8'}),
+      );
+      expect(dark.selectionInk, dark.accent);
     });
 
     test('semantic signals clear AA as text', () {
@@ -354,7 +422,7 @@ void main() {
       }
     });
 
-    test('brand and interaction stay vivid in their own hue families', () {
+    test('brand and interaction keep to their own hue families', () {
       // A brand that is scarce *and* desaturated is invisible. The two
       // schemes pair a taro-violet brand with a waffle-brown interaction in
       // light mode, and invert to a sparkling-gold brand with a violet
@@ -393,8 +461,10 @@ void main() {
           );
           expect(
             _chroma(c.primary),
-            greaterThanOrEqualTo(0.14),
-            reason: '${preset.id}: the violet brand must stay vivid',
+            inInclusiveRange(0.09, 0.13),
+            reason:
+                '${preset.id}: the violet brand stays a color without '
+                'outshining the text on and around it',
           );
           expect(
             _hue(c.accent),
@@ -485,6 +555,9 @@ void main() {
           colors.accentSurface,
           colors.accentBorder,
           colors.textOnAccent,
+          colors.selectedSurface,
+          colors.selectionInk,
+          colors.textOnSelection,
           colors.success,
           colors.warning,
           colors.error,
@@ -895,7 +968,7 @@ void main() {
       );
     });
 
-    test('light resolves the latex recipes', () {
+    test('light paints one flat brand fill and paper secondaries', () {
       final theme = buildLicoTheme(
         presetId: AppearancePresetIds.taroWaffle,
         platformBrightness: Brightness.light,
@@ -903,25 +976,39 @@ void main() {
       final colors = theme.extension<LicoThemeColors>()!;
 
       final outlined = theme.outlinedButtonTheme.style!;
-      expect(
-        outlined.backgroundColor!.resolve(const {}),
-        colors.surfaceRaised,
-        reason: 'light secondary buttons are the milk-latex surface',
-      );
-      expect(
-        outlined.side!.resolve(const {})!.color,
-        Colors.transparent,
-        reason: 'milk latex carries no hard border',
-      );
+      expect(outlined.backgroundColor!.resolve(const {}), colors.surface);
+      expect(outlined.side!.resolve(const {})!.color, colors.line);
+      expect(outlined.backgroundBuilder, isNull);
 
       final filled = theme.filledButtonTheme.style!;
       expect(
         filled.backgroundColor!.resolve(const {}),
-        colors.primary.withValues(alpha: 0.85),
+        colors.primary,
+        reason: 'the primary fill is opaque so it never picks up its ground',
       );
-      expect(filled.foregroundColor!.resolve(const {}), Colors.white);
+      expect(filled.foregroundColor!.resolve(const {}), colors.textOnPrimary);
+      expect(filled.backgroundBuilder, isNull);
+      for (final style in [outlined, filled]) {
+        final ring = style.side!.resolve(const {WidgetState.focused})!;
+        expect(ring.color, colors.selectionInk);
+        expect(ring.width, 2);
+      }
 
       expect(theme.inputDecorationTheme.fillColor, colors.surfaceRaised);
+    });
+
+    test('quiet filled buttons turn into paper only in light', () {
+      final light = licoColorsFor(AppearancePresetIds.taroWaffle);
+      final style = AppleControlButtons.lightSecondary(light)!;
+      expect(style.backgroundColor!.resolve(const {}), light.surface);
+      expect(style.foregroundColor!.resolve(const {}), light.textSecondary);
+      expect(style.minimumSize, isNull, reason: 'call sites own the geometry');
+      expect(
+        AppleControlButtons.lightSecondary(
+          licoColorsFor(AppearancePresetIds.starlitGold),
+        ),
+        isNull,
+      );
     });
   });
 }

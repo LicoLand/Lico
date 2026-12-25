@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../../support/native_launch.dart';
+
 import 'package:licoup/src/backend/features/agents/services/agent_conversation_service.dart';
 import 'package:licoup/src/contracts/agent_command_runner.dart';
 import 'package:licoup/src/platform/native_client/agent_service.dart';
@@ -12,7 +14,8 @@ void registerAgentConversationHistoryLoadingScenarios() {
     () async {
       final captured = <List<String>>[];
       final agentService = AgentService(
-        runCliExecutable: (executable, args, env) async {
+        runCliExecutable: (executable, launch, env) async {
+          final args = nativeCommand(launch);
           captured.add(List<String>.from(args));
           if (args[1] == 'list') {
             return ProcessResult(
@@ -105,7 +108,8 @@ void registerAgentConversationHistoryLoadingScenarios() {
   test('passes pagination arguments to native history list command', () async {
     final captured = <List<String>>[];
     final agentService = AgentService(
-      runCliExecutable: (executable, args, env) async {
+      runCliExecutable: (executable, launch, env) async {
+        final args = nativeCommand(launch);
         captured.add(List<String>.from(args));
         return ProcessResult(
           0,

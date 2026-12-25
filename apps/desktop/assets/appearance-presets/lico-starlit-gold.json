@@ -45,6 +45,7 @@
     "motion-scale": "1",
     "surface-opacity": "0.85",
     "component-finish": "glass",
-    "ambient-effect": "starfield"
+    "ambient-effect": "starfield",
+    "loading-effect": "stars"
   }
 }

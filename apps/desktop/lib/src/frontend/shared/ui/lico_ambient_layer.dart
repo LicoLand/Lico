@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
 
 import 'package:licoup/src/frontend/shared/ui/lico_galaxy.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_waffle_ground.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_wallpaper_ground.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_wallpaper_scope.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_wallpaper_wash.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_window_ground_scope.dart';
 import 'package:licoup/src/frontend/shared/ui/theme_colors.dart';
 
-/// The single dispatch point for the preset's ambient window-ground effect.
+/// The single dispatch point for what the window ground shows.
 ///
-/// Mounts the layer matching `LicoThemeColors.ambientEffect` — [LicoGalaxy]
-/// for `starfield`, nothing otherwise — so every ground site reaches the
-/// effect through one widget and a hot-loaded preset change retargets all
-/// of them at once. `waffle` stays reserved for the upcoming cream-waffle
-/// ambient; until that design lands it renders no layer and the ground
-/// stays a solid cream.
+/// Mounts the wallpaper the user imported, the plain color they chose, or the
+/// layer matching the theme's `ambient-effect` — [LicoGalaxy] for `starfield`, [LicoWaffleGround] for
+/// `waffle` — or nothing, so every ground site reaches it through one widget
+/// and a changed choice or hot-loaded preset retargets all of them at once.
 final class LicoAmbientLayer extends StatelessWidget {
   const LicoAmbientLayer({super.key, this.site});
 
@@ -22,12 +25,18 @@ final class LicoAmbientLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effect =
-        Theme.of(context).extension<LicoThemeColors>()?.ambientEffect ??
-        LicoAmbientEffect.none;
-    return switch (effect) {
+    if (LicoWallpaperScope.importedOf(context) case final wallpaper?) {
+      return LicoWallpaperGround(wallpaper: wallpaper);
+    }
+    if (LicoWallpaperScope.colorOf(context) case final color?) {
+      return AnimatedContainer(
+        duration: context.motion(LicoMotion.micro),
+        color: readableGround(context.licoColors, color),
+      );
+    }
+    return switch (LicoWallpaperScope.ambientEffectOf(context)) {
       LicoAmbientEffect.starfield => LicoGalaxy(site: site),
-      LicoAmbientEffect.waffle => const SizedBox.shrink(),
+      LicoAmbientEffect.waffle => const LicoWaffleGround(),
       LicoAmbientEffect.none => const SizedBox.shrink(),
     };
   }

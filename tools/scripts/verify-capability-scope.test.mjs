@@ -13,6 +13,7 @@ import { affectedTests, buildPlan, classify } from "./verify-capability-scope.mj
 import { assertLocalModelReady, cachedSmoke, modelMatches, resolveLocalModelId, resolveLocalModelOrigin, smokeAdapter } from "./lib/capability-live.mjs";
 import { manifestDir, shippedAdapters } from "./lib/adapter-owners.mjs";
 import { transcriptDigest } from "./lib/transcript-digest.mjs";
+import { createDesktopTestHomes } from "../../apps/desktop/scripts/desktop-test-environment.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const manifest = JSON.parse(readFileSync(path.join(root, "schemas/client_bridge/manifest.json")));
@@ -31,13 +32,14 @@ function rejectReplay(t, mutate, diagnostic, only = "") {
   const corpus = path.join(temp(t), "corpus");
   cpSync(path.join(root, replay, only), path.join(corpus, only), { recursive: true });
   mutate(corpus);
-  const { NODE_TEST_CONTEXT, LICOUP_VERIFY_ADAPTER, ...env } = process.env;
+  const { env } = createDesktopTestHomes(temp(t));
+  env.PATH = process.env.PATH;
   if (only) env.LICOUP_VERIFY_ADAPTER = only;
   // Invalid fixtures must be rejected before any Cargo invocation or native replay.
   const harness = path.join(temp(t), "unexpected-replay");
   writeFileSync(harness, "#!/bin/sh\nexit 99\n", { mode: 0o700 });
   const result = spawnSync(process.execPath, ["--test-reporter=spec", "tools/scripts/adapter-transcript.test.mjs"], {
-    cwd: root, encoding: "utf8", env: { ...env, LICOUP_HOME: temp(t), LICOUP_REPLAY_HARNESS: harness, LICOUP_REPLAY_CORPUS_ROOT: corpus },
+    cwd: root, encoding: "utf8", env: { ...env, LICOUP_REPLAY_HARNESS: harness, LICOUP_REPLAY_CORPUS_ROOT: corpus },
   });
   assert.ifError(result.error);
   assert.equal(result.status, 1);

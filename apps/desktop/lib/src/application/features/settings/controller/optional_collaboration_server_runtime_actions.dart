@@ -53,15 +53,15 @@ final class OptionalCollaborationServerRuntimeActions {
       }
       context.replaceLocalServer(started);
       context.reportAction(
-        '受签名的固定 LicoUp runner 已部署并启动；健康与能力契约均已验证。',
-        'The signed fixed LicoUp runner is deployed and running; health and capability contracts are verified.',
+        '受签名的固定 Lico runner 已部署并启动；健康与能力契约均已验证。',
+        'The signed fixed Lico runner is deployed and running; health and capability contracts are verified.',
       );
       return true;
     } catch (_) {
       context.failAction(
         'optional_collaboration_local_server_start_failed',
-        '受签名 LicoUp runner 部署启动失败。',
-        'Failed to deploy and start the signed LicoUp runner.',
+        '受签名 Lico runner 部署启动失败。',
+        'Failed to deploy and start the signed Lico runner.',
       );
       return false;
     } finally {
@@ -94,15 +94,15 @@ final class OptionalCollaborationServerRuntimeActions {
       }
       context.replaceLocalServer(stopped);
       context.reportAction(
-        '本机 LicoUp 部署已停止，组装产物保留为待部署状态。',
-        'The local LicoUp deployment stopped; assembled output remains awaiting deployment.',
+        '本机 Lico 部署已停止，组装产物保留为待部署状态。',
+        'The local Lico deployment stopped; assembled output remains awaiting deployment.',
       );
       return true;
     } catch (_) {
       context.failAction(
         'optional_collaboration_local_server_stop_failed',
-        '本机 LicoUp 部署停止失败。',
-        'Failed to stop the local LicoUp deployment.',
+        '本机 Lico 部署停止失败。',
+        'Failed to stop the local Lico deployment.',
       );
       return false;
     } finally {

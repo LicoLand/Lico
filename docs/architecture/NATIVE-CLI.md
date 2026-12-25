@@ -9,7 +9,7 @@
 | Subagents MCP adapter | [Subagent MCP](../protocols/subagent-mcp.md) |
 
 This document owns the local native CLI entry and its discovery behavior.
-`licoup` is the primary local facade for the native core. It admits commands,
+`lico` is the primary local facade for the native core. It admits commands,
 starts or connects to the native host, and presents results without Flutter.
 Flutter and the independent MCP process are clients of that native boundary.
 The CLI does not replace direct approval, membership admission, platform
@@ -18,8 +18,8 @@ authentication, or protected-effect checks in the core.
 ## Discover and invoke
 
 ```sh
-licoup help
-licoup commands
+lico help
+lico commands
 ```
 
 Help and the `licoup.cli-catalog/v1` JSON catalog come from the same command
@@ -33,9 +33,9 @@ to read one JSON object from private standard input. Keep user content and
 credentials out of shell arguments and shell history.
 
 ```sh
-licoup conversation execute --stdin-json true < request.json
-licoup strategy execute --stdin-json true < request.json
-licoup subagents execute --stdin-json true < invocation.json
+lico conversation execute --stdin-json true < request.json
+lico strategy execute --stdin-json true < request.json
+lico subagents execute --stdin-json true < invocation.json
 ```
 
 `conversation execute` and `strategy execute` use the durable native host by
@@ -52,7 +52,7 @@ the Conversation domain.
 For native host methods such as `catalog.status`, use:
 
 ```sh
-licoup rpc call METHOD --stdin-json true < params.json
+lico rpc call METHOD --stdin-json true < params.json
 ```
 
 The body is the method's native `params` object. For the generic `cli.execute`
@@ -63,8 +63,8 @@ arrive, and finishes on the response or terminal frame. The existing per-frame
 protocol bound applies; no total-output cap or task deadline is added.
 Disconnecting an observer does not send an interrupt to the Agent.
 
-For bidirectional clients, `licoup rpc conversation` connects to the durable
-native host and carries the same generated method frames. `licoup rpc stdio`
+For bidirectional clients, `lico rpc conversation` connects to the durable
+native host and carries the same generated method frames. `lico rpc stdio`
 serves the local command bridge. Persistent Agent dispatch, attach, active-turn
 inspection, conversation actions, catalog observation, and strategy execution
 remain native methods. The binary owns host lifetime and startup; Flutter is
@@ -84,7 +84,7 @@ refresh and canonical identity. Its commands are not remote MCP operations.
 `subagents catalog` exposes the native caller and operation schemas;
 `subagents execute` admits a local invocation with `name`, `arguments`, and
 `caller`. Caller scope is checked by the native Subagents domain.
-`licoup mcp stdio` provides the generic local MCP stdio entrypoint for Codex and
+`lico mcp stdio` provides the generic local MCP stdio entrypoint for Codex and
 other external callers, while `mcp start`, `stop`, `reload`, and `status` manage
 the optional `org.licoland.feature.mcp` service process.
 Development `start` and `reload` accept `--binary` for an explicit MCP
@@ -93,18 +93,18 @@ executable. The MCP adapter's narrower remote exposure is owned by its
 
 ## Implementation owners
 
-The `crates/` sources below live in the LicoUp-CLI repository, which owns the
+The `crates/` sources below live in the Lico-CLI repository, which owns the
 Rust workspace.
 
 | Concern | Source |
 | --- | --- |
-| Admission, help, and command catalog | `crates/licoup/src/ffi/commands/mod.rs` (LicoUp-CLI) |
-| Generated RPC method authority | `crates/licoup/src/contracts/conversation_protocol.rs` (LicoUp-CLI) |
-| CLI request projection | `crates/licoup/src/ffi/commands/native_rpc.rs` (LicoUp-CLI) |
-| Native host frames and stream output | `crates/licoup/src/platform/conversation_host_client.rs` (LicoUp-CLI) |
-| Native executable and host startup | `crates/licoup/src/bin/licoup.rs` and `bin/licoup/conversation_host.rs` (both LicoUp-CLI) |
-| Local Subagents and MCP lifecycle commands | `crates/licoup/src/ffi/commands/subagents.rs` (LicoUp-CLI) |
-| Local Subagents invocation and caller admission | `crates/licoup/src/domain/subagents/mod.rs` (LicoUp-CLI) |
+| Admission, help, and command catalog | `crates/lico/src/ffi/commands/mod.rs` (Lico-CLI) |
+| Generated RPC method authority | `crates/lico/src/contracts/conversation_protocol.rs` (Lico-CLI) |
+| CLI request projection | `crates/lico/src/ffi/commands/native_rpc.rs` (Lico-CLI) |
+| Native host frames and stream output | `crates/lico-conversation-host/src/platform/conversation_host_client.rs` (Lico-CLI) |
+| Native executable and host startup | `crates/lico/src/bin/lico.rs` and `crates/lico-conversation-host/src/conversation_host.rs` (both Lico-CLI) |
+| Local Subagents and MCP lifecycle commands | `crates/lico/src/ffi/commands/subagents.rs` (Lico-CLI) |
+| Local Subagents invocation and caller admission | `crates/lico-conversation-host/src/domain/subagents/mod.rs` (Lico-CLI) |
 
 ## Custom operation properties
 

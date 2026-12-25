@@ -9,7 +9,7 @@ import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
 import 'package:licoup/src/presentation/environment/environment_projection.dart';
 
 void main() {
-  test('app sections are the LicoUp client modules', () {
+  test('app sections are the Lico client modules', () {
     expect(ClientSection.values, [
       ClientSection.agents,
       ClientSection.monitoring,

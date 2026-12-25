@@ -270,6 +270,10 @@ final class InMemoryPresentationPreferencesRepository
       _preferences = _preferences.copyWith(loadingEffectId: id);
 
   @override
+  Future<PresentationPreferences> setWallpaper(String id) async =>
+      _preferences = _preferences.copyWith(wallpaperId: id);
+
+  @override
   Future<PresentationPreferences> setAppearancePreset(String id) async =>
       _preferences = _preferences.copyWith(appearancePresetId: id);
 

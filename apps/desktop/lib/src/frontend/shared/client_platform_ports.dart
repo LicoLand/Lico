@@ -2,6 +2,7 @@ import 'dart:ui' show Rect;
 
 import 'package:licoup/src/contracts/presentation/dashboard_feature_order.dart';
 import 'package:licoup/src/contracts/presentation/desktop_dock_layout.dart';
+import 'package:licoup/src/contracts/presentation/wallpaper_video.dart';
 import 'package:licoup/src/frontend/shared/dashboard_feature_order_store.dart';
 import 'package:licoup/src/frontend/shared/desktop_dock_layout_store.dart';
 import 'package:licoup/src/contracts/conversation_profile.dart';
@@ -39,6 +40,10 @@ final class ClientPlatformPorts {
 
   /// Host window-zoom hook for title-bar chrome; a no-op until installed.
   static Future<void> Function() toggleZoom = _noopWindowChrome;
+
+  /// Opens a looping video for the window ground; answers null, which keeps
+  /// the wallpaper's still picture, until installed.
+  static WallpaperVideoOpener openWallpaperVideo = _noWallpaperVideo;
 
   /// The process shared portable-data root, passed through as an opaque
   /// value for the store contracts; null until installed.
@@ -87,6 +92,7 @@ final class ClientPlatformPorts {
     required TrafficLightAnchorReporter reportTrafficLightAnchor,
     required Future<void> Function() dragWindow,
     required Future<void> Function() toggleZoom,
+    required WallpaperVideoOpener openWallpaperVideo,
   }) {
     ClientPlatformPorts.portableData = portableData;
     ClientPlatformPorts.featureOrderStore = featureOrderStore;
@@ -98,6 +104,7 @@ final class ClientPlatformPorts {
     ClientPlatformPorts.reportTrafficLightAnchor = reportTrafficLightAnchor;
     ClientPlatformPorts.dragWindow = dragWindow;
     ClientPlatformPorts.toggleZoom = toggleZoom;
+    ClientPlatformPorts.openWallpaperVideo = openWallpaperVideo;
   }
 
   static Future<TrafficLightClusterEdges?> _dropTrafficLightAnchorReport(
@@ -105,6 +112,9 @@ final class ClientPlatformPorts {
   ) async => null;
 
   static Future<void> _noopWindowChrome() async {}
+
+  static Future<WallpaperVideoSession?> _noWallpaperVideo(String path) async =>
+      null;
 
   static DashboardFeatureOrderStore _volatileFeatureOrderStore() =>
       const _VolatileDashboardFeatureOrderStore();

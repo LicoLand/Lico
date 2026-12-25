@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
+import 'support/native_launch.dart';
 import 'dart:typed_data';
 
 import 'package:licoup/src/platform/native_client/agent_service.dart';
@@ -176,7 +178,7 @@ fi
       fail('expected the private runtime request to fail');
     } catch (error) {
       final message = error.toString();
-      expect(message, contains('licoup executable could not be started'));
+      expect(message, contains('lico executable could not be started'));
       expect(message, isNot(contains(svPrivatePathCanary)));
       expect(message, isNot(contains(svPrivateProcessDetailCanary)));
       expect(message, isNot(contains(svPrivateRequestCanary)));
@@ -262,7 +264,8 @@ exec sleep 5
     final captured = <List<String>>[];
     final agentService = AgentService(
       resolveCliBinary: () async => File('/synthetic/licoup'),
-      runCliExecutable: (executable, args, env) {
+      runCliExecutable: (executable, launch, env) {
+        final args = nativeCommand(launch);
         captured.add(List<String>.from(args));
         return Future.value(ProcessResult(0, 0, '{"ok":true}', ''));
       },
@@ -305,7 +308,7 @@ exec sleep 5
             .having(
               (e) => e.toString(),
               'message',
-              contains('licoup command failed'),
+              contains('lico command failed'),
             )
             .having(
               (e) => e.toString(),
@@ -322,7 +325,8 @@ exec sleep 5
       final captured = <List<String>>[];
       final agentService = AgentService(
         resolveCliBinary: () async => File('/synthetic/licoup'),
-        runCliExecutable: (executable, args, env) {
+        runCliExecutable: (executable, launch, env) {
+          final args = nativeCommand(launch);
           captured.add(List<String>.from(args));
           return Future.value(
             ProcessResult(

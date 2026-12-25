@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import os from "node:os";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { cliPrefix, withDesktopTestEnvironment } from "./desktop-test-environment.mjs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import process from "node:process";
@@ -12,7 +12,7 @@ function findLinuxBundle() {
   const candidates = [];
   for (const mode of existsSync(bundleRoot) ? readdirSync(bundleRoot) : []) {
     const bundleDir = path.join(bundleRoot, mode, "bundle");
-    if (existsSync(path.join(bundleDir, "licoup"))) {
+    if (existsSync(path.join(bundleDir, "lico"))) {
       candidates.push(bundleDir);
     }
   }
@@ -73,8 +73,8 @@ async function main() {
   }
 
   const bundleDir = findLinuxBundle();
-  const flutterBinary = path.join(bundleDir, "licoup");
-  const cli = path.join(bundleDir, "helpers", "licoup");
+  const flutterBinary = path.join(bundleDir, "lico");
+  const cli = path.join(bundleDir, "helpers", "lico");
   const packagingManifest = path.join(
     bundleDir,
     "package-metadata",
@@ -105,11 +105,8 @@ async function main() {
       throw new Error(`Packaging manifest does not include required module: ${moduleId}`);
     }
   }
-  const dataDir = path.join(os.tmpdir(), `lico-ubuntu-smoke-${process.pid}-${Date.now()}`);
-  mkdirSync(dataDir, { recursive: true });
-  const env = { ...process.env, LICOUP_HOME: dataDir };
-  try {
-    const scan = runJson(cli, ["targets", "scan"], env);
+  withDesktopTestEnvironment(process.env, (env, dataHome) => {
+    const scan = runJson(cli, [...cliPrefix(dataHome), "targets", "scan", "--json"], env);
     assertTargetScan(scan);
 
     console.log(JSON.stringify({
@@ -121,9 +118,7 @@ async function main() {
         "CLI target scan works with shared portable workspace",
       ],
     }, null, 2));
-  } finally {
-    rmSync(dataDir, { recursive: true, force: true });
-  }
+  });
 }
 
 main().catch((error) => {

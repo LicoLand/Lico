@@ -214,15 +214,15 @@ export function preparePortableManifest(
 
 export function writeBundleNotes(config, selected, bundle, options) {
   const cliRef = options.platform === "macos"
-    ? "licoup"
+    ? "lico"
     : options.platform === "windows"
-      ? "helpers\\licoup.exe"
-      : "helpers/licoup";
+      ? "helpers\\lico.exe"
+      : "helpers/lico";
   const lines = [
-    `LicoUp ${options.platform} Client Bundle`,
+    `Lico ${options.platform} Client Bundle`,
     "",
     "Run the Flutter desktop frontend from this bundle.",
-    "The frontend resolves licoup as its LicoUp client sidecar.",
+    "The frontend resolves lico as its Lico client sidecar.",
     `Run ${cliRef} for command-line operations against the same system data workspace.`,
     "",
     "Enabled modules:",
@@ -262,7 +262,7 @@ export function writeRunnableNotes(runnable, options) {
   );
   const executableRef = relativeBundlePath(runnable.root, runnable.executable);
   const lines = [
-    `LicoUp ${options.platform} Runnable Client`,
+    `Lico ${options.platform} Runnable Client`,
     "",
     `Runnable client: ${runnableRef}`,
     `Executable: ${executableRef}`,

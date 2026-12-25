@@ -83,6 +83,19 @@ enum ClientErrorCode {
   cliJsonInvalid("cli_json_invalid"),
   cliArgumentCountExceeded("cli_argument_count_exceeded"),
   cliArgumentBytesExceeded("cli_argument_bytes_exceeded"),
+  nativeInteractionRouteConsumed("native_interaction_route_consumed"),
+  nativeInteractionRouteMissing("native_interaction_route_missing"),
+  nativeInteractionScopeMismatch("native_interaction_scope_mismatch"),
+  nativeInteractionTokenMissing("native_interaction_token_missing"),
+  nativeInteractionTokenInvalid("native_interaction_token_invalid"),
+  nativeInteractionResponseMissing("native_interaction_response_missing"),
+  nativeInteractionResponseInvalid("native_interaction_response_invalid"),
+  nativeInteractionSessionIdMissing("native_interaction_session_id_missing"),
+  nativeInteractionTurnIdMissing("native_interaction_turn_id_missing"),
+  nativeInteractionRegistryUnavailable(
+    "native_interaction_registry_unavailable",
+  ),
+  nativeInteractionTransportClosed("native_interaction_transport_closed"),
   unknown('');
 
   const ClientErrorCode(this.wireName);

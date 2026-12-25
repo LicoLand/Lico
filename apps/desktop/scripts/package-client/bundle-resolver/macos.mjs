@@ -3,6 +3,7 @@ import path from "node:path";
 
 import {
   modeDirectoryName,
+  packageClientRuntime,
   packageFailure,
 } from "../cli-policy.mjs";
 import { rawFlutterBuildRootForOptions } from "../build/flutter.mjs";
@@ -17,17 +18,17 @@ export function findMacosBundleSource(options) {
   );
   const executable = path.join(
     productsDir,
-    "licoup.app",
+    packageClientRuntime.appName,
     "Contents",
     "MacOS",
-    "licoup",
+    "Lico",
   );
   if (!existsSync(executable)) packageFailure("macos_bundle_missing");
   return productsDir;
 }
 
 export function macosBundleLayout(root) {
-  const appDir = path.join(root, "licoup.app");
+  const appDir = path.join(root, packageClientRuntime.appName);
   return Object.freeze({
     root,
     executableDir: path.join(appDir, "Contents", "MacOS"),
@@ -38,7 +39,7 @@ export function macosBundleLayout(root) {
       appDir,
       "Contents",
       "MacOS",
-      "licoup",
+      "Lico",
     ),
   });
 }

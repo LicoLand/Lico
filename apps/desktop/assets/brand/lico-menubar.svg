@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-labelledby="title desc">
-  <title id="title">LicoUp menu-bar mark — Lico mascot</title>
+  <title id="title">Lico menu-bar mark — Lico mascot</title>
   <desc id="desc">Lico mascot avatar clipped inside a rounded badge so the mark stays legible on light and dark menu bars. Same artwork as assets/mascot/avatars/svg/lico.svg.</desc>
   <defs><radialGradient id="a-lico-bg" cx="50%" cy="12%" r="100%"><stop offset="0" stop-color="#3a2d84"/><stop offset=".6" stop-color="#191a52"/><stop offset="1" stop-color="#0c0e2a"/></radialGradient><radialGradient id="a-lico-glow"><stop offset="0.1" stop-color="#b9a3ff" stop-opacity="0.42"/><stop offset="1" stop-color="#b9a3ff" stop-opacity="0"/></radialGradient></defs>  <clipPath id="badge"><rect x="4" y="4" width="192" height="192" rx="44" ry="44"/></clipPath>
   <g clip-path="url(#badge)">

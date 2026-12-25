@@ -28,6 +28,16 @@ abstract final class ConversationVisualTokens {
       ? licoDeepViolet(colors.accent, lightness: 0.38)
       : colors.primary;
 
+  /// Ink of an identity tag: the Assistant on `accentSurface`, a plain Agent
+  /// on `brandSurface`. The tags are 10 px, so light presets take the
+  /// emphatic variants — the base hues fall under 4.5:1 on their own tints.
+  static Color identityTagInk(
+    LicoThemeColors colors, {
+    required bool assistant,
+  }) => colors.isDark
+      ? (assistant ? colors.accent : colors.textSecondary)
+      : (assistant ? colors.accentStrong : colors.primaryStrong);
+
   /// Recessed black veil behind the Acativa capsule stadium.
   static Color acativaStadiumVeil(LicoThemeColors colors) =>
       colors.isDark ? const Color(0x6E000000) : const Color(0x24000000);

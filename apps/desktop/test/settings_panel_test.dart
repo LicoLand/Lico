@@ -18,6 +18,7 @@ import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/layout/layout_scope.dart';
 import 'package:licoup/src/frontend/layout/layout_state_port.dart';
 import 'package:licoup/src/frontend/layout/layout_visual_tokens.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/directory_path_field.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/presentation/settings/settings_binding.dart';
@@ -92,7 +93,7 @@ void main() {
     final fixture = _settingsFixture();
     await _pumpSettings(tester, fixture, locale: const Locale('zh'));
 
-    expect(find.text('主题配色'), findsOneWidget);
+    expect(find.text('主题风格'), findsOneWidget);
     expect(
       find.byKey(const Key('settings-appearance-dropdown')),
       findsOneWidget,
@@ -112,15 +113,41 @@ void main() {
           find.byType(SettingsDropdownList<String>),
         )
         .toList();
-    expect(dropdowns, hasLength(3));
+    expect(dropdowns, hasLength(2));
     expect(find.text('加载动画'), findsOneWidget);
-    expect(find.text('简单转圈（默认）'), findsOneWidget);
-    final loading = tester.widget<SettingsDropdownList<String>>(
-      find.byKey(const Key('settings-loading-effect-dropdown')),
+    final still = find.byKey(const Key('settings-loading-effect-static'));
+    await tester.ensureVisible(still);
+    await tester.pump();
+    await tester.tap(still);
+    expect(
+      (fixture.intents.values.last as SetLoadingEffectPreference).id,
+      'static',
     );
-    loading.onSelected('static');
-    expect(fixture.intents.values.last, isA<SetLoadingEffectPreference>());
+    expect(find.text('壁纸'), findsOneWidget);
+    expect(find.text('随主题'), findsNWidgets(2));
+    final solid = find.byKey(const Key('settings-wallpaper-source-color'));
+    await tester.ensureVisible(solid);
+    await tester.pump();
+    await tester.tap(solid);
+    expect((fixture.intents.values.last as SetWallpaperPreference).id, 'none');
     expect(dropdowns.every((dropdown) => !dropdown.locked), isTrue);
+  });
+
+  testWidgets('the brief for an Agent names the files of this client', (
+    tester,
+  ) async {
+    final fixture = _settingsFixture();
+    await _pumpSettings(tester, fixture, height: 1400);
+    final brief = find.byKey(const Key('settings-appearance-agent-brief'));
+    await tester.ensureVisible(brief);
+    await tester.pump();
+    await tester.tap(brief);
+    await tester.pump();
+    final text = (fixture.intents.values.last as CopyAgentBrief).text;
+    expect(text, contains('appearance-variables.json'));
+    expect(text, contains('appearance-preferences.json'));
+    await tester.pump(LicoMotion.toastDwell);
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('storage paths and archive section remain reachable', (
@@ -137,12 +164,12 @@ void main() {
         )
         .first;
     await tester.scrollUntilVisible(
-      find.text('LicoUp Backup Directory'),
+      find.text('Lico Backup Directory'),
       360,
       scrollable: scrollable,
     );
-    expect(find.text('LicoUp Data Directory'), findsOneWidget);
-    expect(find.text('LicoUp Backup Directory'), findsOneWidget);
+    expect(find.text('Lico Data Directory'), findsOneWidget);
+    expect(find.text('Lico Backup Directory'), findsOneWidget);
     expect(
       find.text('test-data/licoup/native-conversation-snapshots'),
       findsOneWidget,
@@ -247,7 +274,7 @@ void main() {
     );
     expect(
       find.text(
-        '“/synthetic/previous-root” will be moved to the system Trash. Your current LicoUp data folder will not change.',
+        '“/synthetic/previous-root” will be moved to the system Trash. Your current Lico data folder will not change.',
       ),
       findsOneWidget,
     );
@@ -283,7 +310,7 @@ void main() {
     final backupField = find.byWidgetPredicate(
       (widget) =>
           widget is DirectoryPathField &&
-          widget.title == 'LicoUp Backup Directory',
+          widget.title == 'Lico Backup Directory',
     );
     await tester.scrollUntilVisible(backupField, 360, scrollable: scrollable);
     await tester.enterText(
@@ -599,6 +626,8 @@ void main() {
               toggleFinder,
             );
         expect(control.selected, ReduceMotionPreference.system);
+        await tester.ensureVisible(toggleFinder);
+        await tester.pump();
         await tester.tap(
           find.descendant(of: toggleFinder, matching: find.text('On')),
         );
@@ -638,6 +667,42 @@ void main() {
     );
     expect(find.byType(ClientResourceUsageCard), findsNothing);
     expect(find.text('Tools'), findsNothing);
+  });
+
+  for (final still in [false, true]) {
+    testWidgets('a chosen section rests where the first one does '
+        '(reduced motion: $still)', (tester) async {
+      await _pumpSettings(tester, _settingsFixture(), disableAnimations: still);
+      double topOf(String id) =>
+          tester.getTopLeft(find.byKey(Key('settings-section-header-$id'))).dy;
+      final rest = topOf('general');
+      // Taller than the viewport, so aligning it by a fraction of the spare
+      // height would push its top edge out of view.
+      await tester.tap(find.text('Appearance').first);
+      for (var frame = 0; frame < 60; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(topOf('appearance'), moreOrLessEquals(rest, epsilon: 0.5));
+    });
+  }
+
+  testWidgets('wide windows centre the settings column at its reading width', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pumpSettings(tester, _settingsFixture(), width: 1600);
+
+    final viewport = tester.getRect(
+      find.byKey(const Key('settings-content-scroll')),
+    );
+    final section = tester.getRect(
+      find.byKey(const Key('settings-section-header-general')),
+    );
+    expect(viewport.width, greaterThan(settingsContentMaxWidth));
+    expect(section.width, lessThanOrEqualTo(settingsContentMaxWidth));
+    expect(section.center.dx, moreOrLessEquals(viewport.center.dx, epsilon: 1));
   });
 
   testWidgets('settings selection controls share one geometry', (tester) async {
@@ -683,7 +748,8 @@ void main() {
     for (final rowLabel in [
       'Language',
       'Brightness',
-      'Theme colors',
+      'Theme style',
+      'Wallpaper',
       'Loading animation',
       'Reduce motion',
     ]) {
@@ -701,7 +767,7 @@ void main() {
         )
         .first;
     await tester.scrollUntilVisible(
-      find.text('LicoUp Backup Directory'),
+      find.text('Lico Backup Directory'),
       360,
       scrollable: scrollable,
     );
@@ -830,6 +896,7 @@ Future<void> _pumpSettings(
   })
   fixture, {
   Locale locale = const Locale('en'),
+  double width = 980,
   double height = 900,
   TargetPlatform platform = TargetPlatform.macOS,
   bool disableAnimations = false,
@@ -860,7 +927,7 @@ Future<void> _pumpSettings(
         ).copyWith(platform: platform),
         home: Scaffold(
           body: SizedBox(
-            width: 980,
+            width: width,
             height: height,
             child: SettingsPanel(
               binding: fixture.binding,

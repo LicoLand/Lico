@@ -61,6 +61,7 @@ import 'package:licoup/src/frontend/shared/mascot/self_mascot_identity.dart';
 import 'package:licoup/src/frontend/shared/messaging/conversation_profile_registry.dart';
 import 'package:licoup/src/composition/client_platform_port_adapters.dart';
 import 'package:licoup/src/platform/agent_render_adapter/agent_render_adapter_service.dart';
+import 'package:licoup/src/platform/appearance/wallpaper_video_channel.dart';
 import 'package:licoup/src/platform/window_chrome/window_chrome_channel.dart';
 import 'package:licoup/src/presentation/agent_hub/agent_hub_binding.dart';
 import 'package:licoup/src/presentation/agents/agents_binding.dart';
@@ -102,6 +103,7 @@ import 'package:licoup/src/projections/shell/shell_projection_producer.dart';
 final class ClientAppComposition {
   factory ClientAppComposition({
     ClientController? controller,
+    PortableDataRoot? portableData,
     Future<void> Function()? requireInstance,
     PresentationObservation? telemetry,
     Stream<bool>? systemReduceMotionChanges,
@@ -122,6 +124,7 @@ final class ClientAppComposition {
         controller ??
         createProductionController(
           layout: layout,
+          portableData: portableData,
           requireInstance: requireInstance,
         );
     // The work-control lane defaults to the controller's own native service, so
@@ -152,6 +155,7 @@ final class ClientAppComposition {
           WindowChromeChannel.instance.setTrafficLightAnchor,
       dragWindow: WindowChromeChannel.instance.dragWindow,
       toggleZoom: WindowChromeChannel.instance.toggleZoom,
+      openWallpaperVideo: WallpaperVideoChannel.instance.open,
     );
     unawaited(
       resolvedController.conversationPresentationSignals.unread.bind(
@@ -248,6 +252,7 @@ final class ClientAppComposition {
           processContext ??
           NativeCliRuntimeContext(
             requireInstance: requireInstance,
+            managedDataHome: root.managedDataHome,
             dataHomeSelection: root.dataHomeSelection,
           ),
       streamObservationBackend: StreamObservationJournal(portableData: root),
@@ -827,6 +832,18 @@ final class _CompositionPrismRoomRunsPort implements PrismRoomRunsPort {
     conversationId,
     runId,
     reason: reason,
+  );
+
+  @override
+  Future<String> resolveApproval(
+    PrismApprovalRequest request, {
+    required bool allow,
+  }) => _controller.conversationGateway.resolveNativeApproval(
+    agentId: request.agentId,
+    sessionId: request.sessionId,
+    turnId: request.turnId,
+    adapterCallbackTokenRef: request.callbackToken,
+    allow: allow,
   );
 
   @override

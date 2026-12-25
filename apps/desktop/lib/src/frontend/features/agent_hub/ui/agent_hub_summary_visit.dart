@@ -86,7 +86,7 @@ final class AgentHubSummaryVisit extends StatelessWidget {
                               Icons.open_in_new,
                               size: iconSize,
                               color: visitEnabled
-                                  ? colors.accent
+                                  ? colors.selectionInk
                                   : colors.textDisabled,
                             ),
                           ),

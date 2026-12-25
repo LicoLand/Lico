@@ -75,7 +75,7 @@ final class DesktopDesktopComponentKit implements LayoutComponentKit {
                   IconTheme(
                     data: IconThemeData(
                       size: 17,
-                      color: selected ? colors.accent : colors.textMuted,
+                      color: selected ? colors.selectionInk : colors.textMuted,
                     ),
                     child: icon,
                   ),
@@ -223,7 +223,7 @@ final class DesktopDesktopComponentKit implements LayoutComponentKit {
   }) {
     final colors = context.layoutPalette;
     final tokens = context.layoutVisualTokens;
-    final accent = attention ? colors.warning : colors.accent;
+    final accent = attention ? colors.warning : colors.selectionInk;
     return Container(
       key: key,
       padding: EdgeInsets.symmetric(

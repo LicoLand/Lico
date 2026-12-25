@@ -1,3 +1,4 @@
+import 'package:licoup/src/frontend/features/settings/ui/settings_control_metrics.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'dart:async';
 
@@ -409,6 +410,7 @@ class _ArchivedConversationRow extends StatelessWidget {
         : updatedLabel;
     final restoreButton = FilledButton.tonalIcon(
       key: Key('restore-archived-conversation-${conversation.id}'),
+      style: settingsSecondaryActionStyle(context),
       onPressed: restoring ? null : onRestore,
       icon: restoring
           ? const SizedBox(

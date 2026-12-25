@@ -37,10 +37,8 @@ final class CollaborationZoomHud extends StatelessWidget {
     final colors = context.licoColors;
     final strings = LicoStrings.of(context);
     final isDark = colors.isDark;
-    final fill = isDark ? const Color(0xCC0E0E13) : const Color(0xD9FFFFFF);
-    final stroke = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : Colors.black.withValues(alpha: 0.08);
+    final fill = isDark ? const Color(0xCC0E0E13) : colors.surface;
+    final stroke = isDark ? Colors.white.withValues(alpha: 0.10) : colors.line;
     Widget button(Key key, IconData icon, String tooltip, VoidCallback fn) =>
         _ZoomHudButton(key: key, icon: icon, tooltip: tooltip, onPressed: fn);
     return Container(
@@ -65,9 +63,7 @@ final class CollaborationZoomHud extends StatelessWidget {
           Container(
             width: 0.5,
             height: 16,
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.08)
-                : Colors.black.withValues(alpha: 0.08),
+            color: isDark ? Colors.white.withValues(alpha: 0.08) : colors.line,
           ),
           button(
             const Key('collab-zoom-out'),
@@ -78,9 +74,7 @@ final class CollaborationZoomHud extends StatelessWidget {
           Container(
             width: 0.5,
             height: 16,
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.08)
-                : Colors.black.withValues(alpha: 0.08),
+            color: isDark ? Colors.white.withValues(alpha: 0.08) : colors.line,
           ),
           button(
             const Key('collab-zoom-fit'),
@@ -135,7 +129,7 @@ final class _ZoomHudButtonState extends State<_ZoomHudButton> {
             color: _hovered
                 ? (colors.isDark
                       ? Colors.white.withValues(alpha: 0.07)
-                      : Colors.black.withValues(alpha: 0.05))
+                      : colors.hoverOverlay)
                 : Colors.transparent,
             child: Icon(
               widget.icon,
@@ -183,13 +177,11 @@ final class CollaborationMinimap extends StatelessWidget {
         width: size.width,
         height: size.height,
         decoration: continuousHairlineDecoration(
-          color: colors.isDark
-              ? const Color(0xCC0E0E13)
-              : const Color(0xD9FFFFFF),
+          color: colors.isDark ? const Color(0xCC0E0E13) : colors.surface,
           borderRadius: BorderRadius.circular(10),
           stroke: colors.isDark
               ? Colors.white.withValues(alpha: 0.10)
-              : Colors.black.withValues(alpha: 0.08),
+              : colors.line,
           shadows: LicoElevation.card.shadows(colors),
         ),
         child: ClipRRect(

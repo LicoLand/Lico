@@ -1,12 +1,12 @@
-# LicoUp
+# Lico
 
-LicoUp defines the language of a human-agent conversation client whose
+Lico defines the language of a human-agent conversation client whose
 endpoints retain control of protected content, trust, and local effects.
 
 ## Language
 
 **User**:
-The person who controls a LicoUp endpoint and authorizes trust, disclosure, and
+The person who controls a Lico endpoint and authorizes trust, disclosure, and
 local or external effects.
 _Avoid_: account owner, tenant
 
@@ -17,7 +17,7 @@ _Avoid_: provider, hidden bot
 
 **Endpoint**:
 A client-controlled participant that holds identity and keys, executes a
-pinned Lico Arc Protocol Line, owns protected content and local approval,
+pinned Cordinary Protocol Line, owns protected content and local approval,
 produces authenticated Endpoint confirmations, and locally validates operation
 results.
 _Avoid_: station account, relay client
@@ -59,7 +59,7 @@ _Avoid_: federation membership, station compatibility
 
 **Protected Transfer**:
 Content protected for a named Peer Endpoint through conforming execution of a
-pinned Lico Arc Protocol Line before it leaves the sender's endpoint boundary.
+pinned Cordinary Protocol Line before it leaves the sender's endpoint boundary.
 _Avoid_: HTTPS request, station message
 
 **Station**:
@@ -68,18 +68,18 @@ may be malicious.
 _Avoid_: trusted backend, peer endpoint
 
 **Station Adapter**:
-The client-owned boundary that submits and retrieves opaque Lico Arc envelopes
+The client-owned boundary that submits and retrieves opaque Cordinary envelopes
 through one named station-facing contract and treats every station response as
 untrusted input.
 _Avoid_: translation gateway, station SDK
 
 **Pinned Protocol Line**:
-The exact initial Lico Arc V1 / Generation 1 definition pinned for execution,
+The exact initial Cordinary V1 / Generation 1 definition pinned for execution,
 support, and interoperability verification.
 _Avoid_: client-specific protocol, station product version
 
 **Wire-Observable Protocol**:
-The Lico Arc-owned Pairwise Protection, Generic Message, Reliable Exchange,
+The Cordinary-owned Pairwise Protection, Generic Message, Reliable Exchange,
 fixed session admission, and Transport Profile semantics that independent implementations
 must match at the protocol boundary.
 _Avoid_: client implementation detail, local custody policy
@@ -122,7 +122,7 @@ action that needs the resource is the only request site.
 _Avoid_: launch-time bulk probe, unused-agent scan, unused usage string
 
 **Gateway Runtime**:
-The local `licoup gateway run` process that serves the LLM Gateway.
+The local `lico gateway run` process that serves the LLM Gateway.
 _Avoid_: Telegram channel process
 
 **LLM Gateway**:
@@ -133,7 +133,7 @@ _Avoid_: messaging channel, Bot API poller
 **Communication Channel**:
 A messaging adapter that admits an external chat surface
 into local Agent conversations. Telegram is the first channel.
-_Avoid_: Lico Arc peer, independent Telegram gateway product
+_Avoid_: Cordinary peer, independent Telegram gateway product
 
 **Telegram channel**:
 The optional `lico-telegram-channel` process that connects paired Telegram DMs

@@ -1,7 +1,7 @@
 /// The desktop side of the selection matrix: one Agent's support, availability,
 /// credential and per-scope execution facts, kept apart.
 ///
-/// This file parses the document `licoup-model-catalog` renders
+/// This file parses the document `lico-model-catalog` renders
 /// (`selection_matrix_document`, documented by
 /// `schemas/client_bridge/model_selection.json`). It deliberately exposes
 /// **four** dimension records rather than one status string: a client that wants

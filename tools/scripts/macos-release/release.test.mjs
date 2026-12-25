@@ -11,6 +11,7 @@ import { publicPackageFailure } from "../../../apps/desktop/scripts/package-clie
 import { pathToFileURL } from "node:url";
 import { preparePortableManifest } from "../../../apps/desktop/scripts/package-client/portable-manifest.mjs";
 import { clientProductIdentity } from "../../../apps/desktop/scripts/package-client/product-identity.mjs";
+import { cliPrefix, createDesktopTestHomes } from "../../../apps/desktop/scripts/desktop-test-environment.mjs";
 import { verifyMacosCustodyHelper } from "../../../apps/desktop/scripts/verify-macos-client-bundle.mjs";
 import { canonicalJson } from "../lib/client-release-artifact-digest/helpers.mjs";
 import { packageArtifacts } from "./package-artifacts.mjs";
@@ -58,12 +59,12 @@ function signingFixture(t, track, { withArchive = true } = {}) {
 
 function portableManifest(root, releaseTrack) {
   return preparePortableManifest({}, [], [], {
-    root, portableDataDir: path.join(root, "portable-data"), flutterExecutable: path.join(root, "licoup"),
+    root, portableDataDir: path.join(root, "portable-data"), flutterExecutable: path.join(root, "lico"),
   }, { configPath: path.join(workspace, "apps/desktop/packaging.modules.json"), platform: "linux", mode: "release",
     releaseTrack, releaseSourceStateDigest: `sha256:${"0".repeat(64)}` });
 }
 
-const productionCli = process.env.LICOUP_CLI_BIN;
+const productionCli = process.env.LICO_CLI_BIN || process.env.LICOUP_CLI_BIN;
 
 function resolveInteropPair() {
   let { LICOUP_INTEROP_VERIFIER: verifier, LICOUP_INTEROP_SIGNERS: signers } = process.env;
@@ -107,18 +108,20 @@ function signInteropManifest(manifest, { offlineRootKeyId, onlineSigningKeyId, k
 }
 
 function desktopCli(root, binary, track) {
-  const contents = path.join(root, "LicoUp.app/Contents");
-  const cli = path.join(contents, "MacOS/licoup");
-  const home = path.join(root, "home"), data = path.join(root, "data"), state = path.join(root, "state");
-  for (const dir of [path.dirname(cli), home, data, state]) mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const contents = path.join(root, "Lico.app/Contents");
+  const cli = path.join(contents, "MacOS/lico");
+  const home = path.join(root, "home"), state = path.join(root, "state");
+  for (const dir of [path.dirname(cli), home, state]) mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const { env, dataHome } = createDesktopTestHomes(home);
+  env.PATH = process.env.PATH;
   copyFileSync(binary, cli);
   writeFileSync(path.join(contents, "Info.plist"), `<plist version="1.0"><dict>
 <key>CFBundleShortVersionString</key><string>0.0.1</string>
 <key>LicoReleaseTrack</key><string>${track}</string></dict></plist>`);
   return (action, ...options) => {
-    const result = spawnSync(cli, ["update", action, "--source", "local", "--state-root", state,
+    const result = spawnSync(cli, [...cliPrefix(dataHome), "update", action, "--source", "local", "--state-root", state,
       "--target-release-track", track, ...options, "--json"], { cwd: root, encoding: "utf8",
-      env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, LICOUP_HOME: data } });
+      env });
     if (result.error) throw result.error;
     assert.equal(result.signal, null, result.stderr);
     return { status: result.status, body: JSON.parse(result.stdout) };
@@ -130,9 +133,9 @@ test("macOS release blocks embedded build paths before signing without disclosin
   const executableDir = path.join(app, "Contents", "MacOS");
   const version = path.join(app, "Contents", "Frameworks", "Example.framework", "Versions", "A");
   mkdirSync(version, { recursive: true });
-  const helperExecutable = path.join(app, "Contents", "Helpers", "LicoUpCustody.app", "Contents", "MacOS");
+  const helperExecutable = path.join(app, "Contents", "Helpers", "LicoCustody.app", "Contents", "MacOS");
   mkdirSync(helperExecutable, { recursive: true });
-  writeFileSync(path.join(helperExecutable, "licoup"), "synthetic-helper");
+  writeFileSync(path.join(helperExecutable, "lico"), "synthetic-helper");
   const binary = path.join(version, "Example");
   const flutterBuildProjectRoot = path.join(path.parse(app).root, "staging area", "source", "apps", "desktop");
   const calls = [];
@@ -161,19 +164,13 @@ test("macOS release blocks embedded build paths before signing without disclosin
 
 test("product identity defaults to stable for clean versions and nightly for prereleases", (t) => {
   const manifest = path.join(sandbox(t), "client-version.json");
-  const env = process.env.LICO_CLIENT_RELEASE_TRACK;
-  t.after(() => {
-    if (env === undefined) delete process.env.LICO_CLIENT_RELEASE_TRACK;
-    else process.env.LICO_CLIENT_RELEASE_TRACK = env;
-  });
-  delete process.env.LICO_CLIENT_RELEASE_TRACK;
   for (const [productVersion, track] of [["1.2.3-nightly.1", "nightly"], ["1.2.3", "stable"]]) {
     writeFileSync(manifest, JSON.stringify({ schemaVersion: "v0.0.1:client-version-manifest-1", productVersion, buildNumber: 1 }));
-    assert.equal(clientProductIdentity(undefined, manifest).releaseTrack, track);
+    assert.equal(clientProductIdentity(undefined, manifest, {}).releaseTrack, track);
   }
-  process.env.LICO_CLIENT_RELEASE_TRACK = "nightly";
-  assert.equal(clientProductIdentity(undefined, manifest).releaseTrack, "nightly");
-  assert.equal(clientProductIdentity({ releaseTrack: "stable" }, manifest).releaseTrack, "stable");
+  const env = { LICO_CLIENT_RELEASE_TRACK: "nightly" };
+  assert.equal(clientProductIdentity(undefined, manifest, env).releaseTrack, "nightly");
+  assert.equal(clientProductIdentity({ releaseTrack: "stable" }, manifest, env).releaseTrack, "stable");
 });
 
 test("packaging refuses a checkout outside the two source branches", () => {
@@ -188,7 +185,7 @@ for (const [releaseTrack, branch] of [["nightly", "nightly"], ["stable", "releas
       const { root, args, env, manifest } = signingFixture(t, releaseTrack, { withArchive: false });
       const profile = releaseProfile(releaseTrack, root);
       const override = releaseTrack === "nightly";
-      const app = path.join(root, override ? "signed copy/LicoUp.app" : profile.build.app);
+      const app = path.join(root, override ? "signed copy/Lico.app" : profile.build.app);
       const payload = "Contents/MacOS/test-fixture";
       mkdirSync(path.dirname(path.join(app, payload)), { recursive: true });
       writeFileSync(path.join(app, payload), "test executable", { mode: 0o755 });
@@ -218,7 +215,7 @@ for (const [releaseTrack, branch] of [["nightly", "nightly"], ["stable", "releas
         for (const { publicName } of profile.build.materials) assert.equal(readFileSync(path.join(mounted, publicName), "utf8"), publicName);
         execFileSync("/usr/bin/ditto", ["-x", "-k", zip, unpacked]);
         for (const base of [mounted, unpacked]) {
-          assert.equal(readFileSync(path.join(base, "LicoUp.app", payload), "utf8"), "test executable");
+          assert.equal(readFileSync(path.join(base, "Lico.app", payload), "utf8"), "test executable");
         }
       } finally {
         execFileSync("/usr/bin/hdiutil", ["detach", mounted]);
@@ -260,7 +257,7 @@ for (const [releaseTrack, branch] of [["nightly", "nightly"], ["stable", "releas
     const artifact = body.releases[0].artifacts[0];
     assert.equal(artifact.sha256, `sha256:${createHash("sha256").update(content).digest("hex")}`);
     assert.equal(artifact.size, content.length);
-    assert.equal(artifact.url, `https://github.com/LicoLand/LicoUp/releases/download/${args[1]}/${artifact.fileName}`);
+    assert.equal(artifact.url, `https://github.com/LicoLand/Lico/releases/download/${args[1]}/${artifact.fileName}`);
     assert.deepEqual(signatures.map((s) => s.keyId), Object.keys(publicKeys));
     for (const { keyId, signature } of signatures) {
       assert.ok(verify(null, Buffer.from(canonicalJson(body)), publicKeys[keyId], Buffer.from(signature, "base64")));
@@ -269,7 +266,7 @@ for (const [releaseTrack, branch] of [["nightly", "nightly"], ["stable", "releas
 
   test(`${releaseTrack} product identity survives macOS and portable packaging`, { skip: process.platform !== "darwin" }, async (t) => {
     const root = sandbox(t);
-    const app = path.join(root, "LicoUp.app");
+    const app = path.join(root, "Lico.app");
     const helper = macosCustodyHelperPaths(app);
     mkdirSync(path.dirname(helper.executablePath), { recursive: true });
     writeFileSync(helper.executablePath, "fixture");

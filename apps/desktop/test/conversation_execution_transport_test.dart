@@ -164,16 +164,16 @@ done
   );
 }
 
-final class _Context implements NativeCliProcessContext {
+final class _Context implements NativeCliProcessContext, NativeCliLaunchRoot {
   _Context(this.executable);
   final File executable;
   var starts = 0;
   @override
   Duration get requestTimeout => const Duration(seconds: 5);
   @override
-  Future<Map<String, String>?> buildEnvironment() async => {
-    'LICOUP_HOME': executable.parent.path,
-  };
+  Future<String?> launchDataHome() async => executable.parent.path;
+  @override
+  Future<Map<String, String>?> buildEnvironment() async => const {};
   @override
   Future<File?> resolveCliBinary() async => executable;
   @override
@@ -188,6 +188,7 @@ final class _Context implements NativeCliProcessContext {
       executable,
       arguments,
       environment: environment,
+      includeParentEnvironment: false,
       mode: mode,
     );
   }

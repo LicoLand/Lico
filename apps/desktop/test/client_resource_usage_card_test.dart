@@ -66,7 +66,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    expect(find.text('LicoUp'), findsOneWidget);
+    expect(find.text('Lico'), findsOneWidget);
     expect(find.text('512'), findsOneWidget);
     expect(find.text('Claude Code'), findsOneWidget);
     expect(find.text('455'), findsOneWidget);
@@ -110,7 +110,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('LicoUp'), findsNothing);
+    expect(find.text('Lico'), findsNothing);
   });
 
   testWidgets('layout replacement keeps the shared resource sampler active', (

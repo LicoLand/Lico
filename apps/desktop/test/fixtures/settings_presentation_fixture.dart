@@ -156,7 +156,7 @@ final class SettingsPresentationFixture {
     appearancePresetId: projection.appearancePresetId,
     appearancePresets: projection.appearancePresets,
     appearancePresetDirectoryPath: projection.appearancePresetDirectoryPath,
-    appearancePresetLoadErrorCount: projection.appearancePresetLoadErrorCount,
+    appearanceFileProblemCount: projection.appearanceFileProblemCount,
     reduceMotion: projection.reduceMotion,
     loadingEffectId: projection.loadingEffectId,
     planContributions: planContributions,

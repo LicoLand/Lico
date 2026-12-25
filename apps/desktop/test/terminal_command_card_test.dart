@@ -72,7 +72,7 @@ void main() {
     );
     await _pumpCard(tester, presentation, intents);
 
-    expect(find.text('licoup'), findsOneWidget);
+    expect(find.text('lico'), findsOneWidget);
     expect(find.byKey(const Key('terminal-command-install')), findsOneWidget);
     expect(find.byKey(const Key('terminal-command-uninstall')), findsNothing);
 

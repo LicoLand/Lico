@@ -60,20 +60,20 @@ class RunnerTests: XCTestCase {
 
   func testStatusItemMenuTitlesUseExistingAppName() {
     XCTAssertEqual(
-      MacStatusBarPresencePolicy.showTitle(appName: "LicoUp", locale: Locale(identifier: "en")),
-      "Show LicoUp"
+      MacStatusBarPresencePolicy.showTitle(appName: "Lico", locale: Locale(identifier: "en")),
+      "Show Lico"
     )
     XCTAssertEqual(
-      MacStatusBarPresencePolicy.quitTitle(appName: "LicoUp", locale: Locale(identifier: "en")),
-      "Quit LicoUp"
+      MacStatusBarPresencePolicy.quitTitle(appName: "Lico", locale: Locale(identifier: "en")),
+      "Quit Lico"
     )
     XCTAssertEqual(
-      MacStatusBarPresencePolicy.showTitle(appName: "LicoUp", locale: Locale(identifier: "zh-Hans")),
-      "显示LicoUp"
+      MacStatusBarPresencePolicy.showTitle(appName: "Lico", locale: Locale(identifier: "zh-Hans")),
+      "显示Lico"
     )
     XCTAssertEqual(
-      MacStatusBarPresencePolicy.quitTitle(appName: "LicoUp", locale: Locale(identifier: "zh-Hans")),
-      "退出LicoUp"
+      MacStatusBarPresencePolicy.quitTitle(appName: "Lico", locale: Locale(identifier: "zh-Hans")),
+      "退出Lico"
     )
   }
 }

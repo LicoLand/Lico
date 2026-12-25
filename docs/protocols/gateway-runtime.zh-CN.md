@@ -1,20 +1,20 @@
-# LicoUp Gateway Runtime
+# Lico Gateway Runtime
 
 [English（规范版本）](gateway-runtime.md) · 简体中文（本地化）
 
-Private Gateway Runtime 是单一本机进程（`licoup gateway run`），只拥有一层：
+Private Gateway Runtime 是单一本机进程（`lico gateway run`），只拥有一层：
 
 1. **LLM Gateway** — 回环 HTTP 模型协议路由与凭证交接。见
    [`llm-gateway.zh-CN.md`](llm-gateway.zh-CN.md)。
 
 Communication Channel 层已不在此进程内：Telegram 通道是
 `org.licoland.channel.telegram` 包自身的进程（`lico-telegram-channel`），
-按需安装，由宿主管理。该包的 Rust 源码位于 LicoUp-CLI 仓库，Rust workspace
+按需安装，由宿主管理。该包的 Rust 源码位于 Lico-CLI 仓库，Rust workspace
 归其所有。
 
 ## 进程
 
-- 可执行文件为 `licoup`。`gateway run` 子命令启动网关运行时（LicoUp-CLI 的 `crates/licoup`），可选网关包声明 `runtime.entry = "bin/licoup"`；
+- 可执行文件为 `lico`。`gateway run` 子命令启动网关运行时（Lico-CLI 的 `crates/lico`），可选网关包声明 `runtime.entry = "bin/licoup"`；
   内核不声明任何 gateway 目标。
 - 启动：由程序自身启动。它接受 `--port`、`--config`、`--usage`、`--state-root`、
   `--credentials-fd`、`--credentials-control`、`--client-token-file` 与 `--check`；未指定路径时自行解析自身状态布局，在尚无配置时物化默认 provider 配置，

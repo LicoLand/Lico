@@ -4,12 +4,12 @@ Updated: 2026-10-12
 
 [English](CONTRIBUTING.md) · 简体中文 · [首页](README.zh-CN.md)
 
-感谢你帮助 LicoUp。每次改动应只覆盖一个清晰的客户端功能、模块或流程，并且可以
+感谢你帮助 Lico。每次改动应只覆盖一个清晰的客户端功能、模块或流程，并且可以
 独立检查和测试。
 
 ## 环境准备
 
-桌面开发使用 Node.js 22 或 24 和 Flutter 稳定版。macOS 开发版和已安装的应用默认使用已保存的数据位置或 `~/.lico-up`。`npm run client:run:macos -- --data-home <dir>` 优先于 `LICOUP_HOME`；显式指定的专用目录使用 `0700` 权限。自动化测试始终在全新的临时 `LICOUP_HOME`（`0700`）中运行，不接触日常数据。
+桌面开发使用 Node.js 22 或 24 和 Flutter 稳定版。macOS 开发版和已安装的应用默认使用已保存的数据位置或 `~/.lico`。`npm run client:run:macos -- --data-home <dir>` 指定权限为 `0700` 的专用目录。仅在未指定启动参数时，桌面入口才依次兼容 `LICO_HOME` 和 `LICO_PORTABLE_DIR`（旧的 `LICOUP_*` 别名仍受兼容接受）。自动化测试使用全新的临时数据目录（`0700`），不接触日常数据。
 
 ```bash
 npm ci
@@ -55,7 +55,7 @@ npm run client:format
 
 统一入口复用 `dart format`，不增加格式化依赖。处理范围
 与现有 Flutter 格式检查相同，为 `lib` 和 `test`；Rust 工作区的格式通道位于
-LicoUp-CLI 仓库。只使用受影响的
+Lico-CLI 仓库。只使用受影响的
 入口，纯文档或 Node 改动不需要这些工具链。其他开发者仍在写入时不得运行格式化；
 后续修复再次改动源码时，在验证前格式化受影响的源码。CI 和回归通道仍只检查格式，
 报告遗漏，不静默修改正在验证的源码。格式化不会暂存文件或创建提交。
@@ -97,18 +97,18 @@ controller、renderer 或后端代码。用可见状态、可点击动作和预�
 扩展包是客户端启动的程序，双方使用按行分隔的 JSON-RPC 2.0 协议通信。可以用任何语言
 编写：实现握手，以及所服务 Profile 声明的方法，然后打成 ZIP 归档，根目录放置
 `manifest.json`。包格式及宿主行为见[扩展平台指南](docs/architecture/EXTENSION-PLATFORM.md)；
-它引用的规则位于 `crates/licoup-extension-contracts/`，
-实际运行宿主位于 `crates/licoup/src/platform/extension_packages/`——两者均在
-组件仓库 `LicoUp-CLI` 中。
+它引用的规则位于 `crates/lico-extension-contracts/`，
+实际运行宿主位于 `crates/lico-extensions-host/src/extension_packages/`——两者均在
+组件仓库 `Lico-CLI` 中。
 
-两个受检样例位于 LicoUp-CLI 的 `crates/licoup-extension-contracts/` 下：`samples/echo-agent/` 是最小的完整 Agent，
-`samples/converter-package/` 是最小的完整格式转换器。两者位于 LicoUp-CLI，
-由该 crate 自己的测试读取，因此不会与它们演示的契约脱节。其检查在 LicoUp-CLI
+两个受检样例位于 Lico-CLI 的 `crates/lico-extension-contracts/` 下：`samples/echo-agent/` 是最小的完整 Agent，
+`samples/converter-package/` 是最小的完整格式转换器。两者位于 Lico-CLI，
+由该 crate 自己的测试读取，因此不会与它们演示的契约脱节。其检查在 Lico-CLI
 仓库中运行：
 
 ```bash
-cargo test -p licoup-extension-contracts
-cd crates/licoup-extension-contracts && python3 -B -m unittest discover -s tests -p 'test_*.py'
+cargo test -p lico-extension-contracts
+cd crates/lico-extension-contracts && python3 -B -m unittest discover -s tests -p 'test_*.py'
 ```
 
 保持平台公布的边界：程序与其所需协议由包自身携带；内核只保留通用 PTY/CLI 适配器和扩展
@@ -137,7 +137,7 @@ npm run client:package -- --platform macos --mode release
 桌面开发遵循仓库根目录的 [AGENTS.md](AGENTS.md)。产品随附的 `licoup-guide` 指导
 智能体使用会话与工作流功能；阅读指南不等于授权执行操作。
 
-只传递 Agent 自己的对话。绝不要求 Agent 按 LicoUp 定义的格式回答，也绝不校验它有没有
+只传递 Agent 自己的对话。绝不要求 Agent 按 Lico 定义的格式回答，也绝不校验它有没有
 遵循某种格式。自然语言的回复，不会因为没有格式就被判成无效、空回复或弃权。连续性只读
 Agent 实际说了什么。
 
@@ -171,9 +171,9 @@ Agent 可以辅助开发者，但严禁替换、覆盖或抢占开发者署名�
 
 ## 原生接口一致性
 
-桌面端以 `licoup <subcommand> --json` 调用一次性命令，以 `licoup serve --stdio`
+桌面端以 `lico [--data-home <dir>] --owner-pid <pid> <subcommand> --json` 调用一次性命令，以 `lico [--data-home <dir>] --owner-pid <pid> conversation serve --stdio`
 建立持久 JSON-RPC 2.0 会话。接口改动须同步 `schemas/client_bridge/`、对应的 Dart 类型
-和 LicoUp-CLI 实现，并使用实际 sidecar 验证。见[桌面与原生 CLI 交互契约](docs/architecture/CLIENT-NATIVE-INTERACTION.md)。
+和 Lico-CLI 实现，并使用实际 sidecar 验证。见[桌面与原生 CLI 交互契约](docs/architecture/CLIENT-NATIVE-INTERACTION.md)。
 
 打包后的 App 自带 sidecar；不重新打包前，运行中的 App 会一直使用旧的原生二进制。
 任何原生接口改动后都要重新打包并验证客户端。
@@ -230,7 +230,7 @@ Nightly 更新使用 `origin/nightly` 和 `nightly` 预发布标签。完整步�
 来源及新构建号或版本；严禁原地替换资产。
 
 - 改动只有一个清晰范围。
-- 没有要求 Agent 的回复符合 LicoUp 的格式，也没有把纯自然语言的回复判成无效、空回复或弃权。
+- 没有要求 Agent 的回复符合 Lico 的格式，也没有把纯自然语言的回复判成无效、空回复或弃权。
 - 将合成测试与真实服务验证分开报告。
 - 原生 CLI 或生成契约的改动，在同一改动内保持 Flutter 与 Rust 两侧一致。
 - 完成迁移时，旧路径和旧名称已经删除。
@@ -241,4 +241,4 @@ Nightly 更新使用 `origin/nightly` 和 `nightly` 预发布标签。完整步�
   署名 trailer、Agent 身份或被绕过的 hook。
 - merge commit 进入 `nightly` 后，临时分支的远程与本地副本均已删除。
 
-LicoUp 使用 `AGPL-3.0-or-later` 许可证。
+Lico 使用 `AGPL-3.0-or-later` 许可证。

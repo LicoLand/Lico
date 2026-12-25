@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:presentation_contract/presentation_contract.dart';
 
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shared/ui/apple_buttons.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/endpoint_configuration.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
@@ -26,7 +27,7 @@ class DevicesLegacyPairingNotice extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
         child: Row(
           children: [
-            Icon(Icons.info_outline, color: colors.accent),
+            Icon(Icons.info_outline, color: colors.selectionInk),
             const SizedBox(width: 12),
             Expanded(child: Text(strings.devicesLegacyPairingNotice)),
             TextButton(
@@ -42,7 +43,7 @@ class DevicesLegacyPairingNotice extends StatelessWidget {
   }
 }
 
-/// Joins this device to a LicoArc station.
+/// Joins this device to a Cordinary station.
 class DevicesEnrollCard extends StatefulWidget {
   const DevicesEnrollCard({
     super.key,
@@ -290,6 +291,7 @@ class _DevicesPairingCardState extends State<DevicesPairingCard> {
               alignment: Alignment.centerLeft,
               child: FilledButton.tonalIcon(
                 key: const Key('devices-pair-offer'),
+                style: AppleControlButtons.lightSecondary(colors),
                 onPressed: enabled
                     ? () => widget.intents.send(
                         OfferDevicePairing(label: _label.text),
@@ -391,7 +393,7 @@ class _OfferedCode extends StatelessWidget {
                   key: const Key('devices-pair-code-text'),
                   maxLines: 3,
                   style: TextStyle(
-                    color: colors.accent,
+                    color: colors.selectionInk,
                     fontFamily: 'monospace',
                     fontWeight: FontWeight.w700,
                   ),
@@ -408,7 +410,7 @@ class _OfferedCode extends StatelessWidget {
             key: const Key('devices-pair-copy-code'),
             tooltip: strings.devicesCopyPairingCode,
             icon: const Icon(Icons.copy_outlined),
-            color: colors.accent,
+            color: colors.selectionInk,
             onPressed: () => intents.send(const CopyDevicePairingCode()),
           ),
           IconButton(
@@ -531,7 +533,7 @@ class DevicesPeersCard extends StatelessWidget {
                   key: Key('devices-peer-${peer.peerId}'),
                   contentPadding: EdgeInsets.zero,
                   selected: peer.peerId == selectedPeerId,
-                  selectedColor: colors.accent,
+                  selectedColor: colors.selectionInk,
                   leading: Icon(
                     peer.peerId == selectedPeerId
                         ? Icons.radio_button_checked

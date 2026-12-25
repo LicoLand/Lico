@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'lico_selection_highlight.dart';
 import 'theme_colors.dart';
 
 /// The list typeface scale a layout × theme set renders. Every set without
@@ -139,102 +140,115 @@ final class LicoListTypeRamp {
   /// Filter-chip label, selected.
   final TextStyle chipLabelSelected;
 
-  /// Resolves the ramp for the ambient typography scope.
-  static LicoListTypeRamp of(BuildContext context) =>
+  /// Resolves the ramp for the ambient typography scope. A row passes
+  /// [selected] so its metadata stays readable on the selected fill.
+  static LicoListTypeRamp of(BuildContext context, {bool selected = false}) =>
       LicoListTypographyScope.of(context) == LicoListTypography.graded
       ? LicoListTypeRamp.graded(context.licoColors)
-      : LicoListTypeRamp.baseline(context.licoColors);
+      : LicoListTypeRamp.baseline(context.licoColors, selected: selected);
 
-  /// Today's literals — every set renders pixel-identical under baseline.
-  factory LicoListTypeRamp.baseline(LicoThemeColors colors) =>
-      LicoListTypeRamp._(
-        title: TextStyle(
-          color: colors.text,
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-        ),
-        titleUnread: TextStyle(
-          color: colors.text,
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-        ),
-        preview: TextStyle(color: colors.textMuted, fontSize: 13),
-        previewUnread: TextStyle(color: colors.textMuted, fontSize: 13),
-        descriptor: TextStyle(color: colors.textMuted, fontSize: 13),
-        placeholder: TextStyle(color: colors.textMuted, fontSize: 13),
-        meta: TextStyle(
-          color: colors.textMuted,
-          fontSize: 12,
-          fontWeight: FontWeight.w400,
-        ),
-        metaUnread: TextStyle(
-          color: colors.textMuted,
-          fontSize: 12,
-          fontWeight: FontWeight.w400,
-        ),
-        tag: TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
-        quietTags: false,
-        memberCountAsText: false,
-        status: TextStyle(color: colors.textMuted, fontSize: 11),
-        indexLabel: TextStyle(
-          color: colors.text,
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-        ),
-        indexLabelSelected: TextStyle(
-          color: colors.selectionInk,
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-        ),
-        indexIconColor: colors.text,
-        denseIndexLabel: TextStyle(
-          color: colors.text,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w500,
-        ),
-        denseIndexLabelSelected: TextStyle(
-          color: colors.selectionInk,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w700,
-        ),
-        childTitle: TextStyle(
-          color: colors.text,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-        ),
-        childTitleSelected: TextStyle(
-          color: colors.selectionInk,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-        ),
-        childMeta: TextStyle(color: colors.textMuted, fontSize: 10.5),
-        childMetaSelected: TextStyle(
-          color: colors.selectionInk.withAlpha(180),
-          fontSize: 10.5,
-        ),
-        navLabel: const TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w500,
-          height: 1.1,
-        ),
-        navLabelSelected: const TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          height: 1.1,
-        ),
-        chipLabel: TextStyle(
-          color: colors.textSecondary,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-          height: 1.35,
-        ),
-        chipLabelSelected: TextStyle(
-          color: colors.text,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          height: 1.35,
-        ),
-      );
+  /// The ungraded ramp: light presets and the dark Desktop profile.
+  factory LicoListTypeRamp.baseline(
+    LicoThemeColors colors, {
+    bool selected = false,
+  }) => LicoListTypeRamp._baseline(
+    colors,
+    muted: LicoSelectionLight.supportingInk(colors, selected: selected),
+    selectedLabel: colors.isDark ? colors.selectionInk : colors.text,
+  );
+
+  factory LicoListTypeRamp._baseline(
+    LicoThemeColors colors, {
+    required Color muted,
+    required Color selectedLabel,
+  }) => LicoListTypeRamp._(
+    title: TextStyle(
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+    ),
+    titleUnread: TextStyle(
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+    ),
+    preview: TextStyle(color: muted, fontSize: 13),
+    previewUnread: TextStyle(color: muted, fontSize: 13),
+    descriptor: TextStyle(color: muted, fontSize: 13),
+    placeholder: TextStyle(color: muted, fontSize: 13),
+    meta: TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w400),
+    metaUnread: TextStyle(
+      color: muted,
+      fontSize: 12,
+      fontWeight: FontWeight.w400,
+    ),
+    tag: TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+    quietTags: false,
+    memberCountAsText: false,
+    status: TextStyle(color: colors.textMuted, fontSize: 11),
+    // CJK system fonts barely separate w500 from w600, so only regular weight
+    // leaves the selected row as the one bold label.
+    indexLabel: TextStyle(
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: colors.isDark ? FontWeight.w600 : FontWeight.w400,
+    ),
+    indexLabelSelected: TextStyle(
+      color: selectedLabel,
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+    ),
+    indexIconColor: colors.text,
+    denseIndexLabel: TextStyle(
+      color: colors.text,
+      fontSize: 12.5,
+      fontWeight: colors.isDark ? FontWeight.w500 : FontWeight.w400,
+    ),
+    denseIndexLabelSelected: TextStyle(
+      color: selectedLabel,
+      fontSize: 12.5,
+      fontWeight: FontWeight.w700,
+    ),
+    childTitle: TextStyle(
+      color: colors.text,
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+    ),
+    childTitleSelected: TextStyle(
+      color: colors.selectionInk,
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+    ),
+    childMeta: TextStyle(color: colors.textMuted, fontSize: 10.5),
+    childMetaSelected: TextStyle(
+      color: colors.isDark
+          ? colors.selectionInk.withAlpha(180)
+          : colors.textSecondary,
+      fontSize: 10.5,
+    ),
+    navLabel: const TextStyle(
+      fontSize: 10,
+      fontWeight: FontWeight.w500,
+      height: 1.1,
+    ),
+    navLabelSelected: const TextStyle(
+      fontSize: 10,
+      fontWeight: FontWeight.w700,
+      height: 1.1,
+    ),
+    chipLabel: TextStyle(
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
+      height: 1.35,
+    ),
+    chipLabelSelected: TextStyle(
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      height: 1.35,
+    ),
+  );
 
   /// Direction A — grade by information value (dark Dashboard sets).
   factory LicoListTypeRamp.graded(LicoThemeColors colors) => LicoListTypeRamp._(

@@ -1,4 +1,4 @@
-# LicoUp Architecture
+# Lico Architecture
 
 | Related Document | Language / Path | Authority |
 |:---|:---|:---|
@@ -13,7 +13,7 @@
 
 [Security & Data Boundaries](SECURITY-AND-DATA-BOUNDARY.md) owns the detailed mechanics. This entry preserves their cross-document invariants:
 
-- An untrusted station supplies transport only. Devices use the candidate `licoarc.mailbox.v1` subprotocol; peer identity, freshness, replay rejection, and authenticated final receipt remain endpoint decisions.
+- An untrusted station supplies transport only. Devices use the candidate `cordinary.mailbox.v1` subprotocol; peer identity, freshness, replay rejection, and authenticated final receipt remain endpoint decisions.
 - Local paths, logs, histories, usage records, credentials, and raw runtime data stay on the device. Only approved protected peer content and the protocol's minimal routing fields cross the station boundary.
 - Current platform key custody uses operating-system secure storage when available or explicit memory-only custody. Caller-supplied flags or ordinary state files are not proof of approval; protected effects require a platform-held authorization session.
 - For an approved peer transfer, the sender encrypts before network I/O; the relay never receives plaintext or endpoint keys.
@@ -27,11 +27,11 @@ Agent conversations remain Rust-hosted. New and native continued sessions keep p
 
 ## Horizontal Tiers & Vertical Domain Slices
 
-LicoUp is structured across **Horizontal Platform Tiers** and **Vertical Domain Slices**:
+Lico is structured across **Horizontal Platform Tiers** and **Vertical Domain Slices**:
 
 ### 1. Four Horizontal Platform Tiers
 1. **Tier 1: Flutter Presentation / Shell Layer** — Pure user appearance, navigation, and interaction views without core business processing logic (any legacy processing logic will be progressively decoupled downward).
-2. **Tier 2: Bridging Contract / RPC Protocol Layer** — Bidirectional communication contract between Flutter and Rust (JSON-RPC 2.0 over `licoup serve --stdio` on desktop). Feature widgets do not construct CLI argument arrays.
+2. **Tier 2: Bridging Contract / RPC Protocol Layer**: Bidirectional communication contract between Flutter and Rust (JSON-RPC 2.0 over `lico [--data-home <dir>] --owner-pid <pid> conversation serve --stdio` on desktop). Feature widgets do not construct CLI argument arrays.
 3. **Tier 3: Rust Functional Core & Infrastructure Layer** — Explicitly bifurcated into:
    - **Rust Domain Core**: Hosts `Canonical Conversation` (dispatch door & turn host), `Acativa` (strategy graphs and route selection), and `Agent Adapters & Runtime` (registry-listed agent vendor protocols and dispatch).
    - **Rust Infrastructure & External Boundary Gateway**: Serves as the clear boundary between internal domain logic and the external physical world, encompassing **Database Storage (SQLite WAL)**, **Dynamic Configuration**, **Secret & Key Custody Facade (Layered atop Native OS)**, **Network & Transport**, and **PTY / TTY & Subprocess Management**.
@@ -40,7 +40,7 @@ LicoUp is structured across **Horizontal Platform Tiers** and **Vertical Domain 
 ### 2. Vertical Domain Slices
 Vertical business capabilities such as **Conversation** operate as end-to-end vertical architectural slices cutting across Flutter presentation views, bridging contracts, Rust domain dispatching, infrastructure persistence, and native operating system environments.
 
-Lico Arc Protocol, not this client repository, owns stable endpoint wire semantics.
+Cordinary Protocol, not this client repository, owns stable endpoint wire semantics.
 
 ---
 
@@ -148,7 +148,7 @@ To maintain clarity across the four primary architectural tiers, detailed domain
 | **Security & Data Boundaries** | Tier 3: Rust Functional Core | [SECURITY-AND-DATA-BOUNDARY.md](SECURITY-AND-DATA-BOUNDARY.md) | VM discovery isolation, endpoint protection preview, platform secret custody, zero-trust data |
 | **Extension Platform** | Tier 3: Rust Functional Core | [EXTENSION-PLATFORM.md](EXTENSION-PLATFORM.md) | Extension contract, profiles, carrier, lifecycle, the kernel decision and the package compatibility list |
 | **Deployment Profiles** | Tier 3: Rust Functional Core | [DEPLOYMENT-PROFILES.md](DEPLOYMENT-PROFILES.md) | Installation profiles, install closure, per-capability ownership and the first-party package rule |
-| **Platform System Bridges** | Tier 4: Native OS Adaptation | `crates/licoup/src/platform/` (LicoUp-CLI) | Low-level OS APIs and system tooling for macOS, Windows and Linux |
+| **Platform System Bridges** | Tier 4: Native OS Adaptation | `crates/lico/src/platform/` (Lico-CLI) | Low-level OS APIs and system tooling for macOS, Windows and Linux |
 
 ---
 
@@ -163,11 +163,11 @@ To maintain clarity across the four primary architectural tiers, detailed domain
 | `tools/` | Reusable build and validation tools |
 | `docs/` | Architecture, functionality, protocol and workflow documentation |
 
-The Rust workspace — `crates/licoup/` (Rust client core, commands and
+The Rust workspace — `crates/lico/` (Rust client core, commands and
 platform bridges, Tiers 3 and 4) plus the gateway, workflow, conversation,
 agent-runtime, platform-bridge, endpoint-core, protocol-binding, client-state,
 adapter and convergence crates — lives in the
-[LicoUp-CLI](https://github.com/LicoLand/LicoUp-CLI) component repository.
+[Lico-CLI](https://github.com/LicoLand/Lico-CLI) component repository.
 This repository consumes its delivered binaries and package payloads; it does
 not carry or build Rust sources.
 
@@ -265,7 +265,7 @@ resize publishes one Environment update and causes one Layout resolution.
 
 ### Flutter Rendering Performance — Maintenance Requirements
 
-LicoUp is a desktop-class agent conversation client with streaming content, real-time status updates, and complex layout compositions. Flutter rendering performance is a first-class architectural concern.
+Lico is a desktop-class agent conversation client with streaming content, real-time status updates, and complex layout compositions. Flutter rendering performance is a first-class architectural concern.
 
 #### Mandatory Practices
 

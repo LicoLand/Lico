@@ -13,6 +13,7 @@ import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_icon_button.dart';
 import 'package:licoup/src/frontend/shared/ui/apple_glass.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_light_sweep.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/presentation/conversation/conversation_projection.dart';
@@ -285,22 +286,20 @@ final class AssistantToggleButton extends StatelessWidget {
                           widthFactor: 1,
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 160),
-                            child: RepaintBoundary(
-                              child: _AssistantNameLight(
-                                active: enabled,
-                                baseColor: textColor,
-                                child: Text(
-                                  label,
-                                  key: Key(
-                                    'canonical-group-assistant-status-${status.name}',
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: textColor,
-                                  ),
+                            child: _AssistantNameLight(
+                              active: enabled,
+                              baseColor: textColor,
+                              child: Text(
+                                label,
+                                key: Key(
+                                  'canonical-group-assistant-status-${status.name}',
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: textColor,
                                 ),
                               ),
                             ),
@@ -431,15 +430,19 @@ final class _PrismRimState extends State<_PrismRim>
   Widget build(BuildContext context) {
     if (!widget.active) return widget.child;
     final animate = context.allowsAmbientMotion;
-    return CustomPaint(
-      key: const Key('canonical-group-assistant-sunset-rim'),
-      foregroundPainter: _PrismRimPainter(
-        progress: _light,
-        animate: animate,
-        borderRadius: widget.borderRadius,
-        colors: _prismLoop(isDark: context.licoColors.isDark),
+    // The rim never rests; without its own boundary every frame of it would
+    // repaint the transcript and the composer beside it.
+    return RepaintBoundary(
+      child: CustomPaint(
+        key: const Key('canonical-group-assistant-sunset-rim'),
+        foregroundPainter: _PrismRimPainter(
+          progress: _light,
+          animate: animate,
+          borderRadius: widget.borderRadius,
+          colors: _prismLoop(isDark: context.licoColors.isDark),
+        ),
+        child: widget.child,
       ),
-      child: widget.child,
     );
   }
 }
@@ -767,22 +770,18 @@ final class _AssistantNameLightState extends State<_AssistantNameLight>
       widget.baseColor,
       isDark: context.licoColors.isDark,
     );
-    return AnimatedBuilder(
-      animation: _light,
+    return LicoLightSweep(
+      light: _light,
+      shader: (bounds, light) {
+        final center = -1.0 + light * 3.0;
+        return LinearGradient(
+          begin: Alignment(center * 2 - 1 - 1.8, 0),
+          end: Alignment(center * 2 - 1 + 1.8, 0),
+          colors: spectrum,
+          stops: _prismStops,
+        ).createShader(bounds);
+      },
       child: widget.child,
-      builder: (context, child) => ShaderMask(
-        blendMode: BlendMode.srcIn,
-        shaderCallback: (rect) {
-          final center = -1.0 + _light.value * 3.0;
-          return LinearGradient(
-            begin: Alignment(center * 2 - 1 - 1.8, 0),
-            end: Alignment(center * 2 - 1 + 1.8, 0),
-            colors: spectrum,
-            stops: _prismStops,
-          ).createShader(rect);
-        },
-        child: child,
-      ),
     );
   }
 }

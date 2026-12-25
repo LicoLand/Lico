@@ -9,6 +9,7 @@ import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_displa
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_agent_avatar.dart';
 import 'package:licoup/src/frontend/shared/mascot/mascot_catalog.dart';
 import 'package:licoup/src/frontend/shared/messaging/messaging_self_avatar.dart';
+import 'package:licoup/src/frontend/shared/ui/conversation_visual_tokens.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_profile_card.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
@@ -16,6 +17,11 @@ import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 
 /// The demo's `.pop.profile-card` width.
 const double messagingMemberProfileCardWidth = 320;
+
+/// Avatar size inside the card: the light card's overlapping portrait, or the
+/// dark card's inline tile.
+double messagingProfileAvatarExtent(BuildContext context) =>
+    context.licoColors.isDark ? 56 : 72;
 
 /// Opens a member profile card anchored to [anchorRect] — the member row's
 /// global bounds. Mirrors the demo's `mountPop`: try right of the row, then
@@ -26,8 +32,14 @@ Future<void> showMessagingMemberProfile({
   required Widget card,
   double sideGap = 10.0,
 }) {
-  return Navigator.of(context, rootNavigator: false).push<void>(
-    _MemberProfileRoute(anchorRect: anchorRect, card: card, sideGap: sideGap),
+  final navigator = Navigator.of(context, rootNavigator: false);
+  final themes = InheritedTheme.capture(from: context, to: navigator.context);
+  return navigator.push<void>(
+    _MemberProfileRoute(
+      anchorRect: anchorRect,
+      card: themes.wrap(card),
+      sideGap: sideGap,
+    ),
   );
 }
 
@@ -166,10 +178,12 @@ final class _MemberProfileLayout extends SingleChildLayoutDelegate {
       screenSize != oldDelegate.screenSize;
 }
 
-/// One member's profile card content, the Demo `.profile-card` anatomy:
-/// gradient cover with stars, ringed avatar overlapping it, name + tag,
-/// meta line, status pill, optional description, facts grid, capability
-/// chips, optional info rows and note, and an equal-width action row.
+/// One member's profile card content. Light presets follow the Demo
+/// `.profile-card` anatomy: lavender cover with a waffle band, the avatar
+/// overlapping it, then name + tag, meta line and status pill. Dark presets
+/// keep the avatar inline beside those three. Both continue with the optional
+/// description, facts grid, capability chips, info rows and note, and end in
+/// an equal-width action row.
 final class MessagingMemberProfileCard extends StatelessWidget {
   const MessagingMemberProfileCard({
     super.key,
@@ -186,10 +200,11 @@ final class MessagingMemberProfileCard extends StatelessWidget {
     this.infoRows = const [],
     this.note,
     this.avatarPicker,
+    this.onChangeAvatar,
     this.actions = const [],
   });
 
-  /// The 72 px avatar overlapping the cover; wrapped in the gold ring.
+  /// The avatar at [messagingProfileAvatarExtent].
   final Widget avatar;
   final String name;
   final String? tag;
@@ -209,12 +224,16 @@ final class MessagingMemberProfileCard extends StatelessWidget {
   /// parent action such as 编辑资料.
   final Widget? avatarPicker;
 
+  /// Opens the avatar picker from the light card's portrait badge.
+  final VoidCallback? onChangeAvatar;
+
   /// `.pc-actions` entries; each is laid out with equal width.
   final List<({String label, VoidCallback onPressed, bool filled})> actions;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.licoColors;
+    final isDark = colors.isDark;
     final textTheme = Theme.of(context).textTheme;
     final nameRow = Row(
       children: [
@@ -224,8 +243,8 @@ final class MessagingMemberProfileCard extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: textTheme.titleLarge?.copyWith(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
+              fontSize: isDark ? 18 : 20,
+              fontWeight: isDark ? FontWeight.w700 : FontWeight.w600,
               color: colors.text,
             ),
           ),
@@ -288,7 +307,32 @@ final class MessagingMemberProfileCard extends StatelessWidget {
           note!,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 11, color: colors.textDisabled),
+          style: TextStyle(
+            fontSize: 11,
+            color: isDark ? colors.textDisabled : colors.textMuted,
+          ),
+        ),
+      ],
+    ];
+    final identity = <Widget>[
+      nameRow,
+      if (sub != null) ...[
+        const SizedBox(height: 2),
+        Text(
+          sub!,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: textTheme.bodySmall?.copyWith(
+            fontSize: 12,
+            color: colors.textMuted,
+          ),
+        ),
+      ],
+      if (statusLabel != null) ...[
+        SizedBox(height: isDark ? 6 : 9),
+        LicoProfileStatusPill(
+          label: statusLabel!,
+          dotColor: statusDot ?? colors.success,
         ),
       ],
     ];
@@ -312,35 +356,16 @@ final class MessagingMemberProfileCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
-            children: [
-              nameRow,
-              if (sub != null) ...[
-                const SizedBox(height: 2),
-                Text(
-                  sub!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall?.copyWith(
-                    fontSize: 12,
-                    color: colors.textMuted,
-                  ),
-                ),
-              ],
-              if (statusLabel != null) ...[
-                const SizedBox(height: 6),
-                LicoProfileStatusPill(
-                  label: statusLabel!,
-                  dotColor: statusDot ?? colors.success,
-                ),
-              ],
-            ],
+            children: identity,
           ),
         ),
       ],
     );
-    // The header owns the name, sub and status pill; the scrollable body
-    // keeps the remaining sections in their original order.
-    final detailChildren = bodyChildren;
+    // The dark header owns the name, sub and status pill; in light they lead
+    // the scrollable body under the cover.
+    final detailChildren = isDark
+        ? bodyChildren
+        : [...identity, ...bodyChildren];
     return MessagingConversationOverlayGlass(
       borderRadius: BorderRadius.circular(20),
       readabilityVeil: true,
@@ -350,15 +375,18 @@ final class MessagingMemberProfileCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
-              child: headerRow,
-            ),
-            Divider(
-              height: 1,
-              thickness: 0.5,
-              color: colors.line.withValues(alpha: 0.35),
-            ),
+            if (isDark) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+                child: headerRow,
+              ),
+              Divider(
+                height: 1,
+                thickness: 0.5,
+                color: colors.line.withValues(alpha: 0.35),
+              ),
+            ] else
+              _ProfileCover(avatar: avatar, onChangeAvatar: onChangeAvatar),
             Flexible(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
@@ -396,6 +424,138 @@ final class MessagingMemberProfileCard extends StatelessWidget {
   }
 }
 
+/// The light card's `.pc-cover` and the `.pc-avatar` hanging over its edge.
+final class _ProfileCover extends StatelessWidget {
+  const _ProfileCover({required this.avatar, this.onChangeAvatar});
+
+  static const double _coverExtent = 76;
+  static const double _ring = 3;
+  static const double _badgeExtent = 24;
+
+  final Widget avatar;
+  final VoidCallback? onChangeAvatar;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.licoColors;
+    final extent = messagingProfileAvatarExtent(context);
+    final radius = BorderRadius.circular(extent * 0.32);
+    final changeLabel = LicoStrings.of(context).memberProfileChangeAvatar;
+    return SizedBox(
+      height: _coverExtent + extent / 2,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            key: const Key('member-profile-cover'),
+            left: 0,
+            top: 0,
+            right: 0,
+            height: _coverExtent,
+            child: ColoredBox(
+              color: colors.brandSurface,
+              child: CustomPaint(
+                painter: _WaffleBandPainter(
+                  color: colors.accent.withValues(alpha: 0.18),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 18,
+            top: _coverExtent - extent / 2,
+            width: extent,
+            height: extent,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.surfaceLow,
+                borderRadius: radius,
+                boxShadow: [
+                  BoxShadow(color: colors.surfaceRaised, spreadRadius: _ring),
+                ],
+              ),
+              child: ClipRRect(borderRadius: radius, child: avatar),
+            ),
+          ),
+          if (onChangeAvatar != null)
+            Positioned(
+              left: 18 + extent - _badgeExtent + 4,
+              top: _coverExtent + extent / 2 - _badgeExtent + 4,
+              child: Tooltip(
+                message: changeLabel,
+                child: Semantics(
+                  button: true,
+                  label: changeLabel,
+                  child: Material(
+                    color: colors.surfaceRaised,
+                    shape: CircleBorder(side: BorderSide(color: colors.line)),
+                    child: InkWell(
+                      key: const Key('member-profile-change-avatar'),
+                      customBorder: const CircleBorder(),
+                      onTap: onChangeAvatar,
+                      child: SizedBox.square(
+                        dimension: _badgeExtent,
+                        child: Icon(
+                          Icons.edit_outlined,
+                          size: 12,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The waffle lattice pressed into the cover's bottom edge.
+final class _WaffleBandPainter extends CustomPainter {
+  const _WaffleBandPainter({required this.color});
+
+  static const double _bandExtent = 20;
+  static const double _pitch = 11;
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final band = Rect.fromLTRB(
+      0,
+      size.height - _bandExtent,
+      size.width,
+      size.height,
+    );
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    canvas
+      ..save()
+      ..clipRect(band);
+    for (var x = -_bandExtent; x < size.width; x += _pitch) {
+      canvas
+        ..drawLine(
+          Offset(x, band.top),
+          Offset(x + _bandExtent, band.bottom),
+          paint,
+        )
+        ..drawLine(
+          Offset(x + _bandExtent, band.top),
+          Offset(x, band.bottom),
+          paint,
+        );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_WaffleBandPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
 /// The agent member's `.profile-card` body shared by the members panel and
 /// the conversation-list avatar affordance: identity, install state, status,
 /// adapter/workspace/session facts and capability chips over the same shell.
@@ -422,9 +582,14 @@ MessagingMemberProfileCard messagingAgentProfileCard({
     target.location.isNotEmpty ? target.location : target.configPath ?? '',
   );
   final config = _pathTail(target.configPath ?? '');
+  final avatarExtent = messagingProfileAvatarExtent(context);
   return MessagingMemberProfileCard(
     key: Key('member-profile-card-${target.target}'),
-    avatar: MessagingAgentAvatar(target: target, size: 56, iconSize: 32),
+    avatar: MessagingAgentAvatar(
+      target: target,
+      size: avatarExtent,
+      iconSize: avatarExtent * 4 / 7,
+    ),
     name: name,
     tag: tag,
     assistantTag: assistantTag,
@@ -500,7 +665,10 @@ final class _MemberProfileTag extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            color: assistant ? colors.accent : colors.textSecondary,
+            color: ConversationVisualTokens.identityTagInk(
+              colors,
+              assistant: assistant,
+            ),
             fontSize: 10,
             fontWeight: FontWeight.w700,
             height: 1.1,
@@ -609,9 +777,16 @@ final class _MessagingSelfProfileCardState
   Widget build(BuildContext context) {
     final colors = context.licoColors;
     final strings = LicoStrings.of(context);
+    void togglePicker() => setState(() => _pickerVisible = !_pickerVisible);
     return MessagingMemberProfileCard(
       key: const Key('member-profile-card-self'),
-      avatar: MessagingSelfAvatar(size: 56, mascotId: _mascotId),
+      avatar: MessagingSelfAvatar(
+        size: messagingProfileAvatarExtent(context),
+        mascotId: _mascotId,
+        portrait: !colors.isDark,
+      ),
+      onChangeAvatar: widget.onMascotChanged == null ? null : togglePicker,
+      note: colors.isDark ? null : strings.memberProfileAvatarNote,
       name: widget.displayName,
       statusLabel: strings.memberStatusOnline,
       statusDot: colors.success,
@@ -632,7 +807,7 @@ final class _MessagingSelfProfileCardState
           (
             label: strings.memberProfileEdit,
             filled: true,
-            onPressed: () => setState(() => _pickerVisible = !_pickerVisible),
+            onPressed: togglePicker,
           ),
         if (widget.onOpenSettings != null)
           (

@@ -74,9 +74,9 @@ export async function assertLocalModelReady({
   return { origin: base, model, version: versionBody.version };
 }
 
-export async function liveTurn(binary, home, options = {}) {
+export async function liveTurn(binary, dataHome, options, environment) {
   const { origin, model } = await assertLocalModelReady(options);
-  const env = { ...process.env, LICOUP_HOME: home, LICOUP_CLI_BIN: binary };
+  const env = { ...environment, LICOUP_CLI_BIN: binary };
   const receipt = randomUUID();
   let answered = false;
   // The built-in runtime speaks OpenAI; use a private loopback port rather
@@ -119,7 +119,7 @@ export async function liveTurn(binary, home, options = {}) {
   gateway.listen(0, "127.0.0.1");
   await once(gateway, "listening");
   try {
-    await promisify(execFile)("flutter", ["test", "--no-pub", "--reporter", "expanded",
+    await promisify(execFile)("flutter", ["test", `--dart-define=LICOUP_TEST_DATA_HOME=${dataHome}`, "--no-pub", "--reporter", "expanded",
       "test/native_json_rpc_cli_contract_test.dart", "--plain-name", "built-in Agent echoes a live model receipt"], {
       cwd: fileURLToPath(new URL("../../../apps/desktop/", import.meta.url)),
       timeout: 210_000,

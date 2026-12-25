@@ -62,29 +62,16 @@ final class DashboardDesktopPreview extends StatelessWidget {
               top: constraints.maxHeight * 0.024,
               bottom: constraints.maxHeight * 0.03,
             ),
-            child: Stack(
+            child: Row(
               key: const ValueKey<String>('dashboard-preview-main-card'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: EdgeInsets.only(
-                    left: constraints.maxWidth * 0.02,
-                    top: constraints.maxHeight * 0.03,
-                  ),
-                  child: LicoPreviewWindow.trafficLights(
-                    dot: constraints.maxHeight * 0.04,
-                  ),
+                SizedBox(
+                  width: constraints.maxWidth * 0.32,
+                  child: _PreviewListColumn(colors: colors),
                 ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      width: constraints.maxWidth * 0.32,
-                      child: _PreviewListColumn(colors: colors),
-                    ),
-                    SizedBox(width: constraints.maxWidth * 0.025),
-                    Expanded(child: _PreviewChatCanvas(colors: colors)),
-                  ],
-                ),
+                SizedBox(width: constraints.maxWidth * 0.025),
+                Expanded(child: _PreviewChatCanvas(colors: colors)),
               ],
             ),
           ),
@@ -119,21 +106,7 @@ final class _PreviewListColumn extends StatelessWidget {
               Padding(
                 key: const ValueKey<String>('dashboard-preview-light-row'),
                 padding: EdgeInsets.only(bottom: unit * 0.6),
-                child: Row(
-                  children: [
-                    for (var index = 0; index < 3; index++) ...[
-                      Container(
-                        width: unit * 0.7,
-                        height: unit * 0.7,
-                        decoration: BoxDecoration(
-                          color: colors.textMuted.withAlpha(110),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      if (index < 2) SizedBox(width: unit * 0.45),
-                    ],
-                  ],
-                ),
+                child: LicoPreviewWindow.trafficLights(dot: unit * 0.7),
               ),
               Container(
                 key: const ValueKey<String>('dashboard-preview-search'),
@@ -164,16 +137,16 @@ final class _PreviewListColumn extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
+                          LicoPreviewWindow.bar(
+                            constraints.maxWidth * 0.5,
+                            LicoPreviewWindow.titleBar(colors),
                             height: unit * 0.55,
-                            width: constraints.maxWidth * 0.5,
-                            color: colors.text.withAlpha(140),
                           ),
                           SizedBox(height: unit * 0.3),
-                          Container(
+                          LicoPreviewWindow.bar(
+                            constraints.maxWidth * 0.35,
+                            LicoPreviewWindow.textBar(colors),
                             height: unit * 0.45,
-                            width: constraints.maxWidth * 0.35,
-                            color: colors.textMuted.withAlpha(110),
                           ),
                         ],
                       ),
@@ -247,22 +220,22 @@ final class _PreviewChatCanvas extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
+                          LicoPreviewWindow.bar(
+                            constraints.maxWidth * 0.4,
+                            LicoPreviewWindow.titleBar(colors),
                             height: unit * 0.55,
-                            width: constraints.maxWidth * 0.4,
-                            color: colors.text.withAlpha(150),
                           ),
                           SizedBox(height: unit * 0.35),
-                          Container(
+                          LicoPreviewWindow.bar(
+                            constraints.maxWidth * 0.7,
+                            LicoPreviewWindow.textBar(colors),
                             height: unit * 0.5,
-                            width: constraints.maxWidth * 0.7,
-                            color: colors.textMuted.withAlpha(110),
                           ),
                           SizedBox(height: unit * 0.25),
-                          Container(
+                          LicoPreviewWindow.bar(
+                            constraints.maxWidth * 0.55,
+                            LicoPreviewWindow.textBar(colors),
                             height: unit * 0.5,
-                            width: constraints.maxWidth * 0.55,
-                            color: colors.textMuted.withAlpha(90),
                           ),
                         ],
                       ),
@@ -409,10 +382,10 @@ final class _PreviewFlatListColumn extends StatelessWidget {
                 padding: EdgeInsets.only(bottom: unit * 0.6),
                 child: Row(
                   children: [
-                    Container(
+                    LicoPreviewWindow.bar(
+                      constraints.maxWidth * 0.45,
+                      LicoPreviewWindow.titleBar(colors),
                       height: unit * 0.6,
-                      width: constraints.maxWidth * 0.45,
-                      color: colors.text.withAlpha(160),
                     ),
                     const Spacer(),
                     Container(
@@ -455,16 +428,16 @@ final class _PreviewFlatListColumn extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
+                          LicoPreviewWindow.bar(
+                            constraints.maxWidth * 0.5,
+                            LicoPreviewWindow.titleBar(colors),
                             height: unit * 0.55,
-                            width: constraints.maxWidth * 0.5,
-                            color: colors.text.withAlpha(140),
                           ),
                           SizedBox(height: unit * 0.3),
-                          Container(
+                          LicoPreviewWindow.bar(
+                            constraints.maxWidth * 0.35,
+                            LicoPreviewWindow.textBar(colors),
                             height: unit * 0.45,
-                            width: constraints.maxWidth * 0.35,
-                            color: colors.textMuted.withAlpha(110),
                           ),
                         ],
                       ),

@@ -1,3 +1,5 @@
+import 'package:licoup/src/contracts/presentation/loading_effect_preference.dart';
+
 typedef AppearancePresetId = String;
 
 const appearancePresetSchemaVersion =
@@ -149,10 +151,10 @@ const builtInAppearancePresetConfigs = [
       'text-secondary': '#654f3f',
       'text-muted': '#7d6654',
       'text-disabled': '#bba894',
-      'brand': '#7b5cc9',
-      'brand-strong': '#6346b4',
-      'brand-subtle': '#efe7fc',
-      'brand-border': '#c4b6e4',
+      'brand': '#6c5ba3',
+      'brand-strong': '#56448a',
+      'brand-subtle': '#eeedf7',
+      'brand-border': '#beb9d6',
       'text-on-brand': '#ffffff',
       'accent': '#9a5f2c',
       'accent-strong': '#7e4b20',
@@ -164,8 +166,9 @@ const builtInAppearancePresetConfigs = [
       'danger': '#c2484b',
       'hover-overlay': 'rgba(59, 42, 31, 0.05)',
       'pressed-overlay': 'rgba(59, 42, 31, 0.09)',
-      'selected-surface': '#ece2fb',
-      'brand-glow': 'rgba(123, 92, 201, 0.20)',
+      'selected-surface': '#e5e3f4',
+      'user-bubble': '#e1def2',
+      'brand-glow': 'rgba(108, 91, 163, 0.20)',
       'accent-glow': 'rgba(196, 140, 80, 0.22)',
       'skeleton-base': '#f2e9da',
       'skeleton-highlight': '#fbf8f2',
@@ -173,8 +176,9 @@ const builtInAppearancePresetConfigs = [
       'icon-style': 'rounded',
       'motion-scale': '1',
       'surface-opacity': '1',
-      'component-finish': 'crisp',
+      'component-finish': 'silicone',
       'ambient-effect': 'waffle',
+      'loading-effect': 'pearls',
     },
   ),
   AppearancePresetConfig(
@@ -220,6 +224,7 @@ const builtInAppearancePresetConfigs = [
       'surface-opacity': '0.85',
       'component-finish': 'glass',
       'ambient-effect': 'starfield',
+      'loading-effect': 'stars',
     },
   ),
 ];
@@ -301,13 +306,22 @@ AppearancePresetValidationResult validateAppearancePresetConfig(Object? value) {
         }
         if (tokenValue is! String ||
             !_validAppearanceTokenValue(key, tokenValue)) {
-          errors.add('tokens.$key has an invalid CSS token value');
+          final choices = appearanceTokenChoices[key];
+          errors.add(
+            choices == null
+                ? 'tokens.$key must be #RRGGBB or rgba(r, g, b, a)'
+                : 'tokens.$key must be one of ${choices.join(', ')}',
+          );
           continue;
         }
         tokens[key] = tokenValue;
       }
+      // A value refused above has already been reported.
+      bool missesHex(String token) =>
+          !_hexColorPattern.hasMatch(tokens[token] ?? '') &&
+          tokens.containsKey(token) == rawTokens.containsKey(token);
       for (final token in _requiredRuntimeTokens) {
-        if (!_hexColorPattern.hasMatch(tokens[token] ?? '')) {
+        if (missesHex(token)) {
           errors.add('tokens.$token must be a 6-digit hex color');
         }
       }
@@ -317,7 +331,7 @@ AppearancePresetValidationResult validateAppearancePresetConfig(Object? value) {
       // brand or interaction color.
       if (schemaVersion == appearancePresetSchemaVersion) {
         for (final token in _requiredSchemaTwoTokens) {
-          if (!_hexColorPattern.hasMatch(tokens[token] ?? '')) {
+          if (missesHex(token)) {
             errors.add('tokens.$token must be a 6-digit hex color');
           }
         }
@@ -419,15 +433,62 @@ const _requiredSchemaTwoTokens = [
   'text-on-accent',
 ];
 
+/// Tokens that name one of a few choices. Every other token is a color.
+///
 /// Visual-only tokens deliberately have no dimensions, ordering, destinations,
-/// callbacks or runtime authority. Unknown CSS tokens retain existing parsing.
-bool _validAppearanceTokenValue(String key, String value) => switch (key) {
-  'font-family' => const {'geist', 'system'}.contains(value),
-  'icon-style' => const {'outlined', 'rounded'}.contains(value),
-  'motion-scale' => const {'0.75', '1', '1.25'}.contains(value),
-  'surface-opacity' => const {'0.85', '0.9', '0.95', '1'}.contains(value),
-  'component-finish' => const {'crisp', 'glass'}.contains(value),
-  'composer-activity-effect' => const {'breathing', 'pulse'}.contains(value),
-  'ambient-effect' => const {'none', 'starfield', 'waffle'}.contains(value),
-  _ => _allowedTokenValuePattern.hasMatch(value),
+/// callbacks or runtime authority.
+const appearanceTokenChoices = <String, Set<String>>{
+  'font-family': {'geist', 'system'},
+  'icon-style': {'outlined', 'rounded'},
+  'motion-scale': {'0.75', '1', '1.25'},
+  'surface-opacity': {'0.85', '0.9', '0.95', '1'},
+  'component-finish': {'crisp', 'glass', 'silicone'},
+  'composer-activity-effect': {'breathing', 'pulse'},
+  'ambient-effect': {'none', 'starfield', 'waffle'},
+  'loading-effect': LoadingEffectIds.styles,
 };
+
+bool _validAppearanceTokenValue(String key, String value) =>
+    appearanceTokenChoices[key]?.contains(value) ??
+    _allowedTokenValuePattern.hasMatch(value);
+
+/// Completes a theme that `extends` another: whatever [document] leaves out
+/// comes from the one in [bases] it names, so a theme of a few tokens is valid.
+Object? extendAppearancePresetDocument(
+  Object? document,
+  Iterable<AppearancePresetConfig> bases,
+) {
+  if (document is! Map || document['extends'] == null) return document;
+  final base = bases
+      .where((config) => config.id == document['extends'])
+      .firstOrNull;
+  if (base == null) {
+    throw FormatException(
+      'extends must name one of '
+      '${bases.map((config) => config.id).join(', ')}',
+    );
+  }
+  final id = document['id'];
+  final label = document['label'] ?? (id == base.id ? base.label : id);
+  final tokens = document['tokens'];
+  return {
+    'schemaVersion': base.schemaVersion,
+    'mode': base.mode.id,
+    'lightPresetId': ?base.lightPresetId,
+    'darkPresetId': ?base.darkPresetId,
+    ...document,
+    // One name serves every language it is not written in.
+    'label': switch (label) {
+      String() => {'en': label, 'zh-CN': label},
+      Map() when label.isNotEmpty => {
+        'en': label.values.first,
+        'zh-CN': label.values.first,
+        ...label,
+      },
+      _ => label,
+    },
+    'tokens': tokens == null || tokens is Map
+        ? {...base.tokens, ...?tokens as Map?}
+        : tokens,
+  };
+}

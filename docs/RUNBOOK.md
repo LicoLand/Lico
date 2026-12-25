@@ -1,6 +1,6 @@
-# LicoUp Runbook
+# Lico Runbook
 
-Operational procedures for building, running, and verifying the LicoUp desktop client.
+Operational procedures for building, running, and verifying the Lico desktop client.
 
 ## Quick Start
 
@@ -10,9 +10,9 @@ Operational procedures for building, running, and verifying the LicoUp desktop c
    npm run client:stage:cli
    ```
    If the matching archive is unavailable, you can skip `client:stage:cli`
-   and set `LICOUP_CLI_BIN` to a matching development binary for the local
+   and set `LICO_CLI_BIN` to a matching development binary for the local
    launch only. [Release packaging](releases/PROMOTION-GATES.md) requires the official archive.
-2. Normal development and installed macOS launches use the saved data location or `~/.lico-up`. `npm run client:run:macos -- --data-home <dir>` overrides `LICOUP_HOME`; either explicit choice uses a dedicated directory with mode `0700`. Automated tests always use a fresh temporary `LICOUP_HOME` (`0700`), never the regular data directory.
+2. Normal development and installed macOS launches use the saved data location or `~/.lico`. `npm run client:run:macos -- --data-home <dir>` selects a dedicated directory with mode `0700`. The desktop entry point accepts `LICO_HOME` and then `LICO_PORTABLE_DIR` only as compatibility fallbacks (legacy `LICOUP_*` aliases remain accepted). Tests use a fresh private data directory (`0700`), never the regular data directory.
    ```bash
    npm run client:run:macos
    ```

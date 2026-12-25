@@ -46,10 +46,10 @@ final class _OptionalCollaborationDeploymentSectionState
     return OptionalCollaborationWorkflowCard(
       key: const Key('collaboration-deployment-workflow-section'),
       icon: Icons.dns_outlined,
-      title: widget.isChinese ? 'LicoUp 本机组装' : 'Local LicoUp assembly',
+      title: widget.isChinese ? 'Lico 本机组装' : 'Local Lico assembly',
       policy: widget.isChinese
-          ? '从 commit、包清单与信任指纹绑定的包中选择组件，由 LicoUp 自有适配器组装服务端与受签名固定 runner。完成后状态为待部署；runner 只会在下一次单独确认后执行。不执行插件命令或脚本，也不授权外发。'
-          : 'Select components from a commit-, inventory-, and trust-bound bundle. A LicoUp-owned adapter assembles the server and signed fixed runner. The result awaits deployment; the runner executes only after a separate direct confirmation. Plugin commands and scripts are not run, and egress is not authorized.',
+          ? '从 commit、包清单与信任指纹绑定的包中选择组件，由 Lico 自有适配器组装服务端与受签名固定 runner。完成后状态为待部署；runner 只会在下一次单独确认后执行。不执行插件命令或脚本，也不授权外发。'
+          : 'Select components from a commit-, inventory-, and trust-bound bundle. A Lico-owned adapter assembles the server and signed fixed runner. The result awaits deployment; the runner executes only after a separate direct confirmation. Plugin commands and scripts are not run, and egress is not authorized.',
       isChinese: widget.isChinese,
       children: [
         for (final choice in widget.choices)

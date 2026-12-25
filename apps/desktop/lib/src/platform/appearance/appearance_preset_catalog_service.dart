@@ -12,11 +12,15 @@ final class AppearancePresetCatalogLoadResult {
     required this.configs,
     required this.directory,
     this.errors = const <String>[],
+    this.problems = const <String>[],
   });
 
   final List<AppearancePresetConfig> configs;
   final Directory directory;
   final List<String> errors;
+
+  /// What was wrong with each file that was left out, for whoever wrote it.
+  final List<String> problems;
 }
 
 /// Loads appearance preset definitions only. Presentation preferences are
@@ -25,7 +29,7 @@ final class AppearancePresetCatalogService {
   const AppearancePresetCatalogService({AssetBundle? assetBundle})
     : _assetBundle = assetBundle;
 
-  static const String _presetsDirectoryName = 'appearance-presets';
+  static const String presetsDirectoryName = 'appearance-presets';
 
   final AssetBundle? _assetBundle;
 
@@ -38,6 +42,7 @@ final class AppearancePresetCatalogService {
     );
 
     final errors = <String>[];
+    final problems = <String>[];
     final loadedConfigs = <AppearancePresetConfig>[];
     final bundle = _assetBundle ?? rootBundle;
 
@@ -67,15 +72,23 @@ final class AppearancePresetCatalogService {
         .toList();
     externalFiles.sort((left, right) => left.path.compareTo(right.path));
 
+    final bases = mergeAppearancePresetConfigs(loadedConfigs);
     for (var index = 0; index < externalFiles.length; index++) {
       try {
         loadedConfigs.add(
           AppearancePresetConfig.fromJson(
-            jsonDecode(await externalFiles[index].readAsString()),
+            extendAppearancePresetDocument(
+              jsonDecode(await externalFiles[index].readAsString()),
+              bases,
+            ),
           ),
         );
-      } catch (_) {
+      } catch (error) {
         errors.add('external_preset_invalid:$index');
+        problems.add(
+          '$presetsDirectoryName/${p.basename(externalFiles[index].path)}: '
+          '${error is FormatException ? error.message : 'could not be read'}',
+        );
       }
     }
 
@@ -83,11 +96,12 @@ final class AppearancePresetCatalogService {
       configs: mergeAppearancePresetConfigs(loadedConfigs),
       directory: directory,
       errors: List<String>.unmodifiable(errors),
+      problems: List<String>.unmodifiable(problems),
     );
   }
 
   Future<Directory> presetsDirectory(PortableDataRoot portableData) async {
     final root = await portableData.clientDirectory();
-    return Directory(p.join(root.path, _presetsDirectoryName));
+    return Directory(p.join(root.path, presetsDirectoryName));
   }
 }

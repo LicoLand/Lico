@@ -3,12 +3,12 @@
   "version": 1,
   "status": "hand-written document contract, validated against the producer's own output; not a generated bridge family",
   "producer": {
-    "repository": "LicoUp-CLI",
-    "crate": "licoup-model-catalog",
+    "repository": "Lico-CLI",
+    "crate": "lico-model-catalog",
     "module": "selection_matrix",
     "renderer": "selection_matrix_document",
-    "composedBy": "crates/licoup/src/domain/targets.rs",
-    "validatedBy": "crates/licoup/tests/cli_command_contract_cases.rs"
+    "composedBy": "crates/lico/src/domain/targets.rs",
+    "validatedBy": "crates/lico/tests/cli_command_contract_cases.rs"
   },
   "consumer": {
     "contract": "apps/desktop/lib/src/contracts/model_selection.dart",

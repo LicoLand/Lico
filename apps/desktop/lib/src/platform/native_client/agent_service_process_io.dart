@@ -55,10 +55,10 @@ class BoundedNativeProcessIo implements AgentCommandRunner {
     }
     final stdinBytes = utf8.encode(stdinText);
     if (stdinBytes.length > _privateRuntimeMaxInputBytes) {
-      throw Exception('licoup private runtime request is too large.');
+      throw Exception('lico private runtime request is too large.');
     }
     if (_processContext.requestTimeout <= Duration.zero) {
-      throw Exception('licoup private runtime timeout is invalid.');
+      throw Exception('lico private runtime timeout is invalid.');
     }
     if (_persistentStdioRpcEnabled && !nativeCliTargetsIsolatedDomain(args)) {
       // Named methods take private input in params rather than command arguments.
@@ -78,16 +78,16 @@ class BoundedNativeProcessIo implements AgentCommandRunner {
       final cli = await _processContext.resolveCliBinary();
       final environment = await _processContext.buildEnvironment();
       if (cli == null) {
-        throw Exception('licoup executable could not be started.');
+        throw Exception('lico executable could not be started.');
       }
       final effectiveArgs = ensureJsonFlagForIsolatedDomain(args);
       process = await _processContext.startProcess(
         cli.path,
-        effectiveArgs,
+        await _processContext.launchArguments(effectiveArgs),
         environment,
       );
     } on Object {
-      throw Exception('licoup executable could not be started.');
+      throw Exception('lico executable could not be started.');
     }
 
     final stdoutFuture = _collectBoundedProcessOutput(
@@ -119,13 +119,13 @@ class BoundedNativeProcessIo implements AgentCommandRunner {
       } on Object {
         // The error returned to the caller stays fixed and redacted.
       }
-      throw Exception('licoup private runtime request timed out.');
+      throw Exception('lico private runtime request timed out.');
     } on Object {
       process.kill();
-      throw Exception('licoup private runtime request failed.');
+      throw Exception('lico private runtime request failed.');
     }
     if (stdoutOutput.truncated || stderrOutput.truncated) {
-      throw Exception('licoup private runtime output exceeded its limit.');
+      throw Exception('lico private runtime output exceeded its limit.');
     }
     if (exitCode != 0) {
       try {
@@ -140,7 +140,7 @@ class BoundedNativeProcessIo implements AgentCommandRunner {
         // Unparseable output falls through to the existing redacted exception.
       }
       throw Exception(
-        'licoup failed while sending a private runtime request '
+        'lico failed while sending a private runtime request '
         '(exit code $exitCode, stderr bytes ${stderrOutput.bytes.length}).',
       );
     }
@@ -148,10 +148,10 @@ class BoundedNativeProcessIo implements AgentCommandRunner {
     try {
       decoded = jsonDecode(utf8.decode(stdoutOutput.bytes));
     } on Object {
-      throw Exception('licoup returned an invalid JSON response.');
+      throw Exception('lico returned an invalid JSON response.');
     }
     if (decoded is! Map<String, dynamic>) {
-      throw Exception('licoup returned an invalid JSON response.');
+      throw Exception('lico returned an invalid JSON response.');
     }
     return decoded;
   }
@@ -171,18 +171,22 @@ class BoundedNativeProcessIo implements AgentCommandRunner {
     }
     final stdinBytes = utf8.encode(stdinText);
     if (stdinBytes.length > _privateRuntimeMaxInputBytes) {
-      throw Exception('licoup private runtime request is too large.');
+      throw Exception('lico private runtime request is too large.');
     }
     late Process process;
     try {
       final cli = await _processContext.resolveCliBinary();
       final environment = await _processContext.buildEnvironment();
       if (cli == null) {
-        throw Exception('licoup executable could not be started.');
+        throw Exception('lico executable could not be started.');
       }
-      process = await _processContext.startProcess(cli.path, args, environment);
+      process = await _processContext.startProcess(
+        cli.path,
+        await _processContext.launchArguments(args),
+        environment,
+      );
     } on Object {
-      throw Exception('licoup executable could not be started.');
+      throw Exception('lico executable could not be started.');
     }
 
     final stderrFuture = _collectBoundedProcessOutput(
@@ -206,7 +210,7 @@ class BoundedNativeProcessIo implements AgentCommandRunner {
         }
         stdoutBytes += utf8.encode(line).length + 1;
         if (stdoutBytes > _privateRuntimeMaxStdoutBytes) {
-          throw Exception('licoup private runtime output exceeded its limit.');
+          throw Exception('lico private runtime output exceeded its limit.');
         }
         final decoded = jsonDecode(trimmed);
         if (decoded is Map<String, dynamic>) {
@@ -216,7 +220,7 @@ class BoundedNativeProcessIo implements AgentCommandRunner {
       streamFinished = true;
     } on Object {
       process.kill();
-      throw Exception('licoup private runtime stream failed.');
+      throw Exception('lico private runtime stream failed.');
     } finally {
       if (!streamFinished) {
         process.kill();
@@ -226,11 +230,11 @@ class BoundedNativeProcessIo implements AgentCommandRunner {
     final exitCode = await process.exitCode;
     final stderrOutput = await stderrFuture;
     if (stderrOutput.truncated) {
-      throw Exception('licoup stream output exceeded its limit.');
+      throw Exception('lico stream output exceeded its limit.');
     }
     if (exitCode != 0) {
       throw Exception(
-        'licoup stream failed '
+        'lico stream failed '
         '(exit code $exitCode, stderr bytes ${stderrOutput.bytes.length}).',
       );
     }

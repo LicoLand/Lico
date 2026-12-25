@@ -1,6 +1,6 @@
-# Contributing to LicoUp
+# Contributing to Lico
 
-Thank you for contributing to LicoUp! Please follow these guidelines:
+Thank you for contributing to Lico! Please follow these guidelines:
 
 1. **Keep Changes Minimal & Focused**: Implement the requested scope cleanly without adding extraneous files, test bureaucracy, or legacy wrappers.
 2. **Verify Locally**: Always run `npm run verify` before submitting changes.
@@ -12,7 +12,7 @@ From the repository root, preview the affected checks with
 `npm run verify:scoped -- --base origin/nightly --plan`; replace `--plan` with
 `--run` to execute them. `npm run verify` runs the source guard, Dart format
 check, Flutter analysis, and desktop tests. See the [desktop development guide](apps/desktop/README.md)
-for packaging. Normal development and installed macOS launches use the saved data location or `~/.lico-up`. `npm run client:run:macos -- --data-home <dir>` overrides `LICOUP_HOME`; either explicit choice uses a dedicated directory with mode `0700`. Automated tests always use a fresh temporary `LICOUP_HOME` (`0700`), never the regular data directory.
+for packaging. Normal development and installed macOS launches use the saved data location or `~/.lico`. `npm run client:run:macos -- --data-home <dir>` selects a dedicated directory with mode `0700`. The desktop entry point accepts `LICO_HOME` and then `LICO_PORTABLE_DIR` only as compatibility fallbacks (legacy `LICOUP_*` aliases remain accepted). Tests use a fresh private data directory (`0700`), never the regular data directory.
 
 Use `npm run client:install:macos -- --launch` to build, install and launch locally.
 

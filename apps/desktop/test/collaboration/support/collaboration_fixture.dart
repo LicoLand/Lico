@@ -501,6 +501,10 @@ Map<String, dynamic> collabSnapshotPayload() => {
                 'state': 'assistant_approved',
                 'reason': reason,
               },
+              CollaborationGateUserDecided(:final optionId) => {
+                'state': 'user_decided',
+                'optionId': optionId,
+              },
             },
           },
       },

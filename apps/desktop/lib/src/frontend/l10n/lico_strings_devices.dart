@@ -6,8 +6,8 @@ extension LicoStringsDevices on LicoStrings {
   String get devicesLegacyPairingNotice => localized(
     'devicesLegacyPairingNotice',
     isChinese
-        ? 'LicoUp 0.3.0 之前配对的设备不会保留。请重新配对你的设备。'
-        : 'Devices paired before LicoUp 0.3.0 are not carried over. '
+        ? 'Lico 0.3.0 之前配对的设备不会保留。请重新配对你的设备。'
+        : 'Devices paired before Lico 0.3.0 are not carried over. '
               'Pair your devices again.',
   );
   String get devicesDismiss =>
@@ -17,8 +17,8 @@ extension LicoStringsDevices on LicoStrings {
   String get devicesEnrollHint => localized(
     'devicesEnrollHint',
     isChinese
-        ? '输入 LicoArc 站点地址和邀请码，让这台设备可以与其他桌面配对。'
-        : 'Enter a LicoArc station address and invitation so this device can '
+        ? '输入 Cordinary 站点地址和邀请码，让这台设备可以与其他桌面配对。'
+        : 'Enter a Cordinary station address and invitation so this device can '
               'pair with other desktops.',
   );
   String get devicesStation =>

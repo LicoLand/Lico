@@ -50,7 +50,7 @@ final class MessagingGhostIconButton extends StatelessWidget {
         customBorder: const CircleBorder(),
         hoverColor: colors.isDark
             ? Colors.white.withAlpha(10)
-            : Colors.black.withAlpha(12),
+            : colors.hoverOverlay,
         child: SizedBox.square(
           dimension: dimension,
           child: Icon(icon, size: iconExtent, color: colors.textMuted),

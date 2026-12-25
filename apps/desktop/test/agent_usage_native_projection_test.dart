@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'support/native_launch.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/application/features/agents/contracts/agent_usage_gateway.dart';
 import 'package:licoup/src/application/features/agents/controller/agent_usage_controller.dart';
@@ -235,7 +237,8 @@ void main() {
     () async {
       final calls = <List<String>>[];
       final runner = AgentService(
-        runCliExecutable: (_, args, _) async {
+        runCliExecutable: (_, launch, _) async {
+          final args = nativeCommand(launch);
           calls.add(args);
           return ProcessResult(
             0,

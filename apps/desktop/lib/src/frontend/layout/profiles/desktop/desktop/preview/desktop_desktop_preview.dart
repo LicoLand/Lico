@@ -42,14 +42,7 @@ final class DesktopDesktopPreview extends StatelessWidget {
     // colors so the structure reads at selector size in both themes.
     final cardLine = colors.line.withAlpha(colors.isDark ? 110 : 140);
     Decoration card() => LicoPreviewWindow.infoCard(colors);
-    Widget bar(double width, Color color, {double height = 4}) => Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(height / 2),
-      ),
-    );
+    const bar = LicoPreviewWindow.bar;
     return Semantics(
       container: true,
       image: true,
@@ -76,19 +69,11 @@ final class DesktopDesktopPreview extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            for (var index = 0; index < 3; index++)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 2),
-                                child: Icon(
-                                  Icons.circle,
-                                  size: 3,
-                                  color: colors.textMuted,
-                                ),
-                              ),
+                            LicoPreviewWindow.trafficLights(dot: 3),
                             const SizedBox(width: 4),
                             bar(5, colors.primary.withAlpha(120), height: 5),
                             const SizedBox(width: 3),
-                            bar(22, colors.line.withAlpha(120)),
+                            bar(22, LicoPreviewWindow.titleBar(colors)),
                           ],
                         ),
                         const SizedBox(height: 6),
@@ -138,7 +123,7 @@ final class DesktopDesktopPreview extends StatelessWidget {
                                       decoration: BoxDecoration(
                                         color: index == 0
                                             ? colors.primary
-                                            : colors.textMuted,
+                                            : LicoPreviewWindow.textBar(colors),
                                         borderRadius: BorderRadius.circular(
                                           1.5,
                                         ),
@@ -192,7 +177,7 @@ final class DesktopDesktopPreview extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              bar(24, colors.line.withAlpha(120)),
+                              bar(24, LicoPreviewWindow.titleBar(colors)),
                               const Spacer(),
                               for (var index = 0; index < 2; index++)
                                 Align(
@@ -204,7 +189,7 @@ final class DesktopDesktopPreview extends StatelessWidget {
                                     child: bar(
                                       index == 0 ? 22 : 28,
                                       index == 0
-                                          ? colors.line.withAlpha(90)
+                                          ? LicoPreviewWindow.textBar(colors)
                                           : colors.primary.withAlpha(60),
                                       height: 6,
                                     ),

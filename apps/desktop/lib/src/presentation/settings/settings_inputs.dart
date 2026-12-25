@@ -1,6 +1,7 @@
 import 'package:presentation_contract/presentation_contract.dart';
 
 import 'package:licoup/src/contracts/presentation/presentation_preferences.dart';
+import 'package:licoup/src/contracts/presentation/wallpaper_preference.dart';
 import 'package:licoup/src/presentation/presentation_semantics.dart';
 import 'package:licoup/src/presentation/settings/settings_projection.dart';
 
@@ -29,19 +30,24 @@ final class SettingsAppearanceInputs {
     required this.appearancePresetId,
     required Iterable<SettingsAppearancePresetProjection> appearancePresets,
     required this.appearancePresetDirectoryPath,
-    required this.appearancePresetLoadErrorCount,
+    required this.appearanceFileProblemCount,
     required this.reduceMotion,
     required this.loadingEffectId,
+    this.wallpaperId = WallpaperIds.theme,
+    Iterable<ImportedWallpaper> wallpapers = const [],
     Iterable<MountedContribution> planContributions = const [],
   }) : appearancePresets = immutablePresentationList(appearancePresets),
+       wallpapers = immutablePresentationList(wallpapers),
        planContributions = immutablePresentationList(planContributions);
 
   final String appearancePresetId;
   final List<SettingsAppearancePresetProjection> appearancePresets;
   final String appearancePresetDirectoryPath;
-  final int appearancePresetLoadErrorCount;
+  final int appearanceFileProblemCount;
   final ReduceMotionPreference reduceMotion;
   final String loadingEffectId;
+  final String wallpaperId;
+  final List<ImportedWallpaper> wallpapers;
 
   /// The contributions the published native mount plan mounted into this
   /// client's interface, in plan order.
@@ -55,10 +61,11 @@ final class SettingsAppearanceInputs {
           samePresentationList(other.appearancePresets, appearancePresets) &&
           other.appearancePresetDirectoryPath ==
               appearancePresetDirectoryPath &&
-          other.appearancePresetLoadErrorCount ==
-              appearancePresetLoadErrorCount &&
+          other.appearanceFileProblemCount == appearanceFileProblemCount &&
           other.reduceMotion == reduceMotion &&
           other.loadingEffectId == loadingEffectId &&
+          other.wallpaperId == wallpaperId &&
+          samePresentationList(other.wallpapers, wallpapers) &&
           samePresentationList(other.planContributions, planContributions);
 
   @override
@@ -66,9 +73,11 @@ final class SettingsAppearanceInputs {
     appearancePresetId,
     Object.hashAll(appearancePresets),
     appearancePresetDirectoryPath,
-    appearancePresetLoadErrorCount,
+    appearanceFileProblemCount,
     reduceMotion,
     loadingEffectId,
+    wallpaperId,
+    Object.hashAll(wallpapers),
     Object.hashAll(planContributions),
   );
 }

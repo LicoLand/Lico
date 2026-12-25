@@ -24,13 +24,18 @@ Future<void> _claimInstance() async {
   if (_instanceGuard == null) exit(0);
 }
 
-void main() {
+void main(List<String> arguments) {
   WidgetsFlutterBinding.ensureInitialized();
   // The instance lock admits I/O, not the first frame.
   runApp(
     LicoApp(
-      compositionFactory: () =>
-          ClientAppComposition(requireInstance: _requireInstance),
+      compositionFactory: () => ClientAppComposition(
+        requireInstance: _requireInstance,
+        portableData: PortableDataRoot(
+          launchArguments: arguments,
+          requireInstance: _requireInstance,
+        ),
+      ),
     ),
   );
 }

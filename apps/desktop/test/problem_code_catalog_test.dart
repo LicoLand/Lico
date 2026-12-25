@@ -149,7 +149,7 @@ void main() {
       occurrenceId: '#L-A3F2',
       occurredAt: '2026-08-19T03:00:00.000Z',
     );
-    expect(blob, contains('LicoUp problem'));
+    expect(blob, contains('Lico problem'));
     expect(blob, contains('problemCode: LU-RP-1001'));
     expect(blob, contains('code: transport_failed'));
     expect(blob, contains('domain: rpc'));

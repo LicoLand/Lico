@@ -29,10 +29,10 @@ class MessagingQuotaRing extends StatelessWidget {
         MessagingDesktopMetrics.groupRosterQuotaRingThickness +
         MessagingDesktopMetrics.groupRosterQuotaRingInset;
     final color = snapshot.isStale
-        ? colors.accent.withAlpha(
+        ? colors.selectionInk.withAlpha(
             MessagingDesktopMetrics.groupRosterQuotaRingStaleAlpha,
           )
-        : colors.accent;
+        : colors.selectionInk;
     return CustomPaint(
       painter: MessagingQuotaRingPainter(
         progress: snapshot.ringUsedPercent / 100,

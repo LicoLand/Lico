@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'support/native_launch.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/platform/native_client/agent_service_stdio_rpc.dart';
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
@@ -62,7 +64,7 @@ done
   });
 }
 
-class _ProcessContext implements NativeCliProcessContext {
+class _ProcessContext implements NativeCliProcessContext, NativeCliLaunchRoot {
   _ProcessContext(this.executable, {this.environment});
 
   final File executable;
@@ -74,10 +76,9 @@ class _ProcessContext implements NativeCliProcessContext {
   Duration get requestTimeout => const Duration(seconds: 2);
 
   @override
-  Future<Map<String, String>?> buildEnvironment() async => {
-    'LICOUP_HOME': executable.parent.path,
-    ...?environment,
-  };
+  Future<String?> launchDataHome() async => executable.parent.path;
+  @override
+  Future<Map<String, String>?> buildEnvironment() async => {...?environment};
 
   @override
   Future<File?> resolveCliBinary() async => executable;
@@ -90,11 +91,14 @@ class _ProcessContext implements NativeCliProcessContext {
     ProcessStartMode mode = ProcessStartMode.normal,
   }) {
     startCount += 1;
-    startedArguments.add(List<String>.from(arguments));
+    startedArguments.add(
+      nativeCommand(arguments, dataHome: this.executable.parent.path),
+    );
     return Process.start(
       executable,
       arguments,
       environment: environment,
+      includeParentEnvironment: false,
       mode: mode,
     );
   }

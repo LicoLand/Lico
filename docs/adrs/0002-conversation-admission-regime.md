@@ -1,18 +1,18 @@
 # ADR 0002: Conversation admission regime for running Agent dialogs
 
 > **Governing principle: leverage the Agent framework's native capabilities
-> to the maximum, and have LicoUp continue onto existing dialogs.**
+> to the maximum, and have Lico continue onto existing dialogs.**
 >
 > The client must always prefer the native, framework-provided way of
 > attaching to a conversation that already exists — including a conversation
 > another process is running — over launching a second process of its own.
 > Every Agent section below states what that framework provides natively and
-> how LicoUp uses it to continue onto existing dialogs. Where the framework
+> how Lico uses it to continue onto existing dialogs. Where the framework
 > does not natively resolve the concurrency of multiple joiners on one
-> dialog, LicoUp waits for the running dialog to finish and then continues it
+> dialog, Lico waits for the running dialog to finish and then continues it
 > with the framework's native resume mechanism.
 
-- `context` — LicoUp observes and joins Agent conversations through official
+- `context` — Lico observes and joins Agent conversations through official
   lanes. Joining a conversation that another process is actively running has
   real concurrency hazards when the lane is a per-process stdio transport:
   two processes would share one thread/session store, the lane reports
@@ -25,7 +25,7 @@
   inside one service instance.
 - `decision` — Default admission regime for every Agent:
 
-  1. When a conversation is observed, LicoUp first detects whether that
+  1. When a conversation is observed, Lico first detects whether that
      conversation is currently running (an active turn or active runtime
      task).
   2. Running conversations are reflected in the conversation list with their
@@ -33,7 +33,7 @@
   3. For a running conversation, the composer enters a loading mode: it only
      displays the ongoing dialog and does not accept input; interrupting the
      running turn (steer, cancel, or sending a new message) is not supported.
-  4. Only after the running conversation finishes can LicoUp continue it,
+  4. Only after the running conversation finishes can Lico continue it,
      always through the framework's native resume capability described in
      the Agent's section below.
   5. Stopped conversations can be resumed directly by launching the long-lived
@@ -74,7 +74,7 @@
 - Continuation: attach to the already-running serve instance instead of
   starting a second one. `local_service/serve.rs` probes the default port
   first and reuses a healthy service (`persist_reused_endpoint`, `adopted:
-  true` when healthy but not LicoUp-started); a new process is launched only
+  true` when healthy but not Lico-started); a new process is launched only
   when no healthy service exists. Continue onto an existing dialog by
   resuming its native session id on the attached instance. While a turn is
   actively running inside that instance, the composer loading mode applies;
@@ -170,7 +170,7 @@
 - Native capability: the Lico Agent RPC lane's transcript is parent-owned and
   reinjected by the driver ("parent-owned transcript reinjected by the
   driver", contract fixture `lico-agent.json`). Conversation authority
-  belongs to the LicoUp client itself, so continuation does not depend on an
+  belongs to the Lico client itself, so continuation does not depend on an
   external framework store.
 - Continuation: continue the dialog by reinjecting the owned transcript into
   a fresh RPC process; the default observation and composer-loading rules

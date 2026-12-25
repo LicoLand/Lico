@@ -251,9 +251,13 @@ void _registerSidebarListScenarios() {
 
     final running = find.byKey(const Key('agents-sidebar-running-running'));
     expect(running, findsOneWidget);
-    final rotation = tester.widget<RotationTransition>(
-      find.descendant(of: running, matching: find.byType(RotationTransition)),
-    );
+    final rotation = tester
+        .widgetList<CustomPaint>(
+          find.descendant(of: running, matching: find.byType(CustomPaint)),
+        )
+        .map((paint) => paint.painter)
+        .whereType<LicoSpinnerPainter>()
+        .single;
     final atRest = rotation.turns.value;
     await tester.pump(const Duration(milliseconds: 120));
     expect(rotation.turns.value, isNot(atRest));

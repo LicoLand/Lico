@@ -46,9 +46,18 @@ final class OptionalLocalRunnerBindings {
     );
     if (!const {'macos', 'windows', 'ubuntu'}.contains(platform) ||
         !const {'x86_64', 'aarch64'}.contains(architecture) ||
-        runnerContract != 'licoup.local-server-runner.v1' ||
-        healthContract != 'licoup.local-server-health.v1' ||
-        capabilitiesContract != 'licoup.local-server-capabilities.v1') {
+        !const {
+          'lico.local-server-runner.v1',
+          'licoup.local-server-runner.v1',
+        }.contains(runnerContract) ||
+        !const {
+          'lico.local-server-health.v1',
+          'licoup.local-server-health.v1',
+        }.contains(healthContract) ||
+        !const {
+          'lico.local-server-capabilities.v1',
+          'licoup.local-server-capabilities.v1',
+        }.contains(capabilitiesContract)) {
       throw const FormatException(
         'optional_local_server_runner_contract_invalid',
       );

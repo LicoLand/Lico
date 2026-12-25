@@ -4,7 +4,6 @@ import 'package:licoup/src/frontend/shared/ui/apple_control_metrics.dart';
 import 'package:licoup/src/frontend/shared/ui/apple_glass.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/theme_colors.dart';
-import 'package:licoup/src/frontend/shared/ui/lico_latex_surface.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_typography.dart';
 
 /// Shared Apple-leaning button styles for remaining page actions.
@@ -17,63 +16,51 @@ abstract final class AppleControlButtons {
     final family = fontFamily ?? LicoTypography.platformSansFamily;
     final fallback = fontFamilyFallback ?? LicoTypography.sansFallback;
     // Primary: dark = accent-tinted glass with a soft accent glow; light =
-    // taro latex — a lighter brand wash with a soft taro shadow.
+    // the flat brand fill.
     final base = colors.isDark
         ? colors.accent.withValues(alpha: 0.22)
-        : colors.primary.withValues(alpha: 0.85);
+        : colors.primary;
     return ButtonStyle(
-      elevation: WidgetStatePropertyAll(colors.isDark ? 0 : 2),
+      elevation: const WidgetStatePropertyAll(0),
       shadowColor: WidgetStatePropertyAll(
         colors.isDark
             ? colors.brandGlow.withValues(alpha: 0.5)
-            : colors.primary.withValues(alpha: 0.28),
+            : Colors.transparent,
       ),
-      // Light paints the taro latex surface behind every themed button;
-      // dark keeps the flat accent-glass fill.
-      backgroundBuilder: colors.isDark
-          ? null
-          : (context, states, child) => LicoLatexSurface.primary(
-              pressed: states.contains(WidgetState.pressed),
-              focused: states.contains(WidgetState.focused),
-              disabled: states.contains(WidgetState.disabled),
-              borderRadius: BorderRadius.circular(
-                AppleControlMetrics.controlCornerRadius,
-              ),
-              child: child ?? const SizedBox.shrink(),
-            ),
       backgroundColor: WidgetStateProperty.resolveWith((states) {
-        // Light resolves the same latex base under the painted surface,
-        // keeping the shared fill contract a theme-resolvable value.
+        final active =
+            states.contains(WidgetState.pressed) ||
+            states.contains(WidgetState.hovered);
         if (states.contains(WidgetState.disabled)) {
-          return base.withValues(alpha: 0.35);
+          return colors.isDark
+              ? base.withValues(alpha: 0.35)
+              : colors.brandSurface;
+        }
+        if (!colors.isDark) {
+          return active ? colors.primaryStrong : base;
         }
         if (states.contains(WidgetState.pressed)) {
           return Color.alphaBlend(colors.pressedOverlay, base);
         }
-        if (states.contains(WidgetState.hovered)) {
-          return Color.alphaBlend(colors.hoverOverlay, base);
-        }
-        return base;
+        return active ? Color.alphaBlend(colors.hoverOverlay, base) : base;
       }),
       foregroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) {
-          // The taro latex keeps its violet body while disabled, so the
-          // label stays in the same ink-on-primary family, only dimmed.
-          // Dark mode mutes the ink on the accent glass instead.
+          // A faded white label would vanish on a pale violet body, so the
+          // light label dims within the violet family instead.
           return colors.isDark
               ? colors.textMuted
-              : colors.textOnPrimary.withValues(alpha: 0.62);
+              : colors.selectionInk.withValues(alpha: 0.55);
         }
-        return colors.isDark ? colors.accent : Colors.white;
+        return colors.isDark ? colors.accent : colors.textOnPrimary;
       }),
       side: WidgetStateProperty.resolveWith((states) {
+        if (!colors.isDark) {
+          return _lightFocusRing(colors, states) ?? BorderSide.none;
+        }
         final enabled = !states.contains(WidgetState.disabled);
         return BorderSide(
-          color: colors.isDark
-              ? (enabled
-                    ? colors.accent.withValues(alpha: 0.5)
-                    : colors.accent.withValues(alpha: 0.2))
-              : Colors.transparent,
+          color: colors.accent.withValues(alpha: enabled ? 0.5 : 0.2),
           width: AppleControlMetrics.hairline,
         );
       }),
@@ -108,27 +95,11 @@ abstract final class AppleControlButtons {
     final family = fontFamily ?? LicoTypography.platformSansFamily;
     final fallback = fontFamilyFallback ?? LicoTypography.sansFallback;
     // Secondary: dark = black-mask glass (40%) with a faint white hairline;
-    // light = milk latex — a soft cream surface with a warm shadow, no
-    // hard border.
-    final base = colors.isDark ? const Color(0x66000000) : colors.surfaceRaised;
+    // light = the paper surface inside a cream hairline.
+    final base = colors.isDark ? const Color(0x66000000) : colors.surface;
     return ButtonStyle(
-      backgroundBuilder: colors.isDark
-          ? null
-          : (context, states, child) => LicoLatexSurface.secondary(
-              pressed: states.contains(WidgetState.pressed),
-              focused: states.contains(WidgetState.focused),
-              disabled: states.contains(WidgetState.disabled),
-              borderRadius: BorderRadius.circular(
-                AppleControlMetrics.controlCornerRadius,
-              ),
-              child: child ?? const SizedBox.shrink(),
-            ),
-      elevation: WidgetStatePropertyAll(colors.isDark ? 0 : 1.5),
-      shadowColor: WidgetStatePropertyAll(
-        colors.isDark
-            ? Colors.transparent
-            : colors.primary.withValues(alpha: 0.16),
-      ),
+      elevation: const WidgetStatePropertyAll(0),
+      shadowColor: const WidgetStatePropertyAll(Colors.transparent),
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) {
           return base.withValues(alpha: 0.5);
@@ -141,16 +112,21 @@ abstract final class AppleControlButtons {
       }),
       foregroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) {
-          return colors.textMuted;
+          return colors.isDark ? colors.textMuted : colors.textDisabled;
         }
-        return colors.text;
+        return colors.isDark ? colors.text : colors.textSecondary;
       }),
       side: WidgetStateProperty.resolveWith((states) {
+        if (!colors.isDark) {
+          return _lightFocusRing(colors, states) ??
+              BorderSide(
+                color: colors.line,
+                width: AppleControlMetrics.hairline,
+              );
+        }
         final enabled = !states.contains(WidgetState.disabled);
         return BorderSide(
-          color: colors.isDark
-              ? (enabled ? const Color(0x1AFFFFFF) : const Color(0x0DFFFFFF))
-              : Colors.transparent,
+          color: enabled ? const Color(0x1AFFFFFF) : const Color(0x0DFFFFFF),
           width: AppleControlMetrics.hairline,
         );
       }),
@@ -159,7 +135,7 @@ abstract final class AppleControlButtons {
           fontFamily: family,
           fontFamilyFallback: fallback,
           fontSize: 13,
-          fontWeight: FontWeight.w500,
+          fontWeight: colors.isDark ? FontWeight.w500 : FontWeight.w600,
           letterSpacing: -0.08,
         ),
       ),
@@ -177,6 +153,29 @@ abstract final class AppleControlButtons {
     );
   }
 
+  /// Style for a [FilledButton] that is not its card's single primary action.
+  /// Light presets keep the brand fill scarce, so it takes the secondary
+  /// surface there. Null in dark, where the tinted glass is already quiet.
+  static ButtonStyle? lightSecondary(LicoThemeColors colors) {
+    if (colors.isDark) return null;
+    final secondary = glassOutlined(colors);
+    // Colors only: type and geometry stay with the theme the button inherits.
+    return ButtonStyle(
+      backgroundColor: secondary.backgroundColor,
+      foregroundColor: secondary.foregroundColor,
+      side: secondary.side,
+      backgroundBuilder: flatBackground,
+    );
+  }
+
+  /// Keeps a filled button that owns its color flat where primaries are
+  /// raised: the raised body is painted in the brand color only.
+  static Widget flatBackground(
+    BuildContext context,
+    Set<WidgetState> states,
+    Widget? child,
+  ) => child ?? const SizedBox.shrink();
+
   static ButtonStyle glassText(
     LicoThemeColors colors, {
     String? fontFamily,
@@ -185,7 +184,7 @@ abstract final class AppleControlButtons {
     final family = fontFamily ?? LicoTypography.platformSansFamily;
     final fallback = fontFamilyFallback ?? LicoTypography.sansFallback;
     return TextButton.styleFrom(
-      foregroundColor: colors.accent,
+      foregroundColor: colors.selectionInk,
       disabledForegroundColor: colors.textDisabled,
       textStyle: TextStyle(
         fontFamily: family,
@@ -204,6 +203,15 @@ abstract final class AppleControlButtons {
     );
   }
 }
+
+BorderSide? _lightFocusRing(LicoThemeColors colors, Set<WidgetState> states) =>
+    states.contains(WidgetState.focused)
+    ? BorderSide(
+        color: colors.selectionInk,
+        width: 2,
+        strokeAlign: BorderSide.strokeAlignOutside,
+      )
+    : null;
 
 /// Compact glass action used by toolbars and page headers.
 class AppleGlassActionButton extends StatelessWidget {

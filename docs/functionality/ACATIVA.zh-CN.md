@@ -2,13 +2,13 @@
 
 [English（规范版本）](ACATIVA.md) · 简体中文（本地化） · [功能索引](README.md)
 
-Acativa 是 LicoUp 的本地策略目录与 Graph 执行运行时。策略是用户导入的
+Acativa 是 Lico 的本地策略目录与 Graph 执行运行时。策略是用户导入的
 JSON 状态机 Graph，外加每个 actor 槽的有序候选链。一次运行是一次性流水线、带
 分支的工作流，还是带回边的 Agent Loop，完全由 Graph 决定；引擎不会根据策略名称
-推断拓扑，也不附带内置的可执行 Graph。内置 LicoUp 指南说明如何使用现有操作。
+推断拓扑，也不附带内置的可执行 Graph。内置 Lico 指南说明如何使用现有操作。
 
 Graph 定义、诊断、
-不可变编译索引和纯 reducer 已迁入 `licoup-workflow`；策略目录、包 I/O、绑定、授权
+不可变编译索引和纯 reducer 已迁入 `lico-workflow`；策略目录、包 I/O、绑定、授权
 和持久执行仍由原生服务负责。
 
 ## 策略来源
@@ -30,10 +30,10 @@ scripts/
 引擎不会自动注册包或预留策略身份。中性槽位标识如 `entry`、`worker-a` 是有效的。
 实际 Agent 绑定由用户配置和活动 Membership Profile 决定。
 
-## LicoUp 使用指南
+## Lico 使用指南
 
-内置 `licoup-guide`（位于 LicoUp-CLI 的 `crates/licoup/resources/licoup-guide/SKILL.md`）
-是 LicoUp 唯一的软件使用 Skill，指导指定 Assistant 和其他 Agent 使用现有的会话、
+内置 `licoup-guide`（位于 Lico-CLI 的 `crates/lico-conversation-host/resources/licoup-guide/SKILL.md`）
+是 Lico 唯一的软件使用 Skill，指导指定 Assistant 和其他 Agent 使用现有的会话、
 委派和工作流工具。读取指南不授予执行权限，也不指定开发流程或模型预设。
 可用性、模型、思考强度和权限仍由当前 Agent 目录及活动 Membership Profile 决定。
 
@@ -63,7 +63,7 @@ Actor 的 JSON 输出可以把 `worksets.*` 与 `context` 合并进本次 run �
 重试、取消、Fallback 回执，以及可见的阻塞或结果不确定状态。在 Graph 声明上限和引擎
 硬上限之内，依赖已满足的工作前沿可以并发执行。
 
-LicoUp 只持久化 Graph、绑定、run 与 locator 摘要。各 Agent 持有各自的原生对话。群聊
+Lico 只持久化 Graph、绑定、run 与 locator 摘要。各 Agent 持有各自的原生对话。群聊
 是人机入口和成员事件投影，不是第二份 transcript 仓库。已经退役的 Conversation 序号式
 Flywheel 模型不会被读取或翻译。
 

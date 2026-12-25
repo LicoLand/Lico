@@ -1,4 +1,4 @@
-# LicoUp Parallel Development Map
+# Lico Parallel Development Map
 
 | Related Document | Language / Path | Authority |
 |:---|:---|:---|
@@ -14,7 +14,7 @@ upcoming feature work can proceed **in parallel** with another developer or
 agent currently editing the same repository. It records the repository's
 parallel-safety facts: which directories share no files, which files are
 global integration bottlenecks that must not be edited by two parties at
-once, and where the boundary with the sibling LicoUp-CLI repository lies.
+once, and where the boundary with the sibling Lico-CLI repository lies.
 
 It is a **process map**, not an architecture specification. All architectural
 facts are owned by `docs/architecture/README.md` and its children; all
@@ -25,7 +25,7 @@ where work can safely run concurrently.
 
 ## 1. Repository Topology
 
-This repository carries the LicoUp desktop client and the tooling that
+This repository carries the Lico desktop client and the tooling that
 verifies it:
 
 - **Flutter client** — `apps/desktop/` (contracts, platform services, backend
@@ -34,13 +34,13 @@ verifies it:
 - **Node tooling and tests** — `tools/scripts/` and `apps/desktop/scripts/`. `docs/`, `schemas/`,
   and `packages/` are low-churn, cross-cutting directories.
 
-The Rust workspace — `crates/licoup/` and the component crates it
+The Rust workspace — `crates/lico/` and the component crates it
 integrates — lives in the sibling
-[LicoUp-CLI](https://github.com/LicoLand/LicoUp-CLI) component repository,
+[Lico-CLI](https://github.com/LicoLand/Lico-CLI) component repository,
 which owns the Rust build. Desktop reads `productVersion` from
 `tools/client-version.json` to select the official stable CLI release
 `v<version>`. Build numbers are independent. This repository carries no Rust
-sources, so changes here and in LicoUp-CLI never edit the same files.
+sources, so changes here and in Lico-CLI never edit the same files.
 
 The two repositories also share the client–native bridge contract:
 JSON-RPC 2.0 over stdio to the staged sidecar, the bridge schemas under
@@ -48,8 +48,8 @@ JSON-RPC 2.0 over stdio to the staged sidecar, the bridge schemas under
 
 ```mermaid
 flowchart TB
-    subgraph CLI["LicoUp-CLI repository (sibling checkout)"]
-        NATIVE["Rust workspace — licoup host and component crates"]
+    subgraph CLI["Lico-CLI repository (sibling checkout)"]
+        NATIVE["Rust workspace — lico host and component crates"]
     end
 
     subgraph FLUTTER["This repository — Flutter client (apps/desktop/)"]
@@ -78,7 +78,7 @@ Three facts determine whether two work items can run in parallel:
    generated code, or a shared tool contract), every consumer of that
    surface must be updated. Contract-breaking work is serial by nature.
 3. **Checkout isolation** — the Flutter client and Node tooling build
-   independently of the Rust workspace in LicoUp-CLI, so cross-repository
+   independently of the Rust workspace in Lico-CLI, so cross-repository
    work never conflicts at the file level.
 
 Rules of thumb:
@@ -95,21 +95,21 @@ Rules of thumb:
 
 ---
 
-## 3. The LicoUp-CLI Boundary
+## 3. The Lico-CLI Boundary
 
-The Rust workspace — including the `licoup` host crate, its command
+The Rust workspace — including the `lico` host crate, its command
 modules, platform drivers and domain modules — lives in the sibling
-LicoUp-CLI repository, which owns the crate-level parallel-safety rules for
+Lico-CLI repository, which owns the crate-level parallel-safety rules for
 Rust work. From this repository's perspective:
 
-- **All LicoUp-CLI work is file-disjoint with all work here.** Two agents
+- **All Lico-CLI work is file-disjoint with all work here.** Two agents
   can hold the two checkouts in parallel with no merge surface.
 - **Coordinate the product version, bridge schemas in `schemas/client_bridge/`,
   and generated bridge contracts.** Plan new native methods with the CLI
   implementation and the Dart code that calls them.
 - **Rust internals are out of scope for this map.** Crate layout,
   `src/ffi/commands/`, `src/domain/` and `src/platform/` parallel-safety
-  are owned by the LicoUp-CLI repository's own documentation.
+  are owned by the Lico-CLI repository's own documentation.
 
 ---
 
@@ -178,13 +178,13 @@ Land a schema change together with the corresponding Dart type and its contract 
 
 ## 6. Cross-Repository and Generated-Contract Rules
 
-- Desktop uses JSON-RPC 2.0 over `licoup serve --stdio`. Publish the stable CLI that supplies a new method before packaging Desktop at the same product version.
+- Desktop uses JSON-RPC 2.0 over `lico conversation serve --stdio`. Publish the stable CLI that supplies a new method before packaging Desktop at the same product version.
 - Keep the Dart types in `apps/desktop/lib/src/contracts/generated/` in sync
   with the schemas in `schemas/client_bridge/` and the matching CLI. Serialize
   changes to the same contract so its consumers agree on one wire shape.
 - When a feature needs a new client-bridge contract, define the schema in
   `schemas/client_bridge/` and keep its Dart consumers in sync. Methods owned by the native protocol registry reach this
-  repository through the matching LicoUp-CLI release.
+  repository through the matching Lico-CLI release.
 
 ---
 
@@ -199,7 +199,7 @@ Tests are organized by domain and are file-disjoint just like source:
 - **Node contract tests** — `apps/desktop/scripts/package-client/*.test.mjs`
   checks packaging, and `tools/scripts/macos-release/release.test.mjs` checks
   the macOS release contracts.
-- **Rust and product end-to-end suites** — live in the LicoUp-CLI repository
+- **Rust and product end-to-end suites** — live in the Lico-CLI repository
   with the workspace they test.
 
 Use `npm run verify:scoped -- --plan` to see which local checks a change selects.
@@ -220,7 +220,7 @@ and any golden-file manifest updates — treat them as serial.
 | Flutter `devices` slice (application + frontend + backend) | Flutter `skill_hub` slice | Zero overlapping files across all layers |
 | Flutter `agents` slice UI (`frontend/features/agents/`) | Flutter `settings` slice | Disjoint feature directories |
 | `application/features/mcp` (single-layer) | `application/features/messaging` (single-layer) | Application-layer only, disjoint |
-| Flutter UI work in `frontend/features/*` | Any change in the LicoUp-CLI checkout | Different repositories; coordinate the product version and bridge contracts |
+| Flutter UI work in `frontend/features/*` | Any change in the Lico-CLI checkout | Different repositories; coordinate the product version and bridge contracts |
 | Domain test work (`apps/desktop/test/skill_hub_*` etc.) | Any other domain test work | Test files mirror domain slices |
 | Documentation work | Any non-documentation work | `docs/` is disjoint from code directories |
 

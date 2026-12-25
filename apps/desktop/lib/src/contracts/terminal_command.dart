@@ -1,9 +1,9 @@
 /// Destination of the macOS "install terminal command" feature: the public
-/// `licoup` link every shell resolves. Only the bundled custody executable may
+/// `lico` link every shell resolves. Only the bundled custody executable may
 /// become its target; nothing else is ever written there.
-const String terminalCommandLinkPath = '/usr/local/bin/licoup';
+const String terminalCommandLinkPath = '/usr/local/bin/lico';
 
-/// What `/usr/local/bin/licoup` currently is.
+/// What `/usr/local/bin/lico` currently is.
 enum TerminalCommandStatus {
   /// Nothing exists at the destination.
   notInstalled,

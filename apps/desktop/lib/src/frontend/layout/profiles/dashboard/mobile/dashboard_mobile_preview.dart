@@ -98,7 +98,9 @@ final class _DashboardPreviewRail extends StatelessWidget {
                     width: 7,
                     height: 7,
                     decoration: BoxDecoration(
-                      color: index == 0 ? colors.accent : colors.textMuted,
+                      color: index == 0
+                          ? colors.selectionInk
+                          : colors.textMuted,
                       shape: BoxShape.circle,
                     ),
                   ),

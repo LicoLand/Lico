@@ -299,10 +299,11 @@ final class SettingsPresentationHub {
           ),
       ],
       appearancePresetDirectoryPath: controller.appearancePresetDirectoryPath,
-      appearancePresetLoadErrorCount:
-          controller.appearancePresetLoadErrors.length,
+      appearanceFileProblemCount: controller.appearanceFileProblems.length,
       reduceMotion: controller.reduceMotion,
       loadingEffectId: controller.loadingEffectId,
+      wallpaperId: controller.wallpaperId,
+      wallpapers: controller.wallpapers,
       planContributions: controller.planContributions,
     );
   }

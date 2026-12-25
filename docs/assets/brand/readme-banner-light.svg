@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 440" width="1280" height="440" role="img" aria-labelledby="bannerTitle bannerDesc">
-  <title id="bannerTitle">LicoUp — Messenger for People &amp; Agents</title>
-  <desc id="bannerDesc">LicoUp brand banner in the Taro Waffle light palette featuring Lico, the cream ice-cream mascot with a lavender star clip in a golden waffle cup, paired with the LicoUp wordmark — a messenger bringing people and agents to a station where they meet.</desc>
+  <title id="bannerTitle">Lico — Messenger for People &amp; Agents</title>
+  <desc id="bannerDesc">Lico brand banner in the Taro Waffle light palette featuring Lico, the cream ice-cream mascot with a lavender star clip in a golden waffle cup, paired with the Lico wordmark — a messenger bringing people and agents to a station where they meet.</desc>
 
   <defs>
     <clipPath id="canvasClip">
@@ -245,7 +245,7 @@
       <text x="-3" y="232"
             font-family="'Geist', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', sans-serif"
             font-size="108" font-weight="700" letter-spacing="-3.6">
-        <tspan fill="#281d16">Lico</tspan><tspan fill="url(#taroWordmark)">Up</tspan>
+        <tspan fill="#281d16">Lico</tspan>
       </text>
 
       <!-- Lead line -->

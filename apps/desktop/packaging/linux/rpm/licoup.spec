@@ -1,20 +1,20 @@
-Name: licoup
+Name: lico
 Version: ${LICOUP_VERSION}
 Release: 1%{?dist}
-Summary: Official LicoUp client
+Summary: Official Lico client
 License: AGPL-3.0-or-later
-URL: https://github.com/LicoLand/LicoUp
+URL: https://github.com/LicoLand/Lico
 BuildArch: ${LICOUP_RPM_ARCH}
 Requires: gtk3, glibc, libstdc++
 
 %description
-LicoUp manages local AI agent conversations and secure peer connectivity.
+Lico manages local AI agent conversations and secure peer connectivity.
 
 %install
-mkdir -p %{buildroot}%{_libexecdir}/licoup %{buildroot}%{_bindir}
-cp -a %{_sourcedir}/bundle/. %{buildroot}%{_libexecdir}/licoup/
-ln -s ../libexec/licoup/licoup %{buildroot}%{_bindir}/licoup
+mkdir -p %{buildroot}%{_libexecdir}/lico %{buildroot}%{_bindir}
+cp -a %{_sourcedir}/bundle/. %{buildroot}%{_libexecdir}/lico/
+ln -s ../libexec/lico/lico %{buildroot}%{_bindir}/lico
 
 %files
-%{_libexecdir}/licoup
-%{_bindir}/licoup
+%{_libexecdir}/lico
+%{_bindir}/lico

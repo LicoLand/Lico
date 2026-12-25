@@ -1,4 +1,4 @@
-# LicoUp Subagent MCP
+# Lico Subagent MCP
 
 Updated: 2026-11-14
 
@@ -7,13 +7,13 @@ Updated: 2026-11-14
 | 规范版本 | [English](subagent-mcp.md) |
 | 原生门面 | [原生 CLI](../architecture/NATIVE-CLI.zh-CN.md) |
 | Provider 执行与注册 | [Agent 适配器](../architecture/AGENT-ADAPTERS-ARCHITECTURE.zh-CN.md) |
-| 公共模式 | `schemas/subagent_mcp/subagent_mcp.schema.json`（LicoUp-CLI） |
+| 公共模式 | `schemas/subagent_mcp/subagent_mcp.schema.json`（Lico-CLI） |
 
 ## 模块边界
 
-`crates/licoup-public-gateway` 独立拥有可选公共 MCP 服务和 stdio 连接器。它使用公开
-Rust 依赖及中立的 `licoup-foundation` crate 独立构建，后者负责共享数据根目录
-解析和进程访问租约。它不依赖 native、Flutter 或领域 crate；服务启动已安装的 `licoup serve --stdio`，
+`crates/lico-public-gateway` 独立拥有可选公共 MCP 服务和 stdio 连接器。它使用公开
+Rust 依赖及中立的 `lico-foundation` crate 独立构建，后者负责共享数据根目录
+解析和进程访问租约。它不依赖 native、Flutter 或领域 crate；服务启动已安装的 `lico serve --stdio`，
 通过 JSON-RPC 2.0 向 CLI 发送 `cli.execute` 请求。
 原生出站 MCP 客户端适配器仍是独立能力。
 
@@ -39,9 +39,9 @@ MCP 传输凭据继续由独立的 `private_state` 模块负责，不是 Foundat
 | `lico_subagent_continue` | 通过私有原生绑定继续轮次 |
 | `lico_subagent_cancel` | 请求取消准确的活动分派声明 |
 
-工具模式来自 `licoup subagents catalog`，独立适配器仅选择上述五个名字并拒绝
+工具模式来自 `lico subagents catalog`，独立适配器仅选择上述五个名字并拒绝
 其余操作。输入模式全部封闭。连接器通过 `--caller` 或
-`LICOUP_MCP_CALLER_PROVIDER` 声明 Provider；准入调用方集合来自原生适配器注册表，
+`LICO_MCP_CALLER_PROVIDER`（兼容接受旧的 `LICOUP_MCP_CALLER_PROVIDER`）声明 Provider；准入调用方集合来自原生适配器注册表，
 服务及连接器不维护第二份 Provider 清单。
 
 Assistant Profiles、Assistant 工作流、完整 Conversation 及其他原生能力仍通过
@@ -52,28 +52,29 @@ Assistant Profiles、Assistant 工作流、完整 Conversation 及其他原生�
 
 Codex 与其他外部 MCP 调用方通过通用本地 MCP 入口连接，不需要供应商专用插件：
 
-1. **通用本地 stdio 入口（`licoup mcp stdio`）**：通过已安装的 `licoup` 二进制
+1. **通用本地 stdio 入口（`lico mcp stdio`）**：通过已安装的 `lico` 二进制
    直接经本地 stdio 提供封闭五工具 Subagent MCP 服务，无需单独的插件包或后台监听。
 2. **可选 `org.licoland.feature.mcp` 服务（`lico-subagent-mcp`）**：可执行文件
    `lico-subagent-mcp` 是可选包 `org.licoland.feature.mcp` 的负载，不是客户端捆绑
    的一部分。客户端既不分发副本，也不自行启动该服务：包声明 `on-demand` 激活，因此
-   由调用方启动；包缺失或关闭时不启动任何进程，也不发布任何端点。`licoup mcp start`、
+   由调用方启动；包缺失或关闭时不启动任何进程，也不发布任何端点。`lico mcp start`、
    `stop`、`status`、`reload` 仍是该进程的本地原生门面；`start` 和 `reload` 支持
    `--binary` 选择独立构建的模块。命令确保原生宿主可用，无需 Flutter。
 
-独立模块开发（Rust 工作区位于 LicoUp-CLI 仓库）：
+独立模块开发（Rust 工作区位于 Lico-CLI 仓库）：
 
 ```sh
-cargo build -p licoup-public-gateway --bin lico-subagent-mcp
-licoup mcp reload --binary <built-lico-subagent-mcp>
+cargo build -p lico-public-gateway --bin lico-subagent-mcp
+lico mcp reload --binary <built-lico-subagent-mcp>
 ```
 
-发布时由 LicoUp-CLI 仓库的打包通道在交付的 `.licopkg` 负载中填充包声明的原生入口。
+发布时由 Lico-CLI 仓库的打包通道在交付的 `.licopkg` 负载中填充包声明的原生入口。
 本仓库通过 `tools/client-release-package-set.json` 选择已交付负载。
 
-模块也可直接执行 `service start|stop|status|reload`，通过 `LICOUP_CLI_BINARY`
-明确指定原生 CLI，通过 `LICOUP_HOME` 限定状态目录。已发布安装仍可使用优先级更低的
-`LICOUP_PORTABLE_DIR` 别名。可复用、有界的
+模块也可直接执行 `service start|stop|status|reload`，通过 `--cli-path <file>`
+明确指定原生 CLI。受管启动通过 `--approved-digest <sha256-hex>` 验证程序。
+桌面端在子命令前传入 `--owner-pid <pid>`，并在显式选择目录时
+传入 `--data-home <dir>`。可复用、有界的
 公开 CLI 会话池承载准入请求；取消具有独立保留通道，不被缓慢清单或准入请求占用。
 
 停止操作先认证私有控制请求，停止接受新帧，并在释放服务租约前排空已准入请求。
@@ -114,6 +115,6 @@ Provider 注册继续要求既有摘要绑定、一次性批准。命名空间�
 
 | 范围 | 维护入口 |
 | --- | --- |
-| 已声明的工具和传输契约 | `schemas/subagent_mcp/subagent_mcp.schema.json` 和 `tests/contract/client/lico-subagent-mcp.test.mjs`（LicoUp-CLI） |
-| 原生派发权限与会话准入 | `crates/licoup/src/domain/subagents/tests_dispatch_authority.rs` 和 `tests_session_admission.rs`（LicoUp-CLI） |
-| 独立进程生命周期、恢复及取消隔离 | `crates/licoup-public-gateway/tests/lifecycle.rs`（LicoUp-CLI） |
+| 已声明的工具和传输契约 | `schemas/subagent_mcp/subagent_mcp.schema.json` 和 `tests/contract/client/lico-subagent-mcp.test.mjs`（Lico-CLI） |
+| 原生派发权限与会话准入 | `crates/lico-conversation-host/src/domain/subagents/tests_dispatch_authority.rs` 和 `tests_session_admission.rs`（Lico-CLI） |
+| 独立进程生命周期、恢复及取消隔离 | `crates/lico-public-gateway/tests/lifecycle.rs`（Lico-CLI） |

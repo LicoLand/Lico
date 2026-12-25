@@ -272,7 +272,7 @@ final class _ViewSwitch extends StatelessWidget {
       icon: Icon(
         icon,
         size: 18,
-        color: view == value ? colors.accent : colors.textMuted,
+        color: view == value ? colors.selectionInk : colors.textMuted,
       ),
     );
     return Row(

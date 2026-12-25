@@ -1,25 +1,25 @@
-# Lico Arc Candidate Station Adapter
+# Cordinary Candidate Station Adapter
 
 English (normative) ·
 [简体中文](licoarc-station-adapter.zh-CN.md) ·
 [Protocol index](README.md)
 
-The current Devices preview uses `licoarc-client` and the
-candidate `licoarc.mailbox.v1` subprotocol with an explicitly configured
+The current Devices preview uses `cordinary-client` and the
+candidate `cordinary.mailbox.v1` subprotocol with an explicitly configured
 `BadTower.js` station. This document records the *earlier* `licoarc.relay.v1`
 adapter and its bounded local exchange with a BadTower candidate. Its five-field
 envelope and test results do not describe or verify the active transport.
 
 ## Protocol and endpoint authority
 
-Lico Arc Protocol owns every stable wire-observable Pairwise Protection,
+Cordinary Protocol owns every stable wire-observable Pairwise Protection,
 Generic Message, Reliable Exchange, negotiation, and Transport Profile
-contract. LicoUp owns conforming local execution, private keys, Provider
+contract. Lico owns conforming local execution, private keys, Provider
 configuration, plaintext, history, backups, user trust, approvals, and local
 effects.
 
 The endpoint-protection preview used in the earlier exchange was specific to
-LicoUp. It was not a Lico Arc Profile and is no longer used by Devices.
+Lico. It was not a Cordinary Profile and is no longer used by Devices.
 The following sections describe that historical exchange.
 
 ## Closed outer boundary
@@ -38,11 +38,11 @@ identifier, invalid identifier, invalid expiry, malformed carrier, or
 over-limit value. The outer object contains no plaintext field.
 
 The endpoint-protected carrier is one canonical value inside `ciphertext`.
-LicoUp binds the complete outer routing context as authenticated data and
+Lico binds the complete outer routing context as authenticated data and
 protects the private header with XChaCha20-Poly1305. The endpoint content
 remains protected by the endpoint-protection preview session and
 ratchet used for that exchange. Those inner carrier, session, and ratchet
-details describe the earlier LicoUp preview; they are not a normative Lico Arc Pairwise Protection or
+details describe the earlier Lico preview; they are not a normative Cordinary Pairwise Protection or
 Transport Profile and are not BadTower algorithms.
 
 ## Four station operations
@@ -52,7 +52,7 @@ The BadTower transport adapter exposes only four bounded operations:
 | Operation | Station-local effect | Endpoint meaning |
 | --- | --- | --- |
 | Lease mailbox | Request temporary mailbox work eligibility | Untrusted transport hint |
-| Send envelope | Submit one closed Lico Arc envelope | Station acceptance is not peer receipt |
+| Send envelope | Submit one closed Cordinary envelope | Station acceptance is not peer receipt |
 | Receive envelopes | Read one bounded candidate set | Every value requires strict endpoint verification |
 | Delete envelope | Request removal of one received envelope | Station acknowledgement is not endpoint evidence |
 
@@ -79,7 +79,7 @@ establish final receipt.
 ## Verified candidate scenario
 
 The bounded local acceptance uses two freshly initialized endpoints with
-separate client state, a pinned Lico Arc candidate bundle, and an actual
+separate client state, a pinned Cordinary candidate bundle, and an actual
 BadTower candidate process. It verifies:
 
 - one protected command and authenticated result round trip;
@@ -93,7 +93,7 @@ material, endpoint or machine identity, private addresses, and raw runtime
 records.
 
 This scenario is candidate interoperability evidence only. It does not publish
-Lico Arc Protocol, release LicoUp or BadTower, declare platform support, or
+Cordinary Protocol, release Lico or BadTower, declare platform support, or
 prove that an official network is operating.
 
 ## Migration state
@@ -101,4 +101,4 @@ prove that an official network is operating.
 The retired client-specific station envelope/API, route family,
 service-session scope, configuration, fixtures, and documentation are removed.
 There is no dual station-wire compatibility mode or station translation
-gateway. The earlier endpoint-protection preview was never accepted as a Lico Arc Profile.
+gateway. The earlier endpoint-protection preview was never accepted as a Cordinary Profile.

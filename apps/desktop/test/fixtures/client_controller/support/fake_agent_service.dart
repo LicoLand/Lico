@@ -12,6 +12,8 @@ class FakeAgentService extends AgentService
         FakeAgentRuntimeSupport,
         FakeAgentArchiveSupport,
         FakeAgentUsageSupport {
+  FakeAgentService() : super(resolveCliBinary: () async => null);
+
   @override
   Future<Map<String, dynamic>> runCli(List<String> args) async {
     cliCalls = [...cliCalls, List<String>.from(args)];

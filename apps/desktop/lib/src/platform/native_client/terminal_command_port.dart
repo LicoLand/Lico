@@ -8,6 +8,8 @@ export 'package:licoup/src/contracts/terminal_command.dart';
 
 /// The suffix identifying a link this client owns.
 const String _custodyExecutableSuffix =
+    '/Contents/Helpers/LicoCustody.app/Contents/MacOS/lico';
+const String _legacyCustodyExecutableSuffix =
     '/Contents/Helpers/LicoUpCustody.app/Contents/MacOS/licoup';
 
 /// The production port: filesystem ops against `/usr/local/bin`, escalating to
@@ -36,8 +38,9 @@ final class DarwinTerminalCommandPort implements TerminalCommandPort {
       );
     }
     final target = await link.target();
-    if (!target.endsWith(_custodyExecutableSuffix)) {
-      // A foreign symlink (for example a cargo-installed licoup) is occupied,
+    if (!target.endsWith(_custodyExecutableSuffix) &&
+        !target.endsWith(_legacyCustodyExecutableSuffix)) {
+      // A foreign symlink (for example a cargo-installed lico) is occupied,
       // not ours: show where it points.
       return TerminalCommandInspection(
         status: TerminalCommandStatus.occupied,
@@ -116,16 +119,23 @@ final class DarwinTerminalCommandPort implements TerminalCommandPort {
       value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
 }
 
-/// The canonical bundled `licoup` path a link should point at, derived from
-/// the running client executable's app bundle. The GUI executable is `LicoUp`;
-/// the custody helper is its only signed `licoup`. A path outside an app
+/// The canonical bundled `lico` path a link should point at, derived from
+/// the running client executable's app bundle. The GUI executable is `Lico`;
+/// the custody helper is its only signed `lico`. A path outside an app
 /// bundle resolves nothing.
 String? bundledCustodyExecutable(String resolvedExecutable) {
   final normalized = p.normalize(resolvedExecutable);
   if (normalized.endsWith(_custodyExecutableSuffix)) return normalized;
+  if (normalized.endsWith(_legacyCustodyExecutableSuffix)) {
+    final appRoot = normalized.substring(
+      0,
+      normalized.length - _legacyCustodyExecutableSuffix.length,
+    );
+    return '$appRoot$_custodyExecutableSuffix';
+  }
   const marker = '.app/Contents/MacOS/';
   final index = normalized.indexOf(marker);
   if (index < 0) return null;
   final appRoot = normalized.substring(0, index + '.app'.length);
-  return '$appRoot/Contents/Helpers/LicoUpCustody.app/Contents/MacOS/licoup';
+  return '$appRoot$_custodyExecutableSuffix';
 }

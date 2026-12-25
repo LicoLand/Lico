@@ -8,6 +8,7 @@ import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_displa
 import 'package:licoup/src/frontend/features/agents/ui/agent_workspace_sidebar.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/shared/ui/agent_brand_icon.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_activity_animations.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_glass.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_icon_button.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
@@ -465,9 +466,13 @@ void main() {
       findsNothing,
     );
     expect(find.text('优先'), findsOneWidget);
-    final rotation = tester.widget<RotationTransition>(
-      find.descendant(of: running, matching: find.byType(RotationTransition)),
-    );
+    final rotation = tester
+        .widgetList<CustomPaint>(
+          find.descendant(of: running, matching: find.byType(CustomPaint)),
+        )
+        .map((paint) => paint.painter)
+        .whereType<LicoSpinnerPainter>()
+        .single;
     final before = rotation.turns.value;
     await tester.pump(const Duration(milliseconds: 120));
     expect(rotation.turns.value, isNot(before));

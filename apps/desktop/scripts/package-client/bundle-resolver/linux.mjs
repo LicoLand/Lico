@@ -15,7 +15,7 @@ export function findLinuxBundleSource(options) {
   const candidates = [];
   for (const arch of readdirSync(linuxBuildRoot)) {
     const bundleDir = path.join(linuxBuildRoot, arch, options.mode, "bundle");
-    if (existsSync(path.join(bundleDir, "licoup"))) {
+    if (existsSync(path.join(bundleDir, "lico"))) {
       candidates.push(bundleDir);
     }
   }
@@ -34,6 +34,6 @@ export function linuxBundleLayout(root) {
     portableDataDir: path.join(root, "portable-data"),
     moduleResourceDir: path.join(root, "modules"),
     pluginResourceDir: path.join(root, "resources"),
-    flutterExecutable: path.join(root, "licoup"),
+    flutterExecutable: path.join(root, "lico"),
   });
 }

@@ -5,7 +5,8 @@ import 'package:licoup/src/contracts/agent_conversation_models.dart';
 import 'package:licoup/src/contracts/user_home_directory.dart';
 import 'package:path/path.dart' as p;
 
-const _clientHomeStateDirectoryName = '.lico-up';
+const _clientHomeStateDirectoryName = '.lico';
+const _legacyClientHomeStateDirectoryName = '.lico-up';
 
 /// Client-owned default workspace under the LicoUp state root. Shared by every
 /// local agent — not partitioned by main-agent id. The native client owns the
@@ -170,16 +171,21 @@ bool isClientOwnedAgentWorkspace(
   if (normalized.isEmpty || !p.isAbsolute(normalized)) {
     return false;
   }
-  final root = _clientDataRoot(environment: environment, dataHome: dataHome);
-  if (root.isEmpty) return false;
-  for (final directoryName in [
-    clientAgentWorkspaceDirectoryName,
-    _retiredClientAgentWorkspaceDirectoryName,
-  ]) {
-    final workspaceRoot = p.normalize(p.join(root, directoryName));
-    if (p.equals(normalized, workspaceRoot) ||
-        p.isWithin(workspaceRoot, normalized)) {
-      return true;
+  final roots = [
+    _clientDataRoot(environment: environment, dataHome: dataHome),
+    if ((dataHome?.trim() ?? '').isEmpty)
+      _legacyClientDataRoot(environment: environment),
+  ].where((root) => root.isNotEmpty);
+  for (final root in roots) {
+    for (final directoryName in [
+      clientAgentWorkspaceDirectoryName,
+      _retiredClientAgentWorkspaceDirectoryName,
+    ]) {
+      final workspaceRoot = p.normalize(p.join(root, directoryName));
+      if (p.equals(normalized, workspaceRoot) ||
+          p.isWithin(workspaceRoot, normalized)) {
+        return true;
+      }
     }
   }
   return false;
@@ -217,6 +223,11 @@ String _clientDataRoot({Map<String, String>? environment, String? dataHome}) {
   }
   final home = userHomeDirectory(environment: environment);
   return home.isEmpty ? '' : p.join(home, _clientHomeStateDirectoryName);
+}
+
+String _legacyClientDataRoot({Map<String, String>? environment}) {
+  final home = userHomeDirectory(environment: environment);
+  return home.isEmpty ? '' : p.join(home, _legacyClientHomeStateDirectoryName);
 }
 
 /// Whether an explicitly chosen directory is a personal root whose whole tree

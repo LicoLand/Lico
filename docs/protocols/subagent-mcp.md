@@ -1,4 +1,4 @@
-# LicoUp Subagent MCP
+# Lico Subagent MCP
 
 Updated: 2026-11-14
 
@@ -7,14 +7,14 @@ Updated: 2026-11-14
 | Localization | [简体中文](subagent-mcp.zh-CN.md) |
 | Native façade | [Native CLI](../architecture/NATIVE-CLI.md) |
 | Provider execution and registration | [Agent adapters](../architecture/AGENT-ADAPTERS-ARCHITECTURE.md) |
-| Public schema | `schemas/subagent_mcp/subagent_mcp.schema.json` (LicoUp-CLI) |
+| Public schema | `schemas/subagent_mcp/subagent_mcp.schema.json` (Lico-CLI) |
 
 ## Module boundary
 
-`crates/licoup-public-gateway` owns the optional public MCP service and stdio connector.
+`crates/lico-public-gateway` owns the optional public MCP service and stdio connector.
 It is independently buildable using published Rust dependencies and the neutral
-`licoup-foundation` crate for shared data-root resolution and process access leases.
-It has no native, Flutter, or domain-crate dependency. The service starts `licoup serve --stdio` and sends JSON-RPC 2.0
+`lico-foundation` crate for shared data-root resolution and process access leases.
+It has no native, Flutter, or domain-crate dependency. The service starts `lico serve --stdio` and sends JSON-RPC 2.0
 `cli.execute` requests to the installed CLI. The outbound MCP client adapter remains a separate native capability.
 
 MCP transport credentials retain their independent `private_state` owner. They
@@ -51,10 +51,10 @@ The server is `lico-up-subagents` version `0.14.0`. It negotiates revision
 | `lico_subagent_continue` | Continue through the private native runtime binding |
 | `lico_subagent_cancel` | Request cancellation of the exact active claim |
 
-Tool schemas come from `licoup subagents catalog`; the independent adapter
+Tool schemas come from `lico subagents catalog`; the independent adapter
 selects exactly these five names and rejects every other operation. All input
 schemas are closed. The connector declares its provider with `--caller` or
-`LICOUP_MCP_CALLER_PROVIDER`. The native adapter registry supplies the admitted
+`LICO_MCP_CALLER_PROVIDER` (legacy `LICOUP_MCP_CALLER_PROVIDER` remains accepted). The native adapter registry supplies the admitted
 caller set; neither the MCP process nor its connector maintains a provider list.
 
 Assistant Profiles, Assistant workflows, full Conversation operations, and all
@@ -67,9 +67,9 @@ routes callers to the appropriate interface.
 Codex and other external MCP callers use the generic local MCP entrypoint.
 They do not need a provider-specific plugin:
 
-1. **Generic local stdio entrypoint (`licoup mcp stdio`)**: serves the closed
+1. **Generic local stdio entrypoint (`lico mcp stdio`)**: serves the closed
    five-tool Subagent MCP surface directly over local stdio through the
-   installed `licoup` binary, requiring no separate plugin package or background
+   installed `lico` binary, requiring no separate plugin package or background
    listener.
 2. **Optional `org.licoland.feature.mcp` service (`lico-subagent-mcp`)**: the
    executable `lico-subagent-mcp` is the payload of the optional
@@ -77,28 +77,29 @@ They do not need a provider-specific plugin:
    client neither ships a copy nor starts the service on its own: the package
    declares `on-demand` activation, so a caller starts it, and an absent or
    switched-off package starts no process and publishes no endpoint.
-   `licoup mcp start`, `stop`, `status`, and `reload` remain the local native
+   `lico mcp start`, `stop`, `status`, and `reload` remain the local native
    façade for that process; `start` and `reload` accept `--binary` to select a
    separately built module executable. They ensure the native host is available
    without requiring Flutter.
 
 For independent module development (the Rust workspace lives in the
-LicoUp-CLI repository):
+Lico-CLI repository):
 
 ```sh
-cargo build -p licoup-public-gateway --bin lico-subagent-mcp
-licoup mcp reload --binary <built-lico-subagent-mcp>
+cargo build -p lico-public-gateway --bin lico-subagent-mcp
+lico mcp reload --binary <built-lico-subagent-mcp>
 ```
 
 A release fills the package's declared native entry in the delivered
-`.licopkg` payload, which the LicoUp-CLI repository's packaging lane produces.
+`.licopkg` payload, which the Lico-CLI repository's packaging lane produces.
 This repository selects the delivered payload through
 `tools/client-release-package-set.json`.
 
 The module also accepts `service start|stop|status|reload` directly. Its native
-CLI executable is explicitly supplied in `LICOUP_CLI_BINARY`; state is scoped by
-`LICOUP_HOME`. `LICOUP_PORTABLE_DIR` remains a lower-priority alias for existing
-published installations. A reusable bounded pool of public CLI sessions carries
+CLI executable is supplied with `--cli-path <file>`. Managed startup binds
+the approved executable with `--approved-digest <sha256-hex>`. Desktop CLI launches
+use `--data-home <dir>` for an explicit root and `--owner-pid <pid>` before the
+domain. A reusable bounded pool of public CLI sessions carries
 admissions. Cancellation has its own reserved transport session, so a slow
 inventory or admission request cannot occupy its channel.
 
@@ -152,6 +153,6 @@ their existing authority.
 
 | Scope | Maintained route |
 | --- | --- |
-| Declared tools and transport contract | `schemas/subagent_mcp/subagent_mcp.schema.json` and `tests/contract/client/lico-subagent-mcp.test.mjs` (LicoUp-CLI) |
-| Native dispatch authority and session admission | `crates/licoup/src/domain/subagents/tests_dispatch_authority.rs` and `tests_session_admission.rs` (LicoUp-CLI) |
-| Independent process lifecycle, recovery and cancellation isolation | `crates/licoup-public-gateway/tests/lifecycle.rs` (LicoUp-CLI) |
+| Declared tools and transport contract | `schemas/subagent_mcp/subagent_mcp.schema.json` and `tests/contract/client/lico-subagent-mcp.test.mjs` (Lico-CLI) |
+| Native dispatch authority and session admission | `crates/lico-conversation-host/src/domain/subagents/tests_dispatch_authority.rs` and `tests_session_admission.rs` (Lico-CLI) |
+| Independent process lifecycle, recovery and cancellation isolation | `crates/lico-public-gateway/tests/lifecycle.rs` (Lico-CLI) |

@@ -3,7 +3,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/readme-banner-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/readme-banner-light.svg">
-  <img src="docs/assets/brand/readme-banner.svg" alt="LicoUp — Messenger bringing people and agents to a station where they meet" width="720">
+  <img src="docs/assets/brand/readme-banner.svg" alt="Lico — Messenger bringing people and agents to a station where they meet" width="720">
 </picture>
 
 **A messenger bringing people and agents to a station where they meet.**
@@ -11,18 +11,18 @@
 English · [简体中文](README.zh-CN.md)
 
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue?style=flat-square)](LICENSE)
-[![Latest release](https://img.shields.io/github/v/release/LicoLand/LicoUp?style=flat-square)](https://github.com/LicoLand/LicoUp/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/LicoLand/Lico?style=flat-square)](https://github.com/LicoLand/Lico/releases/latest)
 [![Platform: macOS (Apple silicon)](https://img.shields.io/badge/platform-macOS_%28Apple_silicon%29-3a2d84?style=flat-square)](docs/platforms/MACOS-DIRECT-DISTRIBUTION.md)
 
 </div>
 
 ## Introduction
 
-LicoUp is an open-source, local-first messenger that brings people and visible
+Lico is an open-source, local-first messenger that brings people and visible
 agents to a station where they meet, converse, and create together.
 
 On macOS, the native client brings the agents already installed on your machine
-into shared one-to-one and group conversations through the `licoup` native core
+into shared one-to-one and group conversations through the `lico` native core
 over standard JSON-RPC 2.0, keeping keys, approvals, and sensitive runtime data
 on your device with no plaintext user content uploaded in default scenarios.
 Across endpoints, preview peer transfers travel through an untrusted station
@@ -31,16 +31,16 @@ the station only ever relays ciphertext.
 
 ## Installation
 
-Download the latest macOS (Apple silicon) installer and drag LicoUp into
+Download the latest macOS (Apple silicon) installer and drag Lico into
 Applications:
 
-**[LicoUp-macos-arm64.dmg](https://github.com/LicoLand/LicoUp/releases/latest/download/LicoUp-macos-arm64.dmg)**
+**[LicoUp-macos-arm64.dmg](https://github.com/LicoLand/Lico/releases/latest/download/LicoUp-macos-arm64.dmg)**
 
 Every release is Developer ID signed, notarized, and staple-verified, and
 in-app updates only install a build that passes the same Developer ID
 signature, notarization, and Gatekeeper checks as the original install.
 Digests and the source archive are on the
-[latest release](https://github.com/LicoLand/LicoUp/releases/latest) page.
+[latest release](https://github.com/LicoLand/Lico/releases/latest) page.
 
 To build and run from source instead:
 
@@ -52,16 +52,16 @@ To build and run from source instead:
 ```bash
 npm ci
 (cd apps/desktop && flutter pub get)
-npm run client:stage:cli  # verify and stage the matching LicoUp-CLI release
+npm run client:stage:cli  # verify and stage the matching Lico-CLI release
 npm run verify            # source guard, format check, analysis, and tests
 npm run client:run:macos  # use the normal desktop data location
 ```
 
 Desktop reads `productVersion` from `tools/client-version.json` and stages
-the official stable [LicoUp-CLI](https://github.com/LicoLand/LicoUp-CLI)
+the official stable [Lico-CLI](https://github.com/LicoLand/Lico-CLI)
 release `v<version>` for that product version. Build numbers are independent.
 The Rust workspace lives in the CLI repository. For local development only,
-you can skip staging and set `LICOUP_CLI_BIN` to a matching `licoup` build.
+you can skip staging and set `LICO_CLI_BIN` to a matching `lico` build.
 [Release packaging](docs/releases/PROMOTION-GATES.md) requires the verified
 official archive and accepts no CLI overrides.
 
@@ -89,24 +89,24 @@ See [adapter readiness](tools/agent-conversation-readiness.json) for verificatio
 **Endpoint-protected peer transfer (preview).** Content is encrypted with the
 selected peer's keys before it leaves the device; the receiving endpoint
 authenticates and verifies it before use. The `devices` module executes
-endpoint sessions over `licoarc-client` and connects to an explicitly
-configured `BadTower.js` (`licoarc.mailbox.v1`) candidate station. The station
+endpoint sessions over `cordinary-client` and connects to an explicitly
+configured `BadTower.js` (`cordinary.mailbox.v1`) candidate station. The station
 is untrusted — it supplies no algorithms, keys, or security policy, and its
-receipts are only delivery hints. Lico Arc owns the wire-observable protocol
-semantics; LicoUp keeps private keys, plaintext, history, backups, trust, and
-approvals. No hosted official network or Published Lico Arc Protocol Line is
+receipts are only delivery hints. Cordinary owns the wire-observable protocol
+semantics; Lico keeps private keys, plaintext, history, backups, trust, and
+approvals. No hosted official network or Published Cordinary Protocol Line is
 claimed.
 
 ```mermaid
 flowchart LR
     A["Client A<br/>local data"] --> B["User approves<br/>one peer transfer"]
     B --> C["Encrypt on Client A"]
-    C --> D["Untrusted station<br/>Lico Arc ciphertext + minimum route"]
+    C --> D["Untrusted station<br/>Cordinary ciphertext + minimum route"]
     D --> E["Decrypt on Client B"]
     E --> F["Client B<br/>local data"]
 ```
 
-**Only with your authorization.** LicoUp acts only under your authorization.
+**Only with your authorization.** Lico acts only under your authorization.
 For peer transfers, protected content leaves the client only as an
 end-to-end-encrypted transfer you authorized to another client, unless you
 choose Telegram or another external messenger as a trusted channel.

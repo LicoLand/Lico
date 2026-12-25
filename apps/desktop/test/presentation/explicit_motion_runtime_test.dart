@@ -61,15 +61,16 @@ void main() {
     await tester.pumpWidget(scene(child: skeleton));
     await tester.pump(const Duration(milliseconds: 160));
     final animation =
-        tester
-                .widget<AnimatedBuilder>(
-                  find.descendant(
-                    of: find.byType(LicoSkeleton),
-                    matching: find.byType(AnimatedBuilder),
-                  ),
-                )
-                .animation
-            as AnimationController;
+        (tester
+                    .widget<CustomPaint>(
+                      find.descendant(
+                        of: find.byType(LicoSkeleton),
+                        matching: find.byType(CustomPaint),
+                      ),
+                    )
+                    .painter!
+                as LicoSkeletonSweepPainter)
+            .progress;
     final initialDuration = animation.duration!;
     await tester.pumpWidget(scene(child: skeleton, motionScale: 0.75));
     expect(animation.duration, initialDuration * 0.75);

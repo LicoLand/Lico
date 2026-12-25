@@ -40,6 +40,7 @@ import 'package:licoup/src/presentation/conversation/prism_room_runs_providers.d
 import 'package:licoup/src/presentation/presentation_semantics.dart';
 import 'package:presentation_flutter/presentation_flutter.dart';
 
+import 'prism_approvals.dart';
 import 'room_blackboard.dart';
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_conversation_header_bar.dart';
 
@@ -55,6 +56,7 @@ class CanonicalGroupConversationPane extends StatefulWidget {
     required this.turns,
     required this.composer,
     required this.attachments,
+    this.approvals,
     this.onOpenMemberHistory,
     this.onOpenSettings,
     this.onOpenAcativa,
@@ -69,6 +71,9 @@ class CanonicalGroupConversationPane extends StatefulWidget {
   final PersistentTurnProjection turns;
   final ComposerProjection composer;
   final ConversationAttachmentsProjection attachments;
+
+  /// Requests that wait for the user, docked above the composer.
+  final Widget? approvals;
 
   /// Opens the member's in-group conversation history anchored at the tap
   /// position; the workspace owns the member-session view it selects into.
@@ -916,6 +921,7 @@ class _CanonicalGroupConversationPaneState
       actions: actions,
       header: membersSidePanel ? SizedBox(height: headerHeight) : roomHeader,
       topBanner: hasFailureBanner ? _failureCapsule() : null,
+      approvals: _approvals(conversation),
       framed: false,
       messageScrollController: _messageScrollController,
       onTopChromeExtentChanged: (extent) {
@@ -1163,6 +1169,18 @@ class _CanonicalGroupConversationPaneState
     return true;
   }
 
+  /// Requests from members' own turns and from Prism runs.
+  Widget? _approvals(ClientConversation conversation) {
+    if (!conversation.group || !_hasProviders(context)) return widget.approvals;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ?widget.approvals,
+        PrismRoomApprovals(conversationId: conversation.id),
+      ],
+    );
+  }
+
   Widget _failureCapsule() => CanonicalGroupFailureCapsule(
     code: widget.canonical.notice?.reasonCode ?? '',
     failureRef: widget.canonical.failureRef,
@@ -1170,6 +1188,15 @@ class _CanonicalGroupConversationPaneState
     copyBlob: widget.canonical.failureCopyBlob,
     onCopy: _copyText,
   );
+}
+
+bool _hasProviders(BuildContext context) {
+  try {
+    ProviderScope.containerOf(context, listen: false);
+    return true;
+  } on Object {
+    return false;
+  }
 }
 
 /// Keep the room subscription alive even when its workcards scroll offscreen.
@@ -1180,11 +1207,7 @@ class _PrismRoomLiveSupervisor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    try {
-      ProviderScope.containerOf(context, listen: false);
-    } on Object {
-      return const SizedBox.shrink();
-    }
+    if (!_hasProviders(context)) return const SizedBox.shrink();
     return Consumer(
       builder: (context, ref, _) {
         ref.watch(

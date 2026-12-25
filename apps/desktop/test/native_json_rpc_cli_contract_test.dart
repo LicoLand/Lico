@@ -8,6 +8,7 @@ import 'package:licoup/src/application/features/navigation/controller/client_cur
 import 'package:licoup/src/contracts/agent_dispatch_lane.dart';
 import 'package:licoup/src/contracts/client_conversation_models.dart';
 import 'package:licoup/src/contracts/generated/client_state.g.dart';
+import 'package:licoup/src/contracts/mcp_adapter.dart';
 import 'package:licoup/src/platform/storage/portable_data_root.dart';
 import 'package:licoup/src/platform/native_client/agent_service.dart';
 import 'package:licoup/src/platform/native_client/agent_service_stdio_rpc.dart';
@@ -15,6 +16,7 @@ import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
 import 'package:licoup/src/platform/native_client/native_cli_runtime_context.dart';
 import 'package:licoup/src/platform/native_client/native_project_management_gateway.dart';
 import 'package:path/path.dart' as p;
+import 'support/native_launch.dart';
 
 void main() {
   late _Sandbox sandbox;
@@ -380,10 +382,51 @@ void main() {
       expect(sandbox.starts, hasLength(1));
     },
   );
+
+  test(
+    'canonical conversation mcp http preview and typed native interaction error codes work over live lico',
+    () async {
+      final preview = await service.previewHttpTransfer(
+        const McpHttpTransferRequest(
+          direction: McpTransferDirection.request,
+          destination: 'https://example.com/mcp',
+          purpose: 'verify canonical conversation mcp http preview',
+          message: <String, dynamic>{
+            'jsonrpc': '2.0',
+            'id': 1,
+            'method': 'tools/list',
+          },
+        ),
+      );
+      expect(preview.planId, isNotEmpty);
+      expect(preview.approvalDigest, hasLength(64));
+
+      await expectLater(
+        rpc.executeStructured('agent.conversation.steer', {
+          'agentId': 'codex',
+          'sessionId': 'sess-missing',
+          'turnId': 'turn-missing',
+          'adapterCallbackTokenRef': 'tok_missing_route_fixture',
+          'interactionResponse': {'approved': true},
+        }),
+        throwsA(
+          isA<LicoClientRpcException>()
+              .having((e) => e.code, 'code', 'native_interaction_route_missing')
+              .having(
+                (e) => e.clientError?.code.wireName,
+                'typed code',
+                'native_interaction_route_missing',
+              ),
+        ),
+      );
+    },
+  );
 }
 
 File _binary() {
-  final override = Platform.environment['LICOUP_CLI_BIN'];
+  final override =
+      Platform.environment['LICO_CLI_BIN'] ??
+      Platform.environment['LICOUP_CLI_BIN'];
   if (override != null && override.isNotEmpty) {
     final binary = File(override);
     if (!binary.existsSync()) throw StateError('Explicit CLI binary not found');
@@ -411,29 +454,29 @@ File _binary() {
   return File(result.stdout.toString().trim()).absolute;
 }
 
-final class _Sandbox implements NativeCliProcessContext {
+final class _Sandbox implements NativeCliProcessContext, NativeCliLaunchRoot {
   _Sandbox(this.binary, this.root);
   final File binary;
   final Directory root;
   Directory get home => Directory(p.join(root.path, 'selected'));
-  Directory get defaultHome => Directory(p.join(root.path, '.lico-up'));
+  @override
+  Future<String?> launchDataHome() async => home.path;
+  Directory get defaultHome => Directory(p.join(root.path, '.lico'));
   File get locator => File(
     Platform.isMacOS
         ? p.join(
             root.path,
             'Library',
             'Application Support',
-            'LicoUp',
+            'Lico',
             'data-home',
           )
-        : p.join(root.path, 'licoup', 'data-home'),
+        : p.join(root.path, 'lico', 'data-home'),
   );
   final starts = <List<String>>[];
   Map<String, String> get environment => {
-    'LICOUP_HOME': home.path,
     'HOME': root.path,
     'USERPROFILE': root.path,
-    'LICOUP_PORTABLE_DIR': p.join(root.path, 'unused'),
     'APPDATA': root.path,
     'LOCALAPPDATA': root.path,
     'XDG_CONFIG_HOME': root.path,
@@ -458,11 +501,13 @@ final class _Sandbox implements NativeCliProcessContext {
     ProcessStartMode mode = ProcessStartMode.normal,
   }) {
     final exclusive = arguments.contains('--exclusive-data-home');
-    expect(env?['LICOUP_HOME'], exclusive ? '' : home.path);
-    expect(
-      env?['LICOUP_PORTABLE_DIR'],
-      exclusive ? '' : p.join(root.path, 'unused'),
-    );
+    for (final key in [
+      'LICOUP_HOME',
+      'LICOUP_PORTABLE_DIR',
+      'LICOUP_CLIENT_PID',
+    ]) {
+      expect(env?[key], isNull);
+    }
     for (final variable in [
       'HOME',
       'USERPROFILE',
@@ -471,7 +516,9 @@ final class _Sandbox implements NativeCliProcessContext {
     ]) {
       expect(env?[variable], root.path, reason: 'sandbox child $variable');
     }
-    starts.add(List.of(arguments));
+    starts.add(
+      nativeCommand(arguments, dataHome: exclusive ? null : home.path),
+    );
     return Process.start(
       executable,
       arguments,
@@ -482,9 +529,9 @@ final class _Sandbox implements NativeCliProcessContext {
     );
   }
 
-  Future<ProcessResult> run(List<String> args) => Process.run(
+  Future<ProcessResult> run(List<String> args) async => Process.run(
     binary.path,
-    args,
+    await launchArguments(args),
     workingDirectory: root.path,
     environment: environment,
     includeParentEnvironment: false,

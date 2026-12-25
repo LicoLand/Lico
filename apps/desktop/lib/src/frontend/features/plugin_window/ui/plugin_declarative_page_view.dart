@@ -5,6 +5,7 @@ import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/layout/layout_palette.dart';
 import 'package:licoup/src/frontend/shared/ui/apple_buttons.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:licoup/src/frontend/shared/ui/theme_colors.dart';
@@ -16,7 +17,7 @@ typedef PluginPageActionCallback =
       Map<String, Object?> values,
     });
 
-/// Native LicoUp-styled declarative renderer for `licoup.ui.page-resource.v1`.
+/// Native Lico-styled declarative renderer for `licoup.ui.page-resource.v1`.
 final class PluginDeclarativePageView extends StatelessWidget {
   const PluginDeclarativePageView({
     super.key,
@@ -551,12 +552,8 @@ final class _ProgressBody extends StatelessWidget {
           size: 16,
           color: colors.error,
         ),
-        PluginPageProgressStatus.running => SizedBox.square(
-          dimension: 14,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: colors.primary,
-          ),
+        PluginPageProgressStatus.running => const LicoLoadingIndicator(
+          size: 14,
         ),
         PluginPageProgressStatus.pending => Icon(
           Icons.radio_button_unchecked_rounded,

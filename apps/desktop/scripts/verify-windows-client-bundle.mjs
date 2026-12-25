@@ -37,7 +37,7 @@ async function main() {
   const missing = [];
   for (const root of roots) {
     const kind = root.includes(`${path.sep}runnable${path.sep}`) ? "runnable" : "bundle";
-    for (const relativePath of ["licoup.exe", path.join("helpers", "licoup.exe")]) {
+    for (const relativePath of ["lico.exe", path.join("helpers", "lico.exe")]) {
       const size = await fileSize(path.join(root, relativePath));
       if (size <= 0) {
         missing.push(`${kind} missing non-empty ${relativePath}`);
@@ -73,15 +73,15 @@ async function main() {
       if (!/^sha256:[a-f0-9]{64}$/u.test(String(manifest.sourceStateDigest || ""))) {
         missing.push(`${kind} Windows client manifest source digest is invalid`);
       }
-      if (manifest.executables?.flutterClient !== "licoup.exe") {
+      if (manifest.executables?.flutterClient !== "lico.exe") {
         missing.push(`${kind} Windows client manifest has wrong flutterClient`);
       }
-      if (manifest.executables?.licoClient !== path.join("helpers", "licoup.exe")) {
+      if (manifest.executables?.licoClient !== path.join("helpers", "lico.exe")) {
         missing.push(`${kind} Windows client manifest has wrong licoClient`);
       }
       for (const [key, relativePath] of [
-        ["flutterClient", "licoup.exe"],
-        ["licoClient", path.join("helpers", "licoup.exe")],
+        ["flutterClient", "lico.exe"],
+        ["licoClient", path.join("helpers", "lico.exe")],
       ]) {
         const artifactPath = path.join(root, relativePath);
         const declared = manifest.artifacts?.[key] || {};

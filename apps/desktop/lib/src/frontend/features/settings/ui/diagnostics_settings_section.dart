@@ -103,6 +103,7 @@ class DiagnosticsSettingsSection extends StatelessWidget {
                       height: settingsControlHeight,
                       child: FilledButton.icon(
                         key: const Key('settings-export-logs-button'),
+                        style: settingsSecondaryActionStyle(context),
                         onPressed: busy
                             ? null
                             : () => unawaited(_chooseAndExport(context)),
@@ -148,7 +149,6 @@ class DiagnosticsSettingsSection extends StatelessWidget {
                     title: strings.clientLogs,
                     label: strings.clientLogs,
                     path: exportedPath,
-                    icon: Icons.file_download_outlined,
                     readOnly: true,
                     showHeader: false,
                     padding: EdgeInsets.zero,
@@ -212,5 +212,5 @@ String _clientLogFileName() {
       '${twoDigits(now.hour)}'
       '${twoDigits(now.minute)}'
       '${twoDigits(now.second)}';
-  return 'lico-up-client-logs-$stamp.jsonl';
+  return 'lico-client-logs-$stamp.jsonl';
 }

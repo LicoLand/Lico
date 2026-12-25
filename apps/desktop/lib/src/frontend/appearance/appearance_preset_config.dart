@@ -120,6 +120,11 @@ ResolvedAppearancePreset resolveAppearancePresetConfig(
   final baseTokens = base?.mode == selected.mode
       ? _deriveTokens(base!.mode, base.tokens)
       : <String, String>{};
+  // These two follow the preset's own accent or brand. Inheriting them would
+  // paint the bundled palette's violet over a custom theme.
+  baseTokens
+    ..remove('selection-ink')
+    ..remove('user-bubble');
   final tokens = _deriveTokens(selected.mode, {
     ...baseTokens,
     ...selected.tokens,
@@ -181,7 +186,7 @@ Map<String, String> _deriveTokens(
   Map<String, String> tokens,
 ) {
   final isDark = mode == AppearancePresetMode.dark;
-  final brand = tokens['brand'] ?? (isDark ? '#e9bc4c' : '#7b5cc9');
+  final brand = tokens['brand'] ?? (isDark ? '#e9bc4c' : '#6c5ba3');
   final accent = tokens['accent'] ?? (isDark ? '#a98cf6' : '#9a5f2c');
   final textPrimary =
       tokens['text-primary'] ?? (isDark ? '#f7f2ff' : '#3b2a1f');
@@ -189,8 +194,13 @@ Map<String, String> _deriveTokens(
   final bgRaised = tokens['bg-raised'] ?? (isDark ? '#271f45' : '#ffffff');
   final borderSubtle =
       tokens['border-subtle'] ?? (isDark ? '#30284f' : '#ece0cf');
+  // A preset that predates `selection-ink` keeps its interaction color inside
+  // its own palette: the accent in dark, the emphatic brand in light.
   final selectionInk =
-      tokens['selection-ink'] ?? (isDark ? '#b8a4ff' : '#6346b4');
+      tokens['selection-ink'] ??
+      (isDark
+          ? tokens['accent'] ?? '#b8a4ff'
+          : tokens['brand-strong'] ?? '#56448a');
 
   return {
     'color-scheme': mode.id,
@@ -209,17 +219,16 @@ Map<String, String> _deriveTokens(
 
     // Brand is fill-and-mark. `brand-border` is the mandatory hairline for a
     // brand fill, whose own contrast against the surface can be below 3:1.
-    'brand-border': isDark ? '#8c6b1f' : '#c4b6e4',
+    'brand-border': isDark ? '#8c6b1f' : '#beb9d6',
 
-    // Accent carries interaction and must stay legible as text.
+    // Accent is the companion hue and must stay legible as text.
     'accent': accent,
     'accent-strong': isDark ? '#c9b6ff' : '#7e4b20',
     'accent-surface': isDark ? '#261c52' : '#f7e8d4',
     'accent-border': isDark ? '#5c45ae' : '#e4c79f',
     'text-on-accent': isDark ? '#140b30' : '#ffffff',
 
-    // Selection is lavender light, never a solid fill: ink for the mark,
-    // its own ink-on fill, and a translucent wash for the row.
+    // Interaction ink for links, focus and selected marks, and its ink-on.
     'selection-ink': selectionInk,
     'text-on-selection':
         tokens['text-on-selection'] ?? (isDark ? '#140b30' : '#ffffff'),
@@ -227,7 +236,8 @@ Map<String, String> _deriveTokens(
     // State washes, composited over whatever surface is underneath.
     'hover-overlay': _rgba(textPrimary, isDark ? 0.07 : 0.05),
     'pressed-overlay': _rgba(textPrimary, isDark ? 0.12 : 0.09),
-    'selected-surface': isDark ? _rgba(selectionInk, 0.14) : '#ece2fb',
+    'selected-surface': isDark ? _rgba(selectionInk, 0.14) : '#e5e3f4',
+    'user-bubble': _mix(brand, bgRaised, 0.20),
 
     // Luminous brand and interaction moments.
     'brand-glow': _rgba(brand, isDark ? 0.22 : 0.30),
@@ -238,8 +248,8 @@ Map<String, String> _deriveTokens(
     'skeleton-highlight': bgRaised,
 
     // Retained for preset authors that tint marks with the emphatic brand.
-    'brand-muted': tokens['brand-strong'] ?? (isDark ? '#f7d57e' : '#6346b4'),
-    'brand-subtle': tokens['brand-subtle'] ?? (isDark ? '#292212' : '#efe7fc'),
+    'brand-muted': tokens['brand-strong'] ?? (isDark ? '#f7d57e' : '#56448a'),
+    'brand-subtle': tokens['brand-subtle'] ?? (isDark ? '#292212' : '#eeedf7'),
     'brand': brand,
 
     ...tokens,
@@ -279,6 +289,16 @@ Color? _tryParseColor(String value) {
     return null;
   }
   return Color.fromRGBO(red, green, blue, alpha);
+}
+
+/// The opaque result of laying [top] over [bottom] at [alpha].
+String _mix(String top, String bottom, double alpha) {
+  final mixed = Color.alphaBlend(
+    _colorFromToken(top, '#000000').withValues(alpha: alpha),
+    _colorFromToken(bottom, '#ffffff'),
+  );
+  final rgb = mixed.toARGB32() & 0xFFFFFF;
+  return '#${rgb.toRadixString(16).padLeft(6, '0')}';
 }
 
 String _rgba(String hex, double alpha) {

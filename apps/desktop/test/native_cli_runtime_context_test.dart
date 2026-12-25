@@ -1,4 +1,6 @@
 import 'dart:io';
+
+import 'support/native_launch.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/platform/native_client/agent_service.dart';
@@ -25,7 +27,7 @@ void main() {
         dataDirectory: () async => portableDir.path,
         resolveCliBinary: () async => cliBinary,
         runCliExecutable: (executable, args, env) async {
-          capturedArgs = args;
+          capturedArgs = nativeCommand(args, dataHome: portableDir.path);
           capturedEnv = env;
           return ProcessResult(0, 0, '{"ok":true, "candidates":[]}', '');
         },
@@ -38,7 +40,93 @@ void main() {
       }
     });
 
-    test('scanTargets passes LICOUP_HOME', () async {
+    test('only authorized inputs reach the native environment', () async {
+      const allowed = {
+        'HOME': '/sandbox',
+        'PATH': '/sandbox/bin',
+        'LANG': 'C',
+        'XDG_CONFIG_HOME': '/sandbox/config',
+        'VIRTUAL_AGENT_HOME': '/sandbox/agent',
+        'PUB_CACHE': '/sandbox/pub',
+      };
+      final context = NativeCliRuntimeContext(
+        environment: const {
+          ...allowed,
+          'LICO_HOME': '/other-lico',
+          'LICO_PORTABLE_DIR': '/other-portable',
+          'LICOUP_HOME': '/other',
+          'LICOUP_PORTABLE_DIR': '/legacy',
+          'LICO_CLI_BIN': '/other/lico',
+          'LICOUP_CLI_BIN': '/other/bin',
+          'LICOUP_CLIENT_PID': '0',
+          'LICO_DEVICE_KEY_USER_PRESENCE': 'other',
+          'LICOUP_DEVICE_KEY_USER_PRESENCE': 'other',
+          'UNRELATED': 'other',
+        },
+        dataDirectory: () async => portableDir.path,
+      );
+      expect(await context.buildEnvironment(), {
+        ...allowed,
+        if (Platform.isMacOS) 'LICO_DEVICE_KEY_USER_PRESENCE': 'required',
+      });
+    });
+
+    for (final mode in [
+      ProcessStartMode.normal,
+      ProcessStartMode.detachedWithStdio,
+    ]) {
+      test('native process excludes ambient home in $mode', () async {
+        expect(Platform.environment.containsKey('HOME'), isTrue);
+        final child = await NativeCliRuntimeContext().startProcess(
+          '/bin/sh',
+          const ['-c', r'printf "%s" "${HOME+inherited}$1"', 'fixture', 'ok'],
+          const {},
+          mode: mode,
+        );
+        await child.stdin.close();
+        expect(
+          await child.stdout.expand((bytes) => bytes).toList(),
+          'ok'.codeUnits,
+        );
+      }, skip: Platform.isWindows);
+    }
+
+    test(
+      'argument and test roots are passed but cannot change the locator',
+      () async {
+        for (final root in [
+          PortableDataRoot(launchArguments: ['--data-home', portableDir.path]),
+          PortableDataRoot(dataDirectoryOverride: portableDir),
+        ]) {
+          final context = NativeCliRuntimeContext(
+            managedDataHome: root.managedDataHome,
+            dataHomeSelection: root.dataHomeSelection,
+          );
+          expect(await context.launchDataHome(), portableDir.path);
+          await expectLater(
+            context.buildDataHomeMutationEnvironment(),
+            throwsA(isA<LicoClientRpcException>()),
+          );
+        }
+      },
+    );
+
+    test('default selection stays unpinned and permits recovery', () async {
+      final root = PortableDataRoot(
+        environmentOverride: _homeEnvironment(portableDir.path),
+      );
+      final context = NativeCliRuntimeContext(
+        managedDataHome: root.managedDataHome,
+        dataHomeSelection: root.dataHomeSelection,
+      );
+      expect(await context.launchDataHome(), isNull);
+      expect(
+        await context.buildDataHomeMutationEnvironment(),
+        isNot(contains('LICOUP_HOME')),
+      );
+    });
+
+    test('scanTargets passes a launch root', () async {
       await service.scanTargets();
       expect(capturedArgs, [
         'targets',
@@ -49,18 +137,18 @@ void main() {
         'false',
         '--json',
       ]);
-      expect(capturedEnv?['LICOUP_HOME'], portableDir.path);
-      expect(capturedEnv?['LICOUP_CLIENT_PID'], '$pid');
+      expect(capturedEnv?['LICOUP_HOME'], isNull);
+      expect(capturedEnv?['LICOUP_CLIENT_PID'], isNull);
       final parentPath = Platform.environment['PATH']?.trim() ?? '';
       if (parentPath.isNotEmpty && parentPath.length <= 32 * 1024) {
         expect(capturedEnv?['PATH'], parentPath);
       }
       if (Platform.isMacOS) {
-        expect(capturedEnv?['LICOUP_DEVICE_KEY_USER_PRESENCE'], 'required');
+        expect(capturedEnv?['LICO_DEVICE_KEY_USER_PRESENCE'], 'required');
       }
     });
 
-    test('addTarget passes LICOUP_HOME', () async {
+    test('addTarget passes a launch root', () async {
       await service.addTarget(target: 'opencode');
       expect(capturedArgs, [
         'targets',
@@ -69,10 +157,10 @@ void main() {
         'opencode',
         '--json',
       ]);
-      expect(capturedEnv?['LICOUP_HOME'], portableDir.path);
+      expect(capturedEnv?['LICOUP_HOME'], isNull);
     });
 
-    test('inspectTarget passes LICOUP_HOME', () async {
+    test('inspectTarget passes a launch root', () async {
       await service.inspectTarget('opencode');
       expect(capturedArgs, [
         'targets',
@@ -84,10 +172,10 @@ void main() {
         'true',
         '--json',
       ]);
-      expect(capturedEnv?['LICOUP_HOME'], portableDir.path);
+      expect(capturedEnv?['LICOUP_HOME'], isNull);
     });
 
-    test('restoreSnapshot passes LICOUP_HOME', () async {
+    test('restoreSnapshot passes a launch root', () async {
       await service.restoreSnapshot('snap-1');
       expect(capturedArgs, [
         'system',
@@ -96,10 +184,10 @@ void main() {
         'snap-1',
         '--json',
       ]);
-      expect(capturedEnv?['LICOUP_HOME'], portableDir.path);
+      expect(capturedEnv?['LICOUP_HOME'], isNull);
     });
 
-    test('listSnapshots passes LICOUP_HOME', () async {
+    test('listSnapshots passes a launch root', () async {
       await service.listSnapshots(target: 'opencode');
       expect(capturedArgs, [
         'system',
@@ -109,10 +197,10 @@ void main() {
         'opencode',
         '--json',
       ]);
-      expect(capturedEnv?['LICOUP_HOME'], portableDir.path);
+      expect(capturedEnv?['LICOUP_HOME'], isNull);
     });
 
-    test('listPairings passes LICOUP_HOME', () async {
+    test('listPairings passes a launch root', () async {
       await service.listPairings(agent: 'codex');
       expect(capturedArgs, [
         'targets',
@@ -122,10 +210,10 @@ void main() {
         'codex',
         '--json',
       ]);
-      expect(capturedEnv?['LICOUP_HOME'], portableDir.path);
+      expect(capturedEnv?['LICOUP_HOME'], isNull);
     });
 
-    test('listSkills passes LICOUP_HOME', () async {
+    test('listSkills passes a launch root', () async {
       await service.listSkills(agent: 'codex');
       expect(capturedArgs, [
         'targets',
@@ -135,23 +223,23 @@ void main() {
         'codex',
         '--json',
       ]);
-      expect(capturedEnv?['LICOUP_HOME'], portableDir.path);
+      expect(capturedEnv?['LICOUP_HOME'], isNull);
     });
 
     test('without dataDirectory, env does not contain LICOUP_HOME', () async {
       final noDataService = AgentService(
         resolveCliBinary: () async => cliBinary,
         runCliExecutable: (executable, args, env) async {
-          capturedArgs = args;
+          capturedArgs = nativeCommand(args);
           capturedEnv = env;
           return ProcessResult(0, 0, '{"ok":true}', '');
         },
       );
       await noDataService.scanTargets();
       expect(capturedEnv?['LICOUP_HOME'], isNull);
-      expect(capturedEnv?['LICOUP_CLIENT_PID'], '$pid');
+      expect(capturedEnv?['LICOUP_CLIENT_PID'], isNull);
       if (Platform.isMacOS) {
-        expect(capturedEnv?['LICOUP_DEVICE_KEY_USER_PRESENCE'], 'required');
+        expect(capturedEnv?['LICO_DEVICE_KEY_USER_PRESENCE'], 'required');
       } else {
         expect(capturedEnv?['LICOUP_HOME'], isNull);
         final parentPath = Platform.environment['PATH']?.trim() ?? '';
@@ -167,7 +255,8 @@ void main() {
         var resolvedDataDirectory = false;
         final context = NativeCliRuntimeContext(
           environment: const {},
-          dataDirectory: () async {
+          managedDataHome: false,
+          dataHomeSelection: () async {
             resolvedDataDirectory = true;
             throw StateError('the saved data root is unavailable');
           },
@@ -177,7 +266,7 @@ void main() {
 
         expect(resolvedDataDirectory, isFalse);
         expect(environment?['LICOUP_HOME'], isNull);
-        expect(environment?['LICOUP_CLIENT_PID'], '$pid');
+        expect(environment?['LICOUP_CLIENT_PID'], isNull);
       },
     );
 
@@ -221,15 +310,20 @@ void main() {
           (await root.dataHomeSelection()).source,
           DataHomeSelectionSource.saved,
         );
-        expect(environment?['LICOUP_HOME'], '');
-        expect(environment?['LICOUP_PORTABLE_DIR'], '');
+        expect(environment?['LICOUP_HOME'], isNull);
+        expect(await context.launchDataHome(), isNull);
+        expect(environment?['LICOUP_PORTABLE_DIR'], isNull);
       },
     );
 
     test(
       'explicit and legacy user selections become the effective root only',
       () async {
-        for (final variable in ['LICOUP_HOME', 'LICOUP_PORTABLE_DIR']) {
+        for (final variable in [
+          'LICO_HOME',
+          'LICOUP_HOME',
+          'LICOUP_PORTABLE_DIR',
+        ]) {
           final selected = '${portableDir.path}/$variable';
           final environmentOverride = <String, String>{
             ..._homeEnvironment(portableDir.path),
@@ -245,8 +339,13 @@ void main() {
           final environment = await context.buildEnvironment();
 
           expect((await root.dataHomeSelection()).path, selected);
-          expect(environment?['LICOUP_HOME'], selected);
-          expect(environment?['LICOUP_PORTABLE_DIR'], '');
+          expect(environment?['LICOUP_HOME'], isNull);
+          expect(await context.launchDataHome(), selected);
+          await expectLater(
+            context.buildDataHomeMutationEnvironment(),
+            throwsA(isA<LicoClientRpcException>()),
+          );
+          expect(environment?['LICOUP_PORTABLE_DIR'], isNull);
         }
       },
     );
@@ -259,8 +358,8 @@ void main() {
 
     setUp(() async {
       bundleDir = await Directory.systemTemp.createTemp('lico-cli-resolve-');
-      appExecutable = File('${bundleDir.path}/licoup');
-      sidecarBinary = File('${bundleDir.path}/licoup');
+      appExecutable = File('${bundleDir.path}/lico');
+      sidecarBinary = File('${bundleDir.path}/lico');
     });
 
     tearDown(() async {
@@ -269,23 +368,39 @@ void main() {
       }
     });
 
-    test('resolves the delivered licoup binary, never the client', () async {
-      await appExecutable.writeAsString('app');
-      await sidecarBinary.writeAsString('cli');
-      final artifactsDir = await Directory.systemTemp.createTemp(
-        'lico-artifacts-',
-      );
-      addTearDown(() => artifactsDir.delete(recursive: true));
-      final delivered = File('${artifactsDir.path}/licoup');
-      await delivered.writeAsString('cli');
-      final resolved = await NativeCliRuntimeContext().resolveCliBinaryFor(
-        executablePath: appExecutable.path,
-        environment: {'LICO_CLI_ARTIFACTS_DIR': artifactsDir.path},
-        workingDirectory: bundleDir.path,
-      );
-      expect(resolved?.path, await delivered.resolveSymbolicLinks());
-      expect(sidecarBinary.existsSync(), isTrue);
-    });
+    test(
+      'resolves the delivered lico binary before licoup fallback, never the client',
+      () async {
+        await appExecutable.writeAsString('app');
+        await sidecarBinary.writeAsString('cli');
+        final artifactsDir = await Directory.systemTemp.createTemp(
+          'lico-artifacts-',
+        );
+        addTearDown(() => artifactsDir.delete(recursive: true));
+        final legacyDelivered = File('${artifactsDir.path}/licoup');
+        await legacyDelivered.writeAsString('legacy-cli');
+        final fallbackResolved = await NativeCliRuntimeContext()
+            .resolveCliBinaryFor(
+              executablePath: appExecutable.path,
+              environment: {'LICO_CLI_ARTIFACTS_DIR': artifactsDir.path},
+              workingDirectory: bundleDir.path,
+            );
+        expect(
+          fallbackResolved?.path,
+          await legacyDelivered.resolveSymbolicLinks(),
+        );
+
+        final delivered = File('${artifactsDir.path}/lico');
+        await delivered.writeAsString('cli');
+        final resolved = await NativeCliRuntimeContext().resolveCliBinaryFor(
+          executablePath: appExecutable.path,
+          environment: {'LICO_CLI_ARTIFACTS_DIR': artifactsDir.path},
+          workingDirectory: bundleDir.path,
+        );
+        expect(resolved?.path, await delivered.resolveSymbolicLinks());
+        expect(sidecarBinary.existsSync(), isTrue);
+      },
+    );
 
     test(
       'returns null when the only sibling binary is the client itself',
@@ -301,19 +416,33 @@ void main() {
     );
 
     test(
-      'explicit CLI binary outranks the legacy override in development',
+      'explicit LICO_CLI_BIN outranks LICOUP_CLI_BIN and legacy override in development',
       () async {
+        final licoCli = await File('${bundleDir.path}/explicit-lico').create();
         final cli = await File('${bundleDir.path}/explicit').create();
         final legacy = await File('${bundleDir.path}/legacy').create();
-        final resolved = await NativeCliRuntimeContext().resolveCliBinaryFor(
-          executablePath: appExecutable.path,
-          environment: {
-            'LICOUP_CLI_BIN': cli.path,
-            'LICO_CLIENT_PATH': legacy.path,
-          },
-          workingDirectory: bundleDir.path,
-        );
-        expect(resolved?.path, await cli.resolveSymbolicLinks());
+        final resolvedPrimary = await NativeCliRuntimeContext()
+            .resolveCliBinaryFor(
+              executablePath: appExecutable.path,
+              environment: {
+                'LICO_CLI_BIN': licoCli.path,
+                'LICOUP_CLI_BIN': cli.path,
+                'LICO_CLIENT_PATH': legacy.path,
+              },
+              workingDirectory: bundleDir.path,
+            );
+        expect(resolvedPrimary?.path, await licoCli.resolveSymbolicLinks());
+
+        final resolvedFallback = await NativeCliRuntimeContext()
+            .resolveCliBinaryFor(
+              executablePath: appExecutable.path,
+              environment: {
+                'LICOUP_CLI_BIN': cli.path,
+                'LICO_CLIENT_PATH': legacy.path,
+              },
+              workingDirectory: bundleDir.path,
+            );
+        expect(resolvedFallback?.path, await cli.resolveSymbolicLinks());
       },
     );
 
@@ -330,11 +459,10 @@ void main() {
     test(
       'installed app requires its custody helper without developer fallback',
       () async {
-        final macos = Directory('${bundleDir.path}/LicoUp.app/Contents/MacOS');
+        final macos = Directory('${bundleDir.path}/Lico.app/Contents/MacOS');
         await macos.create(recursive: true);
-        final app = File('${macos.path}/LicoUp');
+        final app = File('${macos.path}/Lico');
         await app.writeAsString('app');
-        await File('${macos.path}/LicoUp').writeAsString('old-cli');
         await sidecarBinary.writeAsString('external-cli');
         final resolved = await NativeCliRuntimeContext().resolveCliBinaryFor(
           executablePath: app.path,
@@ -348,13 +476,13 @@ void main() {
     test(
       'installed app rejects a custody helper symlink outside its bundle',
       () async {
-        final macos = Directory('${bundleDir.path}/LicoUp.app/Contents/MacOS');
+        final macos = Directory('${bundleDir.path}/Lico.app/Contents/MacOS');
         await macos.create(recursive: true);
-        final app = File('${macos.path}/LicoUp');
+        final app = File('${macos.path}/Lico');
         await app.writeAsString('app');
         await sidecarBinary.writeAsString('external-cli');
         final helper = Link(
-          '${macos.parent.path}/Helpers/LicoUpCustody.app/Contents/MacOS/licoup',
+          '${macos.parent.path}/Helpers/LicoCustody.app/Contents/MacOS/lico',
         );
         await helper.parent.create(recursive: true);
         await helper.create(sidecarBinary.path);
@@ -368,50 +496,70 @@ void main() {
       skip: Platform.isWindows,
     );
 
-    test('installed app bundle ignores delivered-artifact sidecars', () async {
-      final appRoot = await Directory.systemTemp.createTemp('lico-app-');
-      addTearDown(() => appRoot.delete(recursive: true));
-      final macos = Directory('${appRoot.path}/LicoUp.app/Contents/MacOS');
-      await macos.create(recursive: true);
-      final appExecutable = File('${macos.path}/LicoUp');
-      final bundledCli = File(
-        '${macos.parent.path}/Helpers/LicoUpCustody.app/Contents/MacOS/licoup',
-      );
-      await bundledCli.parent.create(recursive: true);
-      final artifactsDir = await Directory.systemTemp.createTemp(
-        'lico-artifacts-',
-      );
-      addTearDown(() => artifactsDir.delete(recursive: true));
-      final deliveredCli = File('${artifactsDir.path}/licoup');
-      await deliveredCli.parent.create(recursive: true);
-      await appExecutable.writeAsString('app');
-      await bundledCli.writeAsString('bundled');
-      await deliveredCli.writeAsString('delivered-cli');
-      final resolved = await NativeCliRuntimeContext().resolveCliBinaryFor(
-        executablePath: appExecutable.path,
-        environment: {'LICO_CLI_ARTIFACTS_DIR': artifactsDir.path},
-        workingDirectory: artifactsDir.path,
-      );
-      expect(resolved?.path, await bundledCli.resolveSymbolicLinks());
-    });
-
     test(
-      'installed app bundle ignores an external LICO_CLIENT_PATH override',
+      'installed app bundle prefers LicoCustody.app/lico with LicoUpCustody.app fallback and ignores delivered-artifact sidecars',
       () async {
         final appRoot = await Directory.systemTemp.createTemp('lico-app-');
         addTearDown(() => appRoot.delete(recursive: true));
-        final macos = Directory('${appRoot.path}/LicoUp.app/Contents/MacOS');
+        final macos = Directory('${appRoot.path}/Lico.app/Contents/MacOS');
         await macos.create(recursive: true);
-        final appExecutable = File('${macos.path}/LicoUp');
-        final bundledCli = File(
+        final appExecutable = File('${macos.path}/Lico');
+        final legacyBundledCli = File(
           '${macos.parent.path}/Helpers/LicoUpCustody.app/Contents/MacOS/licoup',
+        );
+        await legacyBundledCli.parent.create(recursive: true);
+        final artifactsDir = await Directory.systemTemp.createTemp(
+          'lico-artifacts-',
+        );
+        addTearDown(() => artifactsDir.delete(recursive: true));
+        final deliveredCli = File('${artifactsDir.path}/lico');
+        await deliveredCli.parent.create(recursive: true);
+        await appExecutable.writeAsString('app');
+        await legacyBundledCli.writeAsString('legacy-bundled');
+        await deliveredCli.writeAsString('delivered-cli');
+
+        final legacyResolved = await NativeCliRuntimeContext()
+            .resolveCliBinaryFor(
+              executablePath: appExecutable.path,
+              environment: {'LICO_CLI_ARTIFACTS_DIR': artifactsDir.path},
+              workingDirectory: artifactsDir.path,
+            );
+        expect(
+          legacyResolved?.path,
+          await legacyBundledCli.resolveSymbolicLinks(),
+        );
+
+        final bundledCli = File(
+          '${macos.parent.path}/Helpers/LicoCustody.app/Contents/MacOS/lico',
+        );
+        await bundledCli.parent.create(recursive: true);
+        await bundledCli.writeAsString('bundled');
+        final resolved = await NativeCliRuntimeContext().resolveCliBinaryFor(
+          executablePath: appExecutable.path,
+          environment: {'LICO_CLI_ARTIFACTS_DIR': artifactsDir.path},
+          workingDirectory: artifactsDir.path,
+        );
+        expect(resolved?.path, await bundledCli.resolveSymbolicLinks());
+      },
+    );
+
+    test(
+      'installed app bundle ignores external LICO_CLI_BIN and LICO_CLIENT_PATH overrides',
+      () async {
+        final appRoot = await Directory.systemTemp.createTemp('lico-app-');
+        addTearDown(() => appRoot.delete(recursive: true));
+        final macos = Directory('${appRoot.path}/Lico.app/Contents/MacOS');
+        await macos.create(recursive: true);
+        final appExecutable = File('${macos.path}/Lico');
+        final bundledCli = File(
+          '${macos.parent.path}/Helpers/LicoCustody.app/Contents/MacOS/lico',
         );
         await bundledCli.parent.create(recursive: true);
         final externalDir = await Directory.systemTemp.createTemp(
           'lico-external-cli-',
         );
         addTearDown(() => externalDir.delete(recursive: true));
-        final externalCli = File('${externalDir.path}/licoup');
+        final externalCli = File('${externalDir.path}/lico');
         await appExecutable.writeAsString('app');
         await bundledCli.writeAsString('bundled');
         await externalCli.writeAsString('external');
@@ -419,6 +567,7 @@ void main() {
         final resolved = await NativeCliRuntimeContext().resolveCliBinaryFor(
           executablePath: appExecutable.path,
           environment: {
+            'LICO_CLI_BIN': externalCli.path,
             'LICOUP_CLI_BIN': externalCli.path,
             'LICO_CLIENT_PATH': externalCli.path,
           },
@@ -430,16 +579,24 @@ void main() {
     );
 
     test(
-      'windows and linux bundles resolve the helpers sidecar beside the client',
+      'windows and linux bundles resolve helpers/lico beside the client before helpers/licoup',
       () async {
         final helpers = Directory('${bundleDir.path}/helpers');
         await helpers.create(recursive: true);
-        final bundledCli = File(
-          '${helpers.path}/licoup${Platform.isWindows ? '.exe' : ''}',
-        );
-        await bundledCli.writeAsString('cli');
+        final suffix = Platform.isWindows ? '.exe' : '';
+        final legacyCli = File('${helpers.path}/licoup$suffix');
+        await legacyCli.writeAsString('legacy-cli');
         await appExecutable.writeAsString('app');
 
+        final fallback = await NativeCliRuntimeContext().resolveCliBinaryFor(
+          executablePath: appExecutable.path,
+          environment: const {},
+          workingDirectory: bundleDir.path,
+        );
+        expect(fallback?.path, await legacyCli.resolveSymbolicLinks());
+
+        final bundledCli = File('${helpers.path}/lico$suffix');
+        await bundledCli.writeAsString('cli');
         final resolved = await NativeCliRuntimeContext().resolveCliBinaryFor(
           executablePath: appExecutable.path,
           environment: const {},
@@ -451,12 +608,12 @@ void main() {
     );
 
     test(
-      'bundled helpers sidecar outranks LICO_CLIENT_PATH and artifact overlays',
+      'bundled helpers sidecar outranks LICO_CLI_BIN and artifact overlays',
       () async {
         final helpers = Directory('${bundleDir.path}/helpers');
         await helpers.create(recursive: true);
         final bundledCli = File(
-          '${helpers.path}/licoup${Platform.isWindows ? '.exe' : ''}',
+          '${helpers.path}/lico${Platform.isWindows ? '.exe' : ''}',
         );
         await bundledCli.writeAsString('cli');
         await appExecutable.writeAsString('app');
@@ -464,12 +621,13 @@ void main() {
           'lico-artifacts-',
         );
         addTearDown(() => artifactsDir.delete(recursive: true));
-        final delivered = File('${artifactsDir.path}/licoup');
+        final delivered = File('${artifactsDir.path}/lico');
         await delivered.writeAsString('delivered-cli');
 
         final resolved = await NativeCliRuntimeContext().resolveCliBinaryFor(
           executablePath: appExecutable.path,
           environment: {
+            'LICO_CLI_BIN': delivered.path,
             'LICOUP_CLI_BIN': delivered.path,
             'LICO_CLIENT_PATH': delivered.path,
             'LICO_CLI_ARTIFACTS_DIR': artifactsDir.path,

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "v0.0.1:client-desktop:packaging-modules-1",
-  "description": "LicoUp desktop client packaging. Modules are organized by runtime function.",
+  "description": "Lico desktop client packaging. Modules are organized by runtime function.",
   "packageProfile": "licoup",
   "bundle": {
     "moduleResourceDirectory": "modules",
@@ -8,7 +8,7 @@
   },
   "modules": {
     "portable-data": {
-      "label": "LicoUp client local settings, agent discovery cache, encrypted pairing state, skills, usage, activity, and conversation snapshots",
+      "label": "Lico client local settings, agent discovery cache, encrypted pairing state, skills, usage, activity, and conversation snapshots",
       "category": "storage",
       "enabled": true,
       "required": true,
@@ -122,7 +122,7 @@
       ]
     },
     "settings": {
-      "label": "LicoUp client settings store",
+      "label": "Lico client settings store",
       "category": "settings",
       "enabled": true,
       "required": true,
@@ -149,7 +149,7 @@
       "packaging": "flutter-app"
     },
     "native-sidecar": {
-      "label": "Rust LicoUp client binary: CLI, gateway service, Lico Agent runtime and migration tool",
+      "label": "Rust Lico client binary: CLI, gateway service, Lico Agent runtime and migration tool",
       "category": "core",
       "enabled": true,
       "required": true,
@@ -159,10 +159,10 @@
         "windows"
       ],
       "packaging": "sidecar-binary",
-      "cargoBin": "licoup"
+      "cargoBin": "lico"
     },
     "lico-agent-sidecar": {
-      "label": "LicoUp first-party Agent runtime (Gateway + Plan profile)",
+      "label": "Lico first-party Agent runtime (Gateway + Plan profile)",
       "category": "agents",
       "enabled": true,
       "required": true,
@@ -177,7 +177,7 @@
       ]
     },
     "gateway-sidecar": {
-      "label": "LicoUp Private Gateway Runtime (LLM Gateway)",
+      "label": "Lico Private Gateway Runtime (LLM Gateway)",
       "category": "agents",
       "enabled": true,
       "required": false,
@@ -192,7 +192,7 @@
       ]
     },
     "subagents-mcp": {
-      "label": "Independent LicoUp MCP connector and service, delivered by the org.licoland.feature.mcp package",
+      "label": "Independent Lico MCP connector and service, delivered by the org.licoland.feature.mcp package",
       "category": "agents",
       "enabled": false,
       "required": false,

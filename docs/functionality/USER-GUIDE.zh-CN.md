@@ -1,4 +1,4 @@
-# LicoUp 用户指南
+# Lico 用户指南
 
 [English（规范版本）](USER-GUIDE.md) · 简体中文（本地化） · [文档索引](../README.md) · [项目首页](../../README.zh-CN.md)
 
@@ -13,9 +13,9 @@ npm run client:get
 npm run client:stage:cli
 ```
 
-暂存时会校验 `LicoLand/LicoUp-CLI` 的官方稳定版 `v<version>`，其中 `<version>`
+暂存时会校验 `LicoLand/Lico-CLI` 的官方稳定版 `v<version>`，其中 `<version>`
 取自 `tools/client-version.json` 的 `productVersion`。若对应归档不可用，仅在 macOS
-本地开发启动时可跳过暂存，将 `LICOUP_CLI_BIN` 指向版本匹配的 `licoup` 开发构建。
+本地开发启动时可跳过暂存，将 `LICO_CLI_BIN` 指向版本匹配的 `lico` 开发构建。
 [发布打包](../releases/PROMOTION-GATES.zh-CN.md) 不允许替换 CLI。
 
 常用启动和构建命令：
@@ -32,7 +32,7 @@ CLI 必须提供对应目标平台的归档。存在构建命令并不代表该�
 ## 使用本机智能体
 
 1. 打开 **Agents**。
-2. 让 LicoUp 查找设备上已安装并受支持的智能体。
+2. 让 Lico 查找设备上已安装并受支持的智能体。
 3. 选择一个智能体。
 4. 新建对话；如果适配器支持，也可以继续已有对话。
 
@@ -58,7 +58,7 @@ Agent 二进制；未使用智能体的扫描
 的模型列表。Token 用量在打开监测页时读取，不会在启动时扫描。探测采用固定上限的并发，归一化后的路径和配置引用只缓存在
 客户端。
 
-继续对话时，LicoUp 优先调用智能体原生的接入或恢复能力。如果适配器不能在智能体
+继续对话时，Lico 优先调用智能体原生的接入或恢复能力。如果适配器不能在智能体
 执行中接收输入，客户端会继续实时投影输出，并在本轮回复完成后才启动下一轮。
 
 统一群聊 Conversation 基础仍与 Agent 直接对话入口相互独立。Acativa
@@ -70,7 +70,7 @@ Agent 二进制；未使用智能体的扫描
 详见 [Lico Agent](../protocols/lico-agent.zh-CN.md)。
 
 打开**适应性飞轮**可配置日常对话与 Assistant 工作流入口。飞轮是唯一的 route 选择权威：
-每个工作流条目解析为一个 agent、model 和 reasoning effort，LicoUp 会把决定冻结在
+每个工作流条目解析为一个 agent、model 和 reasoning effort，Lico 会把决定冻结在
 run receipt 中。
 
 Assistant 是在同一原生 Conversation 中对你的目标负责到底的长期属主。它要么自行完成，
@@ -98,7 +98,7 @@ DeepSeek Harness 通过官方 SDK JSON-RPC runtime carrier 纳入适配目标。
 
 ## 在普通聊天中继续工作
 
-普通聊天留在当前对话。当 Assistant 接纳需要持续跟进的工作时，LicoUp 会在父会话
+普通聊天留在当前对话。当 Assistant 接纳需要持续跟进的工作时，Lico 会在父会话
 二级列表打开一个子对话，并在原来的父消息上保留一张任务卡片。子对话里的人和
 智能体保持各自作者身份。父卡片不增加执行者徽章。
 
@@ -116,7 +116,7 @@ DeepSeek Harness 通过官方 SDK JSON-RPC runtime carrier 纳入适配目标。
 此桌面流程面向用户自己控制的虚拟机。请先在虚拟机内安装并配置 OpenClaw 或 Hermes；
 OpenClaw 的 ACP 命令还必须能够连接虚拟机内已配置的 Gateway。
 
-保持本机 OrbStack 虚拟机运行并打开**智能体**页面。LicoUp 按 Agent 扫描路径清单
+保持本机 OrbStack 虚拟机运行并打开**智能体**页面。Lico 按 Agent 扫描路径清单
 检查这些安装位置族：
 
 - OpenClaw：`~/.openclaw` 安装器前缀、`~/.local/bin` 用户包装器、常见
@@ -127,7 +127,7 @@ OpenClaw 的 ACP 命令还必须能够连接虚拟机内已配置的 Gateway。
 这些位置对应
 [OpenClaw 安装器](https://docs.openclaw.ai/install/installer)和
 [Hermes 安装指南](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/getting-started/installation.md)。
-对于 Hermes，LicoUp 会先检查可选 ACP 包；未安装该附加包的默认 Hermes 安装会
+对于 Hermes，Lico 会先检查可选 ACP 包；未安装该附加包的默认 Hermes 安装会
 自动改用 Hermes
 [内置 TUI Gateway JSON-RPC](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/developer-guide/programmatic-integration.md)，
 不会在虚拟机内安装或修改任何内容。选择自动发现的虚拟机目标后，可以列出会话、
@@ -136,7 +136,7 @@ OpenClaw 的 ACP 命令还必须能够连接虚拟机内已配置的 Gateway。
 对于非 OrbStack 虚拟机或非标准安装：
 
 1. 使用系统 OpenSSH 为虚拟机配置密钥或 agent 认证，并把主机密钥加入系统
-   `known_hosts`。LicoUp 强制主机校验与非交互认证，因此不会弹出密码、私钥或首次
+   `known_hosts`。Lico 强制主机校验与非交互认证，因此不会弹出密码、私钥或首次
    连接信任输入框。
 2. 选择**添加目标**，再选择 **OpenClaw** 或 **Hermes**。
 3. 把**运行位置**设为**虚拟机（SSH）**。
@@ -146,7 +146,7 @@ OpenClaw 的 ACP 命令还必须能够连接虚拟机内已配置的 Gateway。
 
 发送前，对话页会显示准确的 SSH 目标。
 
-LicoUp 通过系统 SSH 客户端启动 `openclaw acp` 或 `hermes acp`，并使用 ACP
+Lico 通过系统 SSH 客户端启动 `openclaw acp` 或 `hermes acp`，并使用 ACP
 `session/list`、`session/load` 以及原生新建/提示生命周期。它不会读取或复制虚拟机
 内的私有历史数据库。目标字段不接受密码或私钥，本机 MCP 服务描述不会转发到虚拟机，
 自动及手动虚拟机连接也不会进入快速发现缓存。用户点击**发送**后，选中的虚拟机智能体
@@ -156,9 +156,9 @@ LicoUp 通过系统 SSH 客户端启动 `openclaw acp` 或 `hermes acp`，并使
 
 从桌面端导航打开**插件管理**，可以检查全部随客户端打包的智能体适配器。
 Native Support 和 Native ACP 无需额外安装。当目标不属于这两类时，由
-LicoUp Adaptive Bridge 负责针对该目标的交互适配。只有目录条目声明了真实的
+Lico Adaptive Bridge 负责针对该目标的交互适配。只有目录条目声明了真实的
 生命周期操作时，页面才会显示安装或卸载。每个桥接操作都需要直接确认，
-并且只能修改 LicoUp 自有文件或命名空间 Hook。发现或安装成功本身不代表
+并且只能修改 Lico 自有文件或命名空间 Hook。发现或安装成功本身不代表
 智能体已经可以对话。插件就绪状态始终与原生 Assistant 工作流和适应性飞轮 route 权威分开报告。
 
 可选协作始终位于默认客户端之外。安装或启用不会授予持续传输权限；组装不会自动启动服务端。
@@ -179,7 +179,7 @@ LicoUp Adaptive Bridge 负责针对该目标的交互适配。只有目录条目
   并先检查预览结果。
 - Token 用量视图根据本地记录计算，默认窗口为最近 30 天；也可以选择按智能体、模型或
   工作流统计，并指定自定义时间窗口。工作流视图展示 Graph run、command、准确
-  Membership 归属、校验过的数字用量与精确覆盖率。LicoUp 负责工作流用量
+  Membership 归属、校验过的数字用量与精确覆盖率。Lico 负责工作流用量
   记账，Acativa 负责 route 选择，原生对话位置只作为私有 adapter 绑定。视图不会
   暴露 prompt、reply、tool payload、摘要、压缩或 cache 控件；原生 ledger 只保留活动工作流
   和最新二十份终态汇总。
@@ -189,18 +189,18 @@ LicoUp Adaptive Bridge 负责针对该目标的交互适配。只有目录条目
 
 ## 预览发往另一个客户端的受保护传输
 
-该预览功能使用 `licoarc-client` 和候选子协议 `licoarc.mailbox.v1`。
+该预览功能使用 `cordinary-client` 和候选子协议 `cordinary.mailbox.v1`。
 请自行配置 `BadTower.js` 候选通讯站；客户端不提供托管通讯站。早期与 BadTower 候选
 通讯站的本机交换使用的是另一套适配器，不能证明当前适配器已达到发布要求。
 请只使用测试内容或你明确同意用于预览的内容：
 
-1. 选择接收内容的 LicoUp 客户端。
+1. 选择接收内容的 Lico 客户端。
 2. 检查具体消息或文件以及目标客户端。
 3. 只批准这一次传输。
-4. LicoUp 在发送设备上加密内容。
+4. Lico 在发送设备上加密内容。
 5. 接收客户端校验并解密。
 
-LicoUp 不信任当前运输服务处理明文，只向它发送密文和完成本次传输所需的最少
+Lico 不信任当前运输服务处理明文，只向它发送密文和完成本次传输所需的最少
 路由信息。更换目标或修改内容后，必须重新确认。
 
 ## 校验发布文件

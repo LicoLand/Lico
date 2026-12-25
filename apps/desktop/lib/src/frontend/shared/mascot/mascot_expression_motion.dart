@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import 'package:licoup/src/frontend/shared/mascot/mascot_catalog.dart';
 import 'package:licoup/src/frontend/shared/mascot/mascot_expression_rig.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 
@@ -47,10 +46,14 @@ class MascotExpressionMotion extends StatefulWidget {
   const MascotExpressionMotion({
     super.key,
     required this.expressionId,
+    required this.size,
     required this.child,
   });
 
   final String expressionId;
+
+  /// The extent [child] draws the still figure at.
+  final double size;
   final Widget child;
 
   @override
@@ -104,6 +107,134 @@ final class _MascotExpressionMotionState extends State<MascotExpressionMotion>
     _idle.dispose();
     super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.allowsAmbientMotion) return widget.child;
+    return FutureBuilder<MascotExpressionRig?>(
+      future: MascotExpressionRig.load(widget.expressionId),
+      builder: (context, snapshot) {
+        final rig = snapshot.data;
+        return RepaintBoundary(
+          child: Flow(
+            clipBehavior: Clip.none,
+            delegate: _ExpressionPose(
+              kind: mascotExpressionMotionKind(widget.expressionId),
+              rig: rig,
+              extent: widget.size,
+              entrance: _entrance,
+              idle: _idle,
+            ),
+            children: rig == null
+                ? [widget.child]
+                : [
+                    for (final layer in rig.layers)
+                      SvgPicture.string(layer.svg, fit: BoxFit.fill),
+                  ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Poses the drawn parts for the current instant. The parts are drawn once
+/// and only their transforms move, so an idling figure rebuilds and lays out
+/// nothing.
+final class _ExpressionPose extends FlowDelegate {
+  _ExpressionPose({
+    required this.kind,
+    required this.rig,
+    required this.extent,
+    required this.entrance,
+    required this.idle,
+  }) : super(repaint: Listenable.merge([entrance, idle]));
+
+  final MascotExpressionMotionKind kind;
+
+  /// Null while the layered source loads, and for sources that do not match
+  /// the skeleton: the whole figure then follows the same per-kind loop.
+  final MascotExpressionRig? rig;
+  final double extent;
+  final Animation<double> entrance;
+  final Animation<double> idle;
+
+  static const _entranceCurve = Cubic(0.34, 1.56, 0.64, 1);
+
+  @override
+  Size getSize(BoxConstraints constraints) =>
+      constraints.constrain(Size.square(extent));
+
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
+      BoxConstraints.tight(getSize(constraints));
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final arrival = _entranceCurve.transform(entrance.value);
+    final visible = arrival.clamp(0.0, 1.0);
+    final scale = 0.55 + 0.45 * arrival;
+    final phase = idle.value * 2 * math.pi;
+    final figure = _about(
+      Offset(context.size.width / 2, context.size.height),
+      Matrix4.diagonal3Values(scale, scale, 1),
+    );
+    final parts = rig;
+    if (parts == null) {
+      context.paintChild(
+        0,
+        opacity: visible,
+        transform: figure
+          ..multiply(
+            _about(
+              Offset(context.size.width / 2, context.size.height),
+              _wholeFigure(phase),
+            ),
+          ),
+      );
+      return;
+    }
+    for (final (index, layer) in parts.layers.indexed) {
+      context.paintChild(
+        index,
+        opacity: visible * _partOpacity(layer.id, kind, phase).clamp(0.0, 1.0),
+        transform: figure.multiplied(
+          _partTransform(layer.id, kind, phase, parts.viewBox, extent),
+        ),
+      );
+    }
+  }
+
+  static Matrix4 _about(Offset pivot, Matrix4 transform) =>
+      Matrix4.translationValues(pivot.dx, pivot.dy, 0)
+        ..multiply(transform)
+        ..translateByDouble(-pivot.dx, -pivot.dy, 0, 1);
+
+  Matrix4 _wholeFigure(double phase) {
+    final wave = math.sin(phase);
+    return switch (kind) {
+      MascotExpressionMotionKind.bounce => Matrix4.translationValues(
+        0,
+        -2.4 * wave,
+        0,
+      )..scaleByDouble(1 + 0.03 * wave, 1 + 0.03 * wave, 1, 1),
+      MascotExpressionMotionKind.sway => Matrix4.rotationZ(
+        0.05 * wave,
+      )..translateByDouble(0, -1.2 * wave, 0, 1),
+      MascotExpressionMotionKind.breathe => Matrix4.translationValues(
+        0,
+        -1.0 * wave,
+        0,
+      )..scaleByDouble(1 + 0.025 * wave, 1 + 0.025 * wave, 1, 1),
+    };
+  }
+
+  @override
+  bool shouldRelayout(_ExpressionPose old) => old.extent != extent;
+
+  @override
+  bool shouldRepaint(_ExpressionPose old) =>
+      old.kind != kind || old.rig != rig || old.extent != extent;
 
   /// Part pivots authored in the SVG viewBox space; the character art is
   /// centered on x=100, feet at y≈210.
@@ -193,102 +324,6 @@ final class _MascotExpressionMotionState extends State<MascotExpressionMotion>
       ..scaleByDouble(sx, sy, 1, 1)
       ..translateByDouble(-px, -py, 0, 1);
     return transform;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!context.allowsAmbientMotion) return widget.child;
-    final kind = mascotExpressionMotionKind(widget.expressionId);
-    return FutureBuilder<MascotExpressionRig?>(
-      future: MascotExpressionRig.load(widget.expressionId),
-      builder: (context, snapshot) {
-        final rig = snapshot.data;
-        return AnimatedBuilder(
-          animation: Listenable.merge([_entrance, _idle]),
-          child: widget.child,
-          builder: (context, child) {
-            final entrance = CurvedAnimation(
-              parent: _entrance,
-              curve: const Cubic(0.34, 1.56, 0.64, 1),
-            ).value;
-            final phase = _idle.value * 2 * math.pi;
-            final entranceScale = 0.55 + 0.45 * entrance;
-
-            if (rig == null) {
-              // Flat-image fallback while the rig source loads (or for
-              // sources that do not match the layered skeleton): the same
-              // per-kind loop applied to the whole figure.
-              var transform = Matrix4.identity();
-              switch (kind) {
-                case MascotExpressionMotionKind.bounce:
-                  final hop = -2.4 * math.sin(phase);
-                  final squash = 1 + 0.03 * math.sin(phase);
-                  transform
-                    ..translateByDouble(0, hop, 0, 1)
-                    ..scaleByDouble(squash, squash, 1, 1);
-                case MascotExpressionMotionKind.sway:
-                  transform
-                    ..rotateZ(0.05 * math.sin(phase))
-                    ..translateByDouble(0, -1.2 * math.sin(phase), 0, 1);
-                case MascotExpressionMotionKind.breathe:
-                  final breath = 1 + 0.025 * math.sin(phase);
-                  transform
-                    ..translateByDouble(0, -1.0 * math.sin(phase), 0, 1)
-                    ..scaleByDouble(breath, breath, 1, 1);
-              }
-              return Opacity(
-                opacity: entrance.clamp(0.0, 1.0),
-                child: Transform(
-                  alignment: Alignment.bottomCenter,
-                  transform: transform
-                    ..scaleByDouble(entranceScale, entranceScale, 1, 1),
-                  child: child,
-                ),
-              );
-            }
-            final childImage = child;
-            final childExtent = childImage is MascotImage
-                ? childImage.size
-                : 120.0;
-            return Opacity(
-              opacity: entrance.clamp(0.0, 1.0),
-              child: Transform(
-                alignment: Alignment.bottomCenter,
-                transform: Matrix4.identity()
-                  ..scaleByDouble(entranceScale, entranceScale, 1, 1),
-                child: SizedBox(
-                  width: childExtent,
-                  height: childExtent,
-                  child: Stack(
-                    children: [
-                      for (final layer in rig.layers)
-                        Positioned.fill(
-                          child: Opacity(
-                            opacity: _partOpacity(layer.id, kind, phase),
-                            child: Transform(
-                              transform: _partTransform(
-                                layer.id,
-                                kind,
-                                phase,
-                                rig.viewBox,
-                                childExtent,
-                              ),
-                              child: SvgPicture.string(
-                                layer.svg,
-                                fit: BoxFit.fill,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
   }
 
   double _partOpacity(

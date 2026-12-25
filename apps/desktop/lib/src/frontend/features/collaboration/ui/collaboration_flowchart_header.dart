@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:licoup/src/contracts/collaboration_run_models.dart';
+import 'package:licoup/src/frontend/appearance/appearance_visuals.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_agent_avatar.dart';
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_glass_option_card.dart';
@@ -12,6 +13,7 @@ import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_icon_button.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_status_dot.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_typography.dart';
 import 'package:licoup/src/frontend/shared/ui/theme_colors.dart';
 import 'package:licoup/src/presentation/collaboration/collaboration_projection.dart';
@@ -47,6 +49,7 @@ final class CollaborationActionButton extends StatelessWidget {
     final text = Theme.of(
       context,
     ).textTheme.labelMedium!.copyWith(fontWeight: FontWeight.w600);
+    final raised = context.appearanceVisuals.raisedControls;
     final shape = ContinuousRoundedBorder(
       borderRadius: BorderRadius.circular(LicoRadius.chip),
     );
@@ -57,7 +60,7 @@ final class CollaborationActionButton extends StatelessWidget {
       CollaborationActionTone.brand => FilledButton(
         onPressed: onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: colors.primary,
+          backgroundColor: raised ? null : colors.primary,
           foregroundColor: colors.textOnPrimary,
           disabledBackgroundColor: (colors.isDark
               ? LicoPaneGlass.contentInnerCardFill
@@ -68,8 +71,8 @@ final class CollaborationActionButton extends StatelessWidget {
           minimumSize: minimumSize,
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           visualDensity: VisualDensity.compact,
-          shape: shape,
-          side: BorderSide(color: colors.brandBorder),
+          shape: raised ? null : shape,
+          side: raised ? null : BorderSide(color: colors.brandBorder),
         ),
         child: child,
       ),
@@ -296,7 +299,7 @@ final class CollaborationHeaderBar extends StatelessWidget {
               bottom: BorderSide(
                 color: colors.isDark
                     ? Colors.white.withValues(alpha: 0.06)
-                    : Colors.black.withValues(alpha: 0.07),
+                    : colors.line,
                 width: 0.5,
               ),
             ),
@@ -394,7 +397,7 @@ final class _RunChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (waiting && !failed) ...[
-            const _WaitingDot(),
+            LicoStatusDot(color: colors.primary, pulsing: true),
             const SizedBox(width: 5),
           ],
           Text(
@@ -411,68 +414,6 @@ final class _RunChip extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// The 6pt primary dot that pulses while the run waits on the user; it
-/// rests solid under reduced motion.
-final class _WaitingDot extends StatefulWidget {
-  const _WaitingDot();
-
-  @override
-  State<_WaitingDot> createState() => _WaitingDotState();
-}
-
-final class _WaitingDotState extends State<_WaitingDot>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse;
-  bool _animating = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulse = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-      lowerBound: 0.4,
-      upperBound: 1,
-    );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final live = context.allowsAmbientMotion;
-    if (live && !_animating) {
-      _pulse.repeat(reverse: true);
-      _animating = true;
-    } else if (!live && _animating) {
-      _pulse.stop();
-      _pulse.value = 1;
-      _animating = false;
-    }
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.licoColors;
-    return FadeTransition(
-      opacity: _pulse,
-      child: Container(
-        width: 6,
-        height: 6,
-        decoration: BoxDecoration(
-          color: colors.primary,
-          shape: BoxShape.circle,
-        ),
       ),
     );
   }
@@ -576,14 +517,17 @@ final class _RevisionChipState extends State<_RevisionChip> {
               color: _hovered
                   ? (isDark
                         ? Colors.white.withValues(alpha: 0.08)
-                        : Colors.black.withValues(alpha: 0.06))
+                        : Color.alphaBlend(
+                            colors.hoverOverlay,
+                            colors.surfaceLow,
+                          ))
                   : (isDark
                         ? Colors.white.withValues(alpha: 0.05)
-                        : Colors.black.withValues(alpha: 0.04)),
+                        : colors.surfaceLow),
               borderRadius: radius,
               stroke: isDark
                   ? Colors.white.withValues(alpha: 0.10)
-                  : Colors.black.withValues(alpha: 0.08),
+                  : colors.line,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

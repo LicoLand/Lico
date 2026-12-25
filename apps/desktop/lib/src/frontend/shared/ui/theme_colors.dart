@@ -16,12 +16,17 @@ import 'package:licoup/src/frontend/appearance/appearance_preset_config.dart';
 ///   with `surfaceSunken` below the window for inset wells. These are the only
 ///   elevation roles; brand tints must never stand in for a neutral step.
 /// * Brand is a fill-and-mark role — taro violet in light presets, gold in
-///   dark presets. `primary` is never a text color. Interactive text is
-///   always `accent` or `accentStrong`.
+///   dark presets. `primary` is never a text color.
+/// * Interaction is one ink in both modes: `selectionInk` marks links, focus,
+///   cursor, checks and selected icons over the `selectedSurface` fill.
+/// * `accent` is the companion hue. In light presets it is waffle brown and
+///   stays reserved for waiting-for-you, Assistant and member-count marks; it
+///   must not signal that something is clickable.
 /// * `*Strong` is always the more emphatic variant *for the active mode*, so
 ///   the same component code reads correctly in light and dark.
 /// * State is expressed through `hoverOverlay`, `pressedOverlay`, and
 ///   `selectedSurface` rather than locally invented white/black alpha values.
+///
 /// Ambient window-ground effect declared by the preset's `ambient-effect`
 /// token. `none` is the default; `starfield` paints a sparse twinkling star
 /// layer and `waffle` a faint pressed-grid texture on the shared window
@@ -59,6 +64,7 @@ class LicoThemeColors extends ThemeExtension<LicoThemeColors> {
     required this.selectedSurface,
     required this.selectionInk,
     required this.textOnSelection,
+    required this.userBubble,
     required this.brandGlow,
     required this.accentGlow,
     this.ambientEffect = LicoAmbientEffect.none,
@@ -105,7 +111,7 @@ class LicoThemeColors extends ThemeExtension<LicoThemeColors> {
   /// Guaranteed at least 3:1 against [surface] for non-text graphics.
   final Color primaryStrong;
 
-  /// Brand-tinted surface for badges, avatars, and own-message bubbles.
+  /// Brand-tinted surface for badges, icon tiles and disabled primaries.
   final Color brandSurface;
 
   /// Mandatory hairline for brand fills, whose own contrast against
@@ -115,9 +121,10 @@ class LicoThemeColors extends ThemeExtension<LicoThemeColors> {
   /// Ink placed on [primary]. At least 4.5:1 against it.
   final Color textOnPrimary;
 
-  /// The interaction color — gold in light presets, violet in dark presets.
-  /// Focus rings, links, cursor, selection. At least 4.5:1 against [surface]
-  /// so it is safe as text.
+  /// The companion hue — waffle brown in light presets, violet in dark
+  /// presets. Light presets reserve it for waiting-for-you, Assistant and
+  /// member-count marks. At least 4.5:1 against [surface] so it is safe as
+  /// text.
   final Color accent;
 
   /// Mode-appropriate emphatic accent for hover and pressed interactive text.
@@ -145,11 +152,16 @@ class LicoThemeColors extends ThemeExtension<LicoThemeColors> {
   /// Persistent selected-row fill. Distinct from a transient hover.
   final Color selectedSurface;
 
-  /// Lavender selection ink: icon, label and rim for selected state.
+  /// The interaction ink: links, focus rings, cursor, checks, and the icon of
+  /// a selected item. Deep violet in light presets, lavender in dark.
   final Color selectionInk;
 
   /// Ink on a [selectionInk] fill.
   final Color textOnSelection;
+
+  /// The user's own message bubble in light presets, read in [text] ink. Dark
+  /// presets derive their deep-violet body from [accent] instead.
+  final Color userBubble;
 
   /// Translucent brand for luminous brand moments: the halo behind an active
   /// destination indicator, a send-ready control, a live activity pulse.
@@ -202,6 +214,7 @@ class LicoThemeColors extends ThemeExtension<LicoThemeColors> {
     Color? selectedSurface,
     Color? selectionInk,
     Color? textOnSelection,
+    Color? userBubble,
     Color? brandGlow,
     Color? accentGlow,
     LicoAmbientEffect? ambientEffect,
@@ -236,6 +249,7 @@ class LicoThemeColors extends ThemeExtension<LicoThemeColors> {
       selectedSurface: selectedSurface ?? this.selectedSurface,
       selectionInk: selectionInk ?? this.selectionInk,
       textOnSelection: textOnSelection ?? this.textOnSelection,
+      userBubble: userBubble ?? this.userBubble,
       brandGlow: brandGlow ?? this.brandGlow,
       accentGlow: accentGlow ?? this.accentGlow,
       ambientEffect: ambientEffect ?? this.ambientEffect,
@@ -277,6 +291,7 @@ class LicoThemeColors extends ThemeExtension<LicoThemeColors> {
       selectedSurface: Color.lerp(selectedSurface, other.selectedSurface, t)!,
       selectionInk: Color.lerp(selectionInk, other.selectionInk, t)!,
       textOnSelection: Color.lerp(textOnSelection, other.textOnSelection, t)!,
+      userBubble: Color.lerp(userBubble, other.userBubble, t)!,
       brandGlow: Color.lerp(brandGlow, other.brandGlow, t)!,
       accentGlow: Color.lerp(accentGlow, other.accentGlow, t)!,
       ambientEffect: t < 0.5 ? ambientEffect : other.ambientEffect,
@@ -337,6 +352,7 @@ LicoThemeColors licoColorsFor(
       'text-on-selection',
       '#140b30',
     ),
+    userBubble: colorFromAppearanceToken(tokens, 'user-bubble', '#e1def2'),
     textOnAccent: colorFromAppearanceToken(tokens, 'text-on-accent', '#ffffff'),
     success: colorFromAppearanceToken(tokens, 'success', '#158351'),
     warning: colorFromAppearanceToken(tokens, 'warning', '#9c660c'),

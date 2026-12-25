@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:licoup/src/contracts/presentation/built_in_layout_spec.dart';
 import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
+import 'package:licoup/src/frontend/appearance/appearance_visuals.dart';
 import 'package:licoup/src/frontend/layout/layout_palette.dart';
 import 'package:licoup/src/frontend/layout/layout_agents_strategy.dart';
 import 'package:licoup/src/frontend/layout/profiles/dashboard/desktop/shell/dashboard_sidebar_navigation.dart';
@@ -311,6 +313,38 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('only the light Card arrangement gives controls thickness', (
+    tester,
+  ) async {
+    configureDashboardTestView(tester, const Size(1280, 700));
+    final harness = DashboardDesktopHarness();
+    for (final (style, brightness, raised) in [
+      (BuiltInLayoutSpec.dashboardCardStyleId, Brightness.light, true),
+      (BuiltInLayoutSpec.dashboardPlainStyleId, Brightness.light, false),
+      (BuiltInLayoutSpec.dashboardCardStyleId, Brightness.dark, false),
+    ]) {
+      await tester.pumpWidget(
+        DashboardDesktopTestShell(
+          environment: dashboardDesktopEnvironment(width: 1280, height: 700),
+          activeDestination: ClientSection.settings,
+          content: DashboardDesktopFixtureContent(harness),
+          harness: harness,
+          style: style,
+          brightness: brightness,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .element(find.byKey(const Key('dashboard-fake-content-settings')))
+            .appearanceVisuals
+            .raisedControls,
+        raised,
+        reason: '$style $brightness',
+      );
+    }
   });
 
   testWidgets('shell renders under a light preset', (tester) async {

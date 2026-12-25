@@ -179,7 +179,7 @@ mixin AgentConversationLiveProjectionController on AgentWorkspaceCoordinator {
   }
 
   /// Records a native permission request the Agent parked in a live turn
-  /// and marks its tab as waiting for approval.
+  /// and marks its tab as waiting for approval, unless a group turn parked it.
   ///
   /// The turn envelope carries the session and turn the request is scoped
   /// to; the payload carries the parked route's callback token, the pending
@@ -187,14 +187,18 @@ mixin AgentConversationLiveProjectionController on AgentWorkspaceCoordinator {
   Future<void> conversationHandleNativeApprovalNeeded({
     required String agentId,
     required AgentDispatchEvent event,
+    bool inGroupTurn = false,
   }) async {
-    setConversationTabActivity(
-      agentId,
-      AgentConversationTabActivity.needsApproval,
-    );
     final payload = event.payload;
-    final summary = (payload['displaySummary'] ?? '').toString().trim();
     final token = (payload['adapterCallbackTokenRef'] ?? '').toString().trim();
+    if (settledNativeApprovalTokens.contains(token)) return;
+    if (!inGroupTurn) {
+      setConversationTabActivity(
+        agentId,
+        AgentConversationTabActivity.needsApproval,
+      );
+    }
+    final summary = (payload['displaySummary'] ?? '').toString().trim();
     final pendingOperationId = (payload['pendingOperationId'] ?? '')
         .toString()
         .trim();
@@ -207,6 +211,7 @@ mixin AgentConversationLiveProjectionController on AgentWorkspaceCoordinator {
         adapterCallbackTokenRef: token,
         pendingOperationId: pendingOperationId,
         summary: summary,
+        inGroupTurn: inGroupTurn,
         requestedTools: [
           if (tools is List)
             for (final tool in tools)
@@ -226,7 +231,7 @@ mixin AgentConversationLiveProjectionController on AgentWorkspaceCoordinator {
           : 'The agent is waiting for approval: $summary',
     );
     statusCaption = 'Approval';
-    agentWorkspaceNotifyStateChanged();
+    _notifyNativeApprovalsChanged();
   }
 
   /// Delivers Allow or Deny for one pending native permission request.
@@ -249,7 +254,7 @@ mixin AgentConversationLiveProjectionController on AgentWorkspaceCoordinator {
       pendingOperationId,
     };
     nativeApprovalErrorCode = '';
-    agentWorkspaceNotifyStateChanged();
+    _notifyNativeApprovalsChanged();
     String failure;
     try {
       failure = await conversationGateway.resolveNativeApproval(
@@ -267,23 +272,50 @@ mixin AgentConversationLiveProjectionController on AgentWorkspaceCoordinator {
         if (id != pendingOperationId) id,
     };
     if (failure.isEmpty) {
-      pendingNativeApprovals = List<NativeApprovalRequest>.unmodifiable([
-        for (final item in pendingNativeApprovals)
-          if (item.pendingOperationId != pendingOperationId) item,
-      ]);
-      if (!pendingNativeApprovals.any(
-            (item) => item.agentId == request.agentId,
-          ) &&
-          conversationTabActivityFor(request.agentId) ==
-              AgentConversationTabActivity.needsApproval) {
-        setConversationTabActivity(
-          request.agentId,
-          AgentConversationTabActivity.none,
-        );
-      }
-    } else {
+      settledNativeApprovalTokens.add(request.adapterCallbackTokenRef);
+      _removeNativeApprovals({pendingOperationId});
+    } else if (pendingNativeApprovals.contains(request)) {
       nativeApprovalErrorCode = failure;
     }
+    _notifyNativeApprovalsChanged();
+  }
+
+  /// Drops requests whose turn ended or left the visible conversation. A turn
+  /// that is still waiting announces them again when it is attached.
+  void conversationWithdrawNativeApprovals(Set<String> pendingOperationIds) {
+    if (!_removeNativeApprovals(pendingOperationIds)) return;
+    if (pendingNativeApprovals.isEmpty) nativeApprovalErrorCode = '';
+    _notifyNativeApprovalsChanged();
+  }
+
+  /// The cards render from the tab-activity projection, which does not listen
+  /// to general client state.
+  void _notifyNativeApprovalsChanged() {
+    agentWorkspaceNotifyConversationTabActivityChanged();
     agentWorkspaceNotifyStateChanged();
+  }
+
+  bool _removeNativeApprovals(Set<String> pendingOperationIds) {
+    final removed = pendingNativeApprovals
+        .where((item) => pendingOperationIds.contains(item.pendingOperationId))
+        .toList(growable: false);
+    if (removed.isEmpty) return false;
+    pendingNativeApprovals = List<NativeApprovalRequest>.unmodifiable([
+      for (final item in pendingNativeApprovals)
+        if (!pendingOperationIds.contains(item.pendingOperationId)) item,
+    ]);
+    for (final agentId in {
+      for (final item in removed)
+        if (!item.inGroupTurn) item.agentId,
+    }) {
+      if (!pendingNativeApprovals.any(
+            (item) => item.agentId == agentId && !item.inGroupTurn,
+          ) &&
+          conversationTabActivityFor(agentId) ==
+              AgentConversationTabActivity.needsApproval) {
+        setConversationTabActivity(agentId, AgentConversationTabActivity.none);
+      }
+    }
+    return true;
   }
 }

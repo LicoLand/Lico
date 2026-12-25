@@ -71,7 +71,7 @@ final class DashboardMobileComponentKit implements LayoutComponentKit {
                     overflow: TextOverflow.ellipsis,
                     textAlign: compact ? TextAlign.center : TextAlign.start,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: selected ? colors.accent : colors.textMuted,
+                      color: selected ? colors.selectionInk : colors.textMuted,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                       fontSize: compact ? 9 : 11,
                       height: 1.05,
@@ -86,7 +86,9 @@ final class DashboardMobileComponentKit implements LayoutComponentKit {
                         IconTheme(
                           data: IconThemeData(
                             size: 19,
-                            color: selected ? colors.accent : colors.textMuted,
+                            color: selected
+                                ? colors.selectionInk
+                                : colors.textMuted,
                           ),
                           child: icon,
                         ),
@@ -100,7 +102,9 @@ final class DashboardMobileComponentKit implements LayoutComponentKit {
                       IconTheme(
                         data: IconThemeData(
                           size: 18,
-                          color: selected ? colors.accent : colors.textMuted,
+                          color: selected
+                              ? colors.selectionInk
+                              : colors.textMuted,
                         ),
                         child: icon,
                       ),
@@ -241,7 +245,7 @@ final class DashboardMobileComponentKit implements LayoutComponentKit {
             : colors.surfaceLow,
         border: Border(
           left: BorderSide(
-            color: attention ? colors.warning : colors.accent,
+            color: attention ? colors.warning : colors.selectionInk,
             width: 3,
           ),
           bottom: BorderSide(color: colors.line, width: 1),

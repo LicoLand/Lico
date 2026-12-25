@@ -37,6 +37,7 @@ import 'package:licoup/src/platform/native_client/agent_service.dart';
 import 'package:licoup/src/platform/native_client/data_home_executor.dart';
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
 import 'package:licoup/src/platform/runtime_platform_bridge.dart';
+import 'package:licoup/src/platform/presentation/file_presentation_preferences_repository.dart';
 import 'package:licoup/src/platform/storage/portable_data_root.dart';
 
 import '../../test/collaboration/support/collaboration_fixture.dart';
@@ -47,6 +48,7 @@ import '../../test/support/fake_conversation_transport.dart';
 
 import 'fixture_data.dart';
 import 'fixture_devices.dart';
+import 'fixture_prism.dart';
 
 const _fixtureLayout = String.fromEnvironment(
   'FIXTURE_LAYOUT',
@@ -140,9 +142,7 @@ final class _FixtureRpcTransport implements NativeStdioRpcTransport {
   Stream<Map<String, dynamic>> streamConversation(
     Map<String, dynamic> request,
   ) => Stream.error(
-    StateError(
-      'design fixture must not spawn processes: licoup serve --stdio',
-    ),
+    StateError('design fixture must not spawn processes: licoup serve --stdio'),
   );
 
   @override
@@ -210,6 +210,13 @@ Future<Map<String, dynamic>> _fixtureCommand(
       return {
         'ok': true,
         'result': switch (params['action']) {
+          'conversation.room.runs.list' when fixturePrismEnabled =>
+            fixturePrismRoom.list(),
+          'conversation.room.wait' when fixturePrismEnabled =>
+            await fixturePrismRoom.wait(params),
+          'conversation.room.run.cancel' when fixturePrismEnabled =>
+            fixturePrismRoom.cancel(params),
+          'conversation.room.wait' => await _holdRoomWait(params),
           'conversation.list' => fixtureConversationList(),
           'conversation.get' => fixtureConversationGet(),
           'conversation.events.page' => fixtureEventPage(),
@@ -221,9 +228,22 @@ Future<Map<String, dynamic>> _fixtureCommand(
       };
     case ConversationProtocolMethod.agentConversationActive:
       return fixtureActiveTurns();
+    case ConversationProtocolMethod.agentConversationSteer
+        when fixturePrismEnabled &&
+            params['adapterCallbackTokenRef'] == 'fixture-codex-callback':
+      return fixturePrismRoom.steer();
     default:
       return const {'ok': true};
   }
+}
+
+/// The native host holds a room wait open until news or the requested timeout.
+/// The fixture never has news, so it always takes the timeout.
+Future<Map<String, dynamic>> _holdRoomWait(Map<String, dynamic> params) async {
+  await Future<void>.delayed(
+    Duration(milliseconds: (params['timeoutMs'] as num?)?.toInt() ?? 2500),
+  );
+  return const {'wakeReason': 'timeout'};
 }
 
 Stream<Map<String, dynamic>> _fixtureEvents(
@@ -418,11 +438,14 @@ final class FixtureAgentService extends AgentService {
   };
 }
 
-/// Builds the fixture controller: in-memory presentation preferences seeded
-/// from FIXTURE_LAYOUT / FIXTURE_THEME, the synthetic agent service, a
-/// portable data root pinned to [home], and deny implementations for the
-/// remaining platform spawns (external URL opener, directory opener).
-ClientController buildFixtureController({String? home}) {
+/// Builds the fixture controller: presentation preferences seeded from
+/// FIXTURE_LAYOUT / FIXTURE_THEME, the synthetic agent service, a portable data
+/// root pinned to [home], and deny implementations for the remaining platform
+/// spawns (external URL opener, directory opener).
+///
+/// Preferences stay in memory unless [filed], which keeps them in files that
+/// can be edited while the bench runs.
+ClientController buildFixtureController({String? home, bool filed = false}) {
   final catalog = createBuiltInLayoutCatalog();
   final layoutProfile = _fixtureLayout == 'desktop'
       ? BuiltInLayoutSpec.desktop.id
@@ -439,9 +462,17 @@ ClientController buildFixtureController({String? home}) {
     localePreference: LocalePreference.system,
     layoutStyleIds: layoutStyles,
   );
+  final portableData = PortableDataRoot(
+    dataDirectoryOverride: Directory(home ?? fixtureHome),
+  );
   final manager = LayoutManager(
     catalog: catalog,
-    preferencesRepository: InMemoryPresentationPreferencesRepository(initial),
+    preferencesRepository: filed
+        ? FilePresentationPreferencesRepository(
+            portableData: portableData,
+            fallback: initial,
+          )
+        : InMemoryPresentationPreferencesRepository(initial),
     canonicalFallback: PresentationPreferences(
       layoutProfileId: catalog.defaultProfile.id,
       appearancePresetId: preset,
@@ -449,9 +480,7 @@ ClientController buildFixtureController({String? home}) {
     ),
   );
   return ClientController(
-    portableData: PortableDataRoot(
-      dataDirectoryOverride: Directory(home ?? fixtureHome),
-    ),
+    portableData: portableData,
     agentService: FixtureAgentService(),
     layoutCatalog: catalog,
     layoutManager: manager,

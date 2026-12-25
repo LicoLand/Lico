@@ -90,7 +90,7 @@ final class AcativaWorkflowDiagram extends StatelessWidget {
                     routes: layout.routes,
                     lineColor: colors.textMuted,
                     labelColor: colors.textSecondary,
-                    activeColor: colors.accent,
+                    activeColor: colors.selectionInk,
                     activeStates: inspection.currentStates.toSet(),
                   ),
                 ),
@@ -133,9 +133,13 @@ final class _WorkflowNode extends StatelessWidget {
     final colors = context.licoColors;
     return DecoratedBox(
       decoration: continuousHairlineDecoration(
-        color: active ? colors.accentSurface : colors.surface,
+        color: !active
+            ? colors.surface
+            : colors.isDark
+            ? colors.accentSurface
+            : colors.selectedSurface,
         borderRadius: BorderRadius.circular(LicoRadius.card),
-        stroke: active ? colors.accent : colors.line,
+        stroke: active ? colors.selectionInk : colors.line,
         strokeWidth: active ? 2 : 1,
       ),
       child: Padding(

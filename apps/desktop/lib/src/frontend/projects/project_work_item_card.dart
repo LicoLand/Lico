@@ -97,7 +97,11 @@ final class ProjectWorkItemCard extends StatelessWidget {
           padding: const EdgeInsets.all(8),
           decoration: continuousHairlineDecoration(
             borderRadius: BorderRadius.circular(LicoRadius.floating),
-            stroke: selected ? colors.accentBorder : colors.line,
+            stroke: !selected
+                ? colors.line
+                : colors.isDark
+                ? colors.accentBorder
+                : colors.brandBorder,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

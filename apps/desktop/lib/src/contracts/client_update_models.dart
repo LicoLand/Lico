@@ -1,9 +1,9 @@
 /// Public GitHub repository the signed client-update path already uses.
-const kClientUpdateGithubRepo = 'LicoLand/LicoUp';
+const kClientUpdateGithubRepo = 'LicoLand/Lico';
 
 /// Public GitHub releases origin for [kClientUpdateGithubRepo].
 const kClientUpdateGithubReleasesUrl =
-    'https://github.com/LicoLand/LicoUp/releases';
+    'https://github.com/LicoLand/Lico/releases';
 
 /// Returns the public GitHub release origin, or a specific signed release URL
 /// when native check already returned one. Rejects credentialed or query URLs.

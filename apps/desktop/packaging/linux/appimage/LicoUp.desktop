@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=LicoUp
-Comment=Official LicoUp client
-Exec=licoup
-Icon=land.lico.licoup
+Name=Lico
+Comment=Official Lico client
+Exec=lico
+Icon=land.lico.desktop
 Categories=Network;Utility;
 Terminal=false

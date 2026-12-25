@@ -22,7 +22,7 @@ class RoomMarkdown extends StatelessWidget {
         data: data,
         identity: identity,
         foreground: colors.text,
-        accent: colors.accent,
+        accent: colors.selectionInk,
         codeBackground: colors.surfaceSunken,
         blockBackground: colors.surfaceLow,
         borderColor: colors.line,

@@ -73,7 +73,7 @@ enum PackageCapabilityKind {
   final String wireName;
 
   static PackageCapabilityKind parse(Object? value) => switch (value) {
-    'licoup-capability' => licoupCapability,
+    'lico-capability' || 'licoup-capability' => licoupCapability,
     'agent-adapter' => agentAdapter,
     _ => throw const FormatException('package_capability_kind_invalid'),
   };

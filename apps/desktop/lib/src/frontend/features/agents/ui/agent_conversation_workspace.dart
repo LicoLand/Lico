@@ -511,6 +511,13 @@ class _AgentConversationWorkspaceState
     final canonicalDetail =
         root.authority == ConversationAuthority.canonicalConversation &&
         !_showAgentDetailInsideGroupList;
+    final approvals = tabActivity.pendingApprovals.isEmpty
+        ? null
+        : NativeApprovalCards(
+            approvals: tabActivity.pendingApprovals,
+            errorCode: tabActivity.approvalErrorCode,
+            intents: widget.conversation.intents,
+          );
     final pane = canonicalDetail
         ? CanonicalGroupConversationPane(
             conversation: widget.conversation,
@@ -519,6 +526,7 @@ class _AgentConversationWorkspaceState
             turns: turns,
             composer: composer,
             attachments: attachments,
+            approvals: approvals,
             framed: mobile,
             onOpenMemberHistory: _openMemberConversationHistory,
             onOpenSettings: widget.onSelectDestination == null
@@ -542,6 +550,7 @@ class _AgentConversationWorkspaceState
             turns,
             composer,
             attachments,
+            approvals: approvals,
             mobile: mobile,
             onBackToGroup: _showAgentDetailInsideGroupList
                 ? () {
@@ -555,29 +564,10 @@ class _AgentConversationWorkspaceState
                   }
                 : null,
           );
-    final content = tabActivity.pendingApprovals.isEmpty
-        ? pane
-        : Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                child: NativeApprovalCard(
-                  approvals: tabActivity.pendingApprovals,
-                  errorCode: tabActivity.approvalErrorCode,
-                  intents: widget.conversation.intents,
-                ),
-              ),
-              Expanded(child: pane),
-            ],
-          );
     final detail = DestinationBody(
       section: ClientSection.agents,
-      centerRecovery:
-          !hasRows &&
-          !canonicalDetail &&
-          selectedTarget == null &&
-          tabActivity.pendingApprovals.isEmpty,
-      child: content,
+      centerRecovery: !hasRows && !canonicalDetail && selectedTarget == null,
+      child: pane,
     );
     if (mobile) {
       return LicoWindowGround(
@@ -740,7 +730,7 @@ class _AgentConversationWorkspaceState
           right: BorderSide(
             color: context.licoColors.isDark
                 ? const Color(0x0FFFFFFF)
-                : Colors.black.withValues(alpha: 0.07),
+                : context.licoColors.line,
             width: 0.5,
           ),
         ),
@@ -1184,6 +1174,7 @@ class _AgentConversationWorkspaceState
     PersistentTurnProjection turns,
     ComposerProjection composer,
     ConversationAttachmentsProjection attachments, {
+    required Widget? approvals,
     required bool mobile,
     VoidCallback? onBackToGroup,
   }) {
@@ -1401,6 +1392,7 @@ class _AgentConversationWorkspaceState
         state: state,
         actions: actions,
         header: header,
+        approvals: approvals,
         framed: mobile,
       ),
     );

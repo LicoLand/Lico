@@ -207,7 +207,7 @@ final class _AgentRuntimeModelListState extends State<AgentRuntimeModelList> {
                             Icon(
                               Icons.check_rounded,
                               size: 15,
-                              color: colors.accent,
+                              color: colors.selectionInk,
                             ),
                         ],
                       ),

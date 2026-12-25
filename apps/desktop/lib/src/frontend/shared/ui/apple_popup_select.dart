@@ -218,9 +218,7 @@ class _ApplePopupSelectState<T> extends State<ApplePopupSelect<T>> {
               idleBorderColor: widget.warningBorder
                   ? colors.warning.withAlpha(180)
                   : null,
-              fillAlpha: colors.isDark
-                  ? (focused ? 34 : 22)
-                  : (focused ? 22 : 12),
+              fillAlpha: focused ? 34 : 22,
               child: Padding(
                 padding: EdgeInsets.fromLTRB(10, vertical, 8, vertical),
                 child: Row(
@@ -481,13 +479,13 @@ class _ApplePopupMenuOverlayState<T> extends State<_ApplePopupMenuOverlay<T>> {
                         decoration: continuousHairlineDecoration(
                           color: widget.colors.isDark
                               ? const Color(0x940A0B12)
-                              : const Color(0xD6FAF6F0),
+                              : widget.colors.surfaceRaised,
                           borderRadius: BorderRadius.circular(
                             AppleControlMetrics.menuCornerRadius,
                           ),
-                          stroke: Colors.white.withAlpha(
-                            widget.colors.isDark ? 42 : 90,
-                          ),
+                          stroke: widget.colors.isDark
+                              ? Colors.white.withAlpha(42)
+                              : widget.colors.line,
                           strokeWidth: AppleControlMetrics.hairline,
                         ),
                         child: Padding(
@@ -505,7 +503,7 @@ class _ApplePopupMenuOverlayState<T> extends State<_ApplePopupMenuOverlay<T>> {
                                         widget.options[i].value ==
                                         widget.selected,
                                     hovered: _hoveredIndex == i,
-                                    dark: widget.colors.isDark,
+                                    colors: widget.colors,
                                     onHover: (hovering) {
                                       setState(() {
                                         _hoveredIndex = hovering ? i : null;
@@ -523,6 +521,7 @@ class _ApplePopupMenuOverlayState<T> extends State<_ApplePopupMenuOverlay<T>> {
                         ),
                       );
                       return BackdropFilter(
+                        enabled: widget.colors.isDark,
                         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
                         child: menuBody,
                       );
@@ -545,7 +544,7 @@ class _ApplePopupMenuItem<T> extends StatelessWidget {
     required this.hovered,
     required this.onHover,
     required this.onTap,
-    required this.dark,
+    required this.colors,
   });
 
   final ApplePopupSelectOption<T> option;
@@ -553,19 +552,19 @@ class _ApplePopupMenuItem<T> extends StatelessWidget {
   final bool hovered;
   final ValueChanged<bool> onHover;
   final VoidCallback? onTap;
-  final bool dark;
+  final LicoThemeColors colors;
 
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
     final highlight = hovered && enabled;
-    final idle = dark
+    final dark = colors.isDark;
+    final textColor = dark
         ? Colors.white.withAlpha(enabled ? 230 : 90)
-        : Colors.black.withAlpha(enabled ? 220 : 90);
-    final textColor = idle;
-    final checkColor = dark
-        ? Colors.white.withAlpha(220)
-        : Colors.black.withAlpha(200);
+        : enabled
+        ? colors.text
+        : colors.textDisabled;
+    final checkColor = dark ? Colors.white.withAlpha(220) : colors.selectionInk;
 
     return MouseRegion(
       onEnter: (_) => onHover(true),
@@ -582,9 +581,9 @@ class _ApplePopupMenuItem<T> extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
             decoration: BoxDecoration(
               color: highlight
-                  ? kAppleMenuSelectionViolet.withValues(
-                      alpha: dark ? 0.38 : 0.22,
-                    )
+                  ? (dark
+                        ? kAppleMenuSelectionViolet.withValues(alpha: 0.38)
+                        : colors.selectedSurface)
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(6),
             ),

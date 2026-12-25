@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:licoup/src/application/controller/client_controller.dart';
@@ -9,6 +11,8 @@ import 'package:licoup/src/contracts/presentation/layout_profile.dart';
 import 'package:licoup/src/contracts/presentation/layout_style.dart';
 import 'package:licoup/src/contracts/presentation/presentation_preferences.dart';
 import 'package:licoup/src/contracts/presentation/appearance_resource_state.dart';
+import 'package:licoup/src/contracts/presentation/wallpaper_preference.dart';
+import 'package:licoup/src/platform/storage/portable_data_root.dart';
 import 'package:licoup/src/presentation/settings/settings_intent.dart';
 import 'package:licoup/src/presentation/settings/settings_effect.dart';
 
@@ -96,6 +100,13 @@ void main() {
       expect(preferences.value.loadingEffectId, 'particles');
       expect(feature.binding.projection.current.loadingEffectId, 'particles');
 
+      final wallpaperUpdate = feature.binding.projection.changes.first;
+      feature.binding.intents.send(const SetWallpaperPreference('none'));
+      await wallpaperUpdate;
+      expect(controller.wallpaperId, 'none');
+      expect(preferences.value.wallpaperId, 'none');
+      expect(feature.binding.projection.current.wallpaperId, 'none');
+
       preferences.failMotionWrite = true;
       final rejected = feature.binding.effects.effects.first;
       feature.binding.intents.send(
@@ -109,6 +120,67 @@ void main() {
       await feature.dispose();
     },
   );
+
+  testWidgets('an imported wallpaper is used until it is removed', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final root = await Directory.systemTemp.createTemp('licoup-import-');
+      final runtime = buildFixtureLayoutRuntime();
+      final preferences = _SettingsPreferencesRepository();
+      final controller = ClientController(
+        agentService: FakeAgentService(),
+        portableData: PortableDataRoot(
+          dataDirectoryOverride: Directory('${root.path}/data'),
+        ),
+        layoutCatalog: runtime.catalog,
+        layoutManager: LayoutManager(
+          catalog: runtime.catalog,
+          preferencesRepository: preferences,
+          canonicalFallback: preferences.value,
+        ),
+      );
+      await controller.layoutManager.initialize();
+      final feature = SettingsFeatureComposition(controller: controller);
+      addTearDown(() async {
+        await feature.dispose();
+        controller.dispose();
+        await root.delete(recursive: true);
+      });
+      Future<WallpaperImportFailure?> import(String path) async {
+        final completed = feature.binding.effects.effects
+            .where((effect) => effect is WallpaperImportCompleted)
+            .cast<WallpaperImportCompleted>()
+            .first;
+        feature.binding.intents.send(ImportWallpaper(path));
+        return (await completed).failure;
+      }
+
+      final picture = await File(
+        'test/goldens/loading_effects_light.png',
+      ).copy('${root.path}/Paper.png');
+      expect(await import(picture.path), isNull);
+      final imported = controller.wallpapers.single;
+      expect(imported.name, 'Paper');
+      expect(feature.binding.projection.current.wallpaperId, imported.id);
+      expect(preferences.value.wallpaperId, imported.id);
+
+      expect(
+        await import('${root.path}/gone.png'),
+        WallpaperImportFailure.unreadable,
+      );
+      expect(controller.wallpaperId, imported.id);
+      expect(controller.wallpapers, [imported]);
+
+      feature.binding.intents.send(RemoveWallpaper(imported.id));
+      while (File(imported.path).existsSync()) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(controller.wallpapers, isEmpty);
+      expect(controller.wallpaperId, WallpaperIds.theme);
+      expect(preferences.value.wallpaperId, WallpaperIds.theme);
+    });
+  });
 }
 
 final class _SettingsPreferencesRepository
@@ -136,6 +208,12 @@ final class _SettingsPreferencesRepository
   Future<PresentationPreferences> setLoadingEffect(String id) async {
     if (failMotionWrite) throw StateError('synthetic_write_failure');
     return value = value.copyWith(loadingEffectId: id);
+  }
+
+  @override
+  Future<PresentationPreferences> setWallpaper(String id) async {
+    if (failMotionWrite) throw StateError('synthetic_write_failure');
+    return value = value.copyWith(wallpaperId: id);
   }
 
   @override

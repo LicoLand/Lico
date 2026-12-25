@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:licoup/src/backend/features/settings/services/migration_service.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 
 /// Non-blocking top banner notifying the user when prior-generation local data
 /// is preserved on disk and ready to import via `licoup migrate run`.
@@ -188,11 +189,7 @@ final class _MigrationAvailableBannerState
                       key: const Key('migration-run-action'),
                       onPressed: _running ? null : _runMigration,
                       child: _running
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
+                          ? const LicoLoadingIndicator(size: 14)
                           : Text(
                               strings.isChinese
                                   ? '导入旧版数据'

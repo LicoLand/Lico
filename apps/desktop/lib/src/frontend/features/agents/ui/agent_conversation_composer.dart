@@ -19,6 +19,7 @@ import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_stick
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/layout/layout_focus_coordinator.dart';
 import 'package:licoup/src/frontend/shared/messaging/conversation_motion_surface.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/messaging_desktop_tokens.dart';
 import 'package:licoup/src/frontend/shared/platform/client_platform.dart';
 import 'package:licoup/src/frontend/shared/ui/apple_glass.dart';
@@ -1024,7 +1025,7 @@ class _ComposerMentionSuggestionRow extends StatelessWidget {
       color: selected
           ? (colors.isDark
                 ? Colors.white.withAlpha(24)
-                : Colors.black.withAlpha(18))
+                : colors.selectedSurface)
           : Colors.transparent,
       child: InkWell(
         onTap: onTap,
@@ -1257,10 +1258,7 @@ class _MentionControlsState extends State<_MentionControls> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (model && widget.refreshing) ...[
-                const SizedBox.square(
-                  dimension: 10,
-                  child: CircularProgressIndicator(strokeWidth: 1.3),
-                ),
+                const LicoLoadingIndicator(size: 12, strokeWidth: 1.3),
                 const SizedBox(width: 5),
               ],
               Flexible(
@@ -1301,8 +1299,8 @@ class _MentionControlsState extends State<_MentionControls> {
 /// The composer's embedded send affordance.
 ///
 /// Quiet while there is nothing to send, brand-filled the moment a real
-/// message can go out. Because lemon appears only in the sendable state, the
-/// brand color stays scarce in a surface the user stares at all day.
+/// message can go out. Because the solid brand appears only in the sendable
+/// state, it stays scarce in a surface the user stares at all day.
 ///
 /// The control is a perfect circle — a deliberate accent inside the rounded
 /// field capsule, not a concentric nested square.
@@ -1337,7 +1335,7 @@ class _ComposerSendButton extends StatelessWidget {
           ? LicoSpinningRefreshIcon(
               size: 15,
               strokeWidth: 1.8,
-              color: canSend || canCancel
+              color: canSend || canCancel || !colors.isDark
                   ? colors.textOnPrimary
                   : colors.textMuted,
             )

@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import 'package:licoup/src/frontend/shared/ui/lico_light_sweep.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/theme_colors.dart';
 
@@ -256,26 +259,27 @@ class _LicoSpinningRefreshIconState extends State<LicoSpinningRefreshIcon>
     // The rotation loops forever; its own repaint boundary keeps the
     // repeating repaint from invalidating the surrounding row's layer.
     return RepaintBoundary(
-      child: SizedBox(
-        width: widget.size,
-        height: widget.size,
-        child: RotationTransition(
+      child: CustomPaint(
+        size: Size.square(widget.size),
+        painter: LicoSpinnerPainter(
           turns: _controller,
-          child: CustomPaint(
-            painter: _LicoUpSpinnerPainter(
-              color: color,
-              strokeWidth: widget.strokeWidth,
-            ),
-          ),
+          color: color,
+          strokeWidth: widget.strokeWidth,
         ),
       ),
     );
   }
 }
 
-class _LicoUpSpinnerPainter extends CustomPainter {
-  const _LicoUpSpinnerPainter({required this.color, required this.strokeWidth});
+@visibleForTesting
+class LicoSpinnerPainter extends CustomPainter {
+  const LicoSpinnerPainter({
+    required this.turns,
+    required this.color,
+    required this.strokeWidth,
+  }) : super(repaint: turns);
 
+  final Animation<double> turns;
   final Color color;
   final double strokeWidth;
 
@@ -292,13 +296,15 @@ class _LicoUpSpinnerPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round;
-    canvas.drawArc(rect, 0, 6.28318530718, false, track);
-    canvas.drawArc(rect, -1.2, 1.8, false, sweep);
+    canvas.drawArc(rect, 0, math.pi * 2, false, track);
+    canvas.drawArc(rect, turns.value * math.pi * 2 - 1.2, 1.8, false, sweep);
   }
 
   @override
-  bool shouldRepaint(covariant _LicoUpSpinnerPainter oldDelegate) {
-    return oldDelegate.color != color || oldDelegate.strokeWidth != strokeWidth;
+  bool shouldRepaint(covariant LicoSpinnerPainter oldDelegate) {
+    return oldDelegate.turns != turns ||
+        oldDelegate.color != color ||
+        oldDelegate.strokeWidth != strokeWidth;
   }
 }
 
@@ -381,34 +387,20 @@ class _LicoShimmerMaskState extends State<LicoShimmerMask>
     if (!widget.enabled || MediaQuery.disableAnimationsOf(context)) {
       return widget.child;
     }
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final t = _controller.value;
-        // The pulse dims and restores the content's own ink, so the same
-        // shimmer reads on cream (dark ink) and on glass (light ink).
-        final ink = context.licoColors.text;
-        final dim = ink.withValues(alpha: 0.38);
-        return ShaderMask(
-          blendMode: BlendMode.srcIn,
-          shaderCallback: (bounds) {
-            final shift = (t * 2.4) - 0.7;
-            return LinearGradient(
-              begin: Alignment(-1.2 + shift, 0),
-              end: Alignment(0.8 + shift, 0),
-              colors: [dim, ink, ink, dim],
-              stops: const [0.0, 0.35, 0.65, 1.0],
-            ).createShader(
-              Rect.fromLTWH(
-                bounds.left + bounds.width * shift,
-                bounds.top,
-                bounds.width,
-                bounds.height,
-              ),
-            );
-          },
-          child: child,
-        );
+    // The pulse dims and restores the content's own ink, so the same shimmer
+    // reads on cream (dark ink) and on glass (light ink).
+    final ink = context.licoColors.text;
+    final dim = ink.withValues(alpha: 0.38);
+    return LicoLightSweep(
+      light: _controller,
+      shader: (bounds, light) {
+        final shift = (light * 2.4) - 0.7;
+        return LinearGradient(
+          begin: Alignment(-1.2 + shift, 0),
+          end: Alignment(0.8 + shift, 0),
+          colors: [dim, ink, ink, dim],
+          stops: const [0.0, 0.35, 0.65, 1.0],
+        ).createShader(bounds.shift(Offset(bounds.width * shift, 0)));
       },
       child: widget.child,
     );

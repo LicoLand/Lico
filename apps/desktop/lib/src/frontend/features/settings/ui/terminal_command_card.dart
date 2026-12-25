@@ -1,3 +1,4 @@
+import 'package:licoup/src/frontend/features/settings/ui/settings_control_metrics.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:flutter/material.dart';
 
@@ -113,7 +114,7 @@ final class _TerminalCommandCardState extends State<TerminalCommandCard> {
           contentPadding: const EdgeInsets.symmetric(horizontal: 10),
           dense: true,
           title: Text(
-            'licoup',
+            'lico',
             style: LicoTypography.mono(
               color: colors.text,
               fontSize: 13,
@@ -139,6 +140,7 @@ final class _TerminalCommandCardState extends State<TerminalCommandCard> {
                 )
               : FilledButton(
                   key: const Key('terminal-command-install'),
+                  style: settingsSecondaryActionStyle(context),
                   onPressed: busy
                       ? null
                       : () => actions.send(const InstallTerminalCommand()),

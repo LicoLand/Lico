@@ -84,7 +84,7 @@ class LicoToast extends StatelessWidget {
           LicoToastKind.info => colors.textMuted,
           LicoToastKind.success => colors.success,
           LicoToastKind.error => colors.error,
-          LicoToastKind.notification => colors.accent,
+          LicoToastKind.notification => colors.selectionInk,
         };
     final iconData =
         icon ??

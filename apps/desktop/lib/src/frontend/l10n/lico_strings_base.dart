@@ -81,7 +81,7 @@ class LicoStrings {
     return LicoStrings._(resolve(locale), resources);
   }
 
-  String get appTitle => localized('appTitle', 'LicoUp');
+  String get appTitle => localized('appTitle', 'Lico');
   String get openSettings =>
       localized('openSettings', isChinese ? '打开设置' : 'Open Settings');
   String get agents => localized('agents', isChinese ? '智能体' : 'Agents');

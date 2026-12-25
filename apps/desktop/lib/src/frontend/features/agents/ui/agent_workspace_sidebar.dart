@@ -10,11 +10,11 @@ import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_sessio
 import 'package:licoup/src/frontend/features/agents/ui/conversation_session_ordering.dart';
 import 'package:licoup/src/frontend/features/agents/ui/history_session_panel.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_status_dot.dart';
 import 'package:licoup/src/frontend/shell/panel_recovery.dart';
 import 'package:licoup/src/frontend/shared/messaging/messaging_list_refresh.dart';
 import 'package:licoup/src/frontend/shared/ui/agent_brand_icon.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_activity_animations.dart';
-import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_section_header.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_selection_highlight.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
@@ -1047,7 +1047,7 @@ class _SidebarConversationRow extends StatelessWidget {
     );
     final activityColor = switch (entry.activity) {
       AgentConversationTabActivity.needsApproval => colors.warning,
-      AgentConversationTabActivity.workFinished => colors.accent,
+      AgentConversationTabActivity.workFinished => colors.selectionInk,
       AgentConversationTabActivity.none => null,
     };
     final activityTooltip = switch (entry.activity) {
@@ -1067,10 +1067,13 @@ class _SidebarConversationRow extends StatelessWidget {
               color: activityColor,
             ),
           );
-    final titleColor = selected && !LicoSelectionLight.isStarlight(context)
-        ? colors.selectionInk
-        : colors.text;
-    final subtitleColor = colors.textMuted;
+    final titleColor =
+        (selected ? LicoSelectionLight.contentInk(context) : null) ??
+        colors.text;
+    final subtitleColor = LicoSelectionLight.supportingInk(
+      colors,
+      selected: selected,
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
@@ -1133,7 +1136,7 @@ class _SidebarConversationRow extends StatelessWidget {
                             child:
                                 entry.activity ==
                                     AgentConversationTabActivity.workFinished
-                                ? _SidebarPulsingActivityDot(child: activityDot)
+                                ? LicoPulse(child: activityDot)
                                 : activityDot,
                           ),
                         ),
@@ -1177,66 +1180,6 @@ class _SidebarConversationRow extends StatelessWidget {
   }
 }
 
-class _SidebarPulsingActivityDot extends StatefulWidget {
-  const _SidebarPulsingActivityDot({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_SidebarPulsingActivityDot> createState() =>
-      _SidebarPulsingActivityDotState();
-}
-
-class _SidebarPulsingActivityDotState extends State<_SidebarPulsingActivityDot>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _opacity;
-  late final Animation<double> _scale;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: LicoMotion.loopLong,
-    );
-    final curve = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
-    _opacity = Tween<double>(begin: 0.48, end: 1).animate(curve);
-    _scale = Tween<double>(begin: 0.82, end: 1.18).animate(curve);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller
-        ..stop()
-        ..value = 1;
-    } else if (!_controller.isAnimating) {
-      _controller.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
-    // The pulse loops forever; its own repaint boundary keeps the repeating
-    // repaint from invalidating the whole sidebar layer.
-    return RepaintBoundary(
-      child: FadeTransition(
-        opacity: _opacity,
-        child: ScaleTransition(scale: _scale, child: widget.child),
-      ),
-    );
-  }
-}
-
 class _NewConversationGuideButton extends StatelessWidget {
   const _NewConversationGuideButton({
     required this.onPressed,
@@ -1255,7 +1198,7 @@ class _NewConversationGuideButton extends StatelessWidget {
     final colors = context.licoColors;
     final interactionColor = colors.isDark
         ? Colors.white.withAlpha(12)
-        : Colors.black.withAlpha(12);
+        : colors.hoverOverlay;
     return Material(
       color: Colors.transparent,
       child: InkWell(

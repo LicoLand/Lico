@@ -17,7 +17,9 @@
     "local-server-assemblies",
     "local-server-assembly-cleanup",
     "local-server-assembly-transaction",
-    "mcp-install-transactions"
+    "mcp-install-transactions",
+    "appearance-preferences",
+    "appearance-variables"
   ],
   "operations": [
     "get",

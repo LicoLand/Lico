@@ -3,7 +3,7 @@
 Updated: 2026-12-16
 
 - Shared environment snapshot:
-  `crates/licoup/src/platform/user_shell_environment.rs` captures the
+  `crates/lico/src/platform/user_shell_environment.rs` captures the
   user's login-shell environment once per process (bounded, sentinel-framed,
   process-environment fallback) and every conversation-execution launch site
   starts from that snapshot before applying its own functional injections;

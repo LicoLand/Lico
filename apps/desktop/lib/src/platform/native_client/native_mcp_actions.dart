@@ -17,6 +17,7 @@ final class NativeMcpActions implements McpAdapterGateway {
     McpHttpTransferRequest request,
   ) async {
     final output = await _privateRunner.runCliWithStdin(const [
+      'conversation',
       'mcp',
       'http',
       'preview',
@@ -41,6 +42,7 @@ final class NativeMcpActions implements McpAdapterGateway {
       'confirmed': true,
     };
     final output = await _privateRunner.runCliWithStdin(const [
+      'conversation',
       'mcp',
       'http',
       'execute',

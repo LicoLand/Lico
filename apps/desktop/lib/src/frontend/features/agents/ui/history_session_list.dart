@@ -156,7 +156,7 @@ final class HistorySessionLoadMoreRow extends StatelessWidget {
                 height: 14,
                 child: LicoLoadingIndicator(
                   strokeWidth: 2,
-                  color: colors.accent,
+                  color: colors.selectionInk,
                 ),
               ),
               const SizedBox(width: 8),

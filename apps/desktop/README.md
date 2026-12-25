@@ -1,4 +1,4 @@
-# LicoUp Desktop Client
+# Lico Desktop Client
 
 English (normative) · [简体中文](README.zh-CN.md)
 
@@ -17,22 +17,22 @@ Adapter changes compare each recorded Desktop frame projection with the real Rus
 parser, including cancellation and error states. Replay needs a sibling CLI checkout
 or `--cli-repo`. To use an already-built matching CLI library test executable,
 set `LICOUP_REPLAY_HARNESS`; otherwise Cargo runs the CLI's test-only recorder
-on temporary fixture copies (`LICOUP_CLI_REPO` selects the checkout for a standalone run).
+on temporary fixture copies (`LICO_CLI_REPO` selects the checkout for a standalone run).
 
 For a real conversation check, start Ollama on `127.0.0.1:11434` with the
 `gemma4:e4b` model installed, then add `--live-local-llm`. Desktop sends a receipt prompt
-through its controller and `licoup serve --stdio` to the built-in Lico Agent. A private
+through its controller and `lico conversation serve --stdio` to the built-in Lico Agent. A private
 loopback gateway forwards to Ollama `gemma4:e4b` with `think: false`; both the model
 response and Desktop's completed turn must contain the receipt. No remote provider
 or credentials are used, and the verifier leaves your running Ollama service untouched.
 
 `--smoke-adapters` also probes the selected executable over its native read-only
 interface. A missing executable, unsupported identity exchange or mismatched
-response cannot produce a pass. A dedicated `mktemp -d` `LICOUP_HOME` can retain
+response cannot produce a pass. The verification entry point accepts a private `mktemp -d` directory via the compatibility input `LICO_HOME` (legacy `LICOUP_*` aliases remain accepted) to retain
 successful checks for the same executable, version and adapter source; subprocess
 state always gets a fresh private directory.
 
-`LICOUP_CLI_BIN` selects an explicit development CLI (`LICO_CLIENT_PATH` is the legacy
+`LICO_CLI_BIN` selects an explicit development CLI (`LICO_CLIENT_PATH` is the legacy
 alias). Otherwise development verification and the macOS launcher prefer the newer
 of the staged release and a sibling debug/release build in Cargo's effective target
 directory, including `CARGO_TARGET_DIR`. Installed bundles use their own helper.
@@ -58,18 +58,18 @@ The default interface contains only these user scenarios:
 - `Usage`: report token use by agent or model, with the most recent 30 days as
   the default window;
 - `Devices`: enroll and pair desktop endpoints and exchange protected session
-  messages over the client-owned `licoarc-client` line; and
+  messages over the client-owned `cordinary-client` line; and
 - `Settings`: manage local settings, platform authorization, and approval for
   external transfers.
 
 ACP and MCP are built-in protocol-adaptation foundations, not separate
 navigation entries.
 
-`Devices` sessions use `licoarc-client` to connect to an explicitly configured
-`BadTower.js` station over the candidate `licoarc.mailbox.v1` subprotocol.
-Lico Arc Protocol owns stable wire-observable Pairwise Protection, Generic
+`Devices` sessions use `cordinary-client` to connect to an explicitly configured
+`BadTower.js` station over the candidate `cordinary.mailbox.v1` subprotocol.
+Cordinary Protocol owns stable wire-observable Pairwise Protection, Generic
 Message, Reliable Exchange, negotiation, and Transport Profile semantics while
-LicoUp continues to own its private keys, Provider configuration, plaintext,
+Lico continues to own its private keys, Provider configuration, plaintext,
 history, backups, trust decisions, approvals, and local effects.
 
 Packaged targets currently include Antigravity, Claude Code, Codex,
@@ -106,7 +106,7 @@ during a turn, the client may project live progress but waits for that turn to
 finish before starting the next one.
 
 Every packaged desktop adapter runs accepted turns in one client-local CLI
-host per portable data root. Closing LicoUp removes only the GUI observer: it
+host per portable data root. Closing Lico removes only the GUI observer: it
 does not cancel, steer, truncate, or time out the active turn. A replacement
 client or stdio proxy attaches to the same Conversation-scoped turn handle
 with its process-local cursor (zero after a full GUI restart), replays committed

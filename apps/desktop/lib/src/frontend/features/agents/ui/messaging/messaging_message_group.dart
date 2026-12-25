@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:licoup/src/frontend/features/agents/ui/conversation_execution_entry.dart';
-import 'package:licoup/src/frontend/shared/messaging/conversation_motion/orb_waiting_indicator.dart';
+import 'package:licoup/src/frontend/shared/messaging/conversation_motion/agent_waiting_indicator.dart';
 import 'package:licoup/src/frontend/shared/messaging/conversation_motion_surface.dart';
 import 'package:licoup/src/frontend/shared/messaging/messaging_self_avatar.dart';
 
@@ -516,6 +516,9 @@ class _MessagingGroupMessageRowState extends State<_MessagingGroupMessageRow> {
       return _ContinuousAssistantTimelineCard(message: widget.message);
     }
     final colors = context.licoColors;
+    final ownBlockInk = colors.isDark
+        ? colors.textOnPrimary
+        : colors.selectionInk;
     final waiting = !widget.authorIsUser && widget.message.waitingForReply;
     final terminal = widget.message.replyTerminalState;
     final strings = LicoStrings.of(context);
@@ -527,7 +530,7 @@ class _MessagingGroupMessageRowState extends State<_MessagingGroupMessageRow> {
             key: Key('conversation-agent-waiting-bubble'),
             width: 56,
             height: 32,
-            child: Center(child: OrbWaitingIndicator(active: true, size: 18)),
+            child: Center(child: AgentWaitingIndicator()),
           )
         : terminal != null
         ? Text(
@@ -554,23 +557,21 @@ class _MessagingGroupMessageRowState extends State<_MessagingGroupMessageRow> {
           )
         : AgentConversationMessageContent(
             data: widget.message.text,
-            // The user's own bubble is the brand gradient, so its ink takes
-            // the on-brand role to clear AA on violet/gold.
             foreground: widget.authorIsUser
-                ? (colors.isDark ? colors.text : colors.textOnPrimary)
+                ? colors.text
                 : agentConversationMessageForeground(
                     colors,
                     widget.message.role,
                   ),
-            accent: colors.accent,
-            // On the brand-gradient bubble the surface tones read as opaque
-            // dark slabs; tint with the on-brand ink instead so inline code
-            // and blocks sit as translucent glass over the gradient.
+            accent: colors.selectionInk,
+            // On the violet bubble the surface tones read as opaque slabs, so
+            // inline code and blocks tint the bubble itself: with the dark
+            // on-brand ink in dark, with the interaction violet in light.
             codeBackground: widget.authorIsUser
-                ? colors.textOnPrimary.withAlpha(30)
+                ? ownBlockInk.withAlpha(30)
                 : agentConversationToneColor(colors, widget.adapter.codeTone),
             blockBackground: widget.authorIsUser
-                ? colors.textOnPrimary.withAlpha(44)
+                ? ownBlockInk.withAlpha(44)
                 : agentConversationToneColor(colors, widget.adapter.quoteTone),
             borderColor: colors.line,
             renderStyle: widget.adapter.markdownStyle,
@@ -706,6 +707,7 @@ final class _MessagingStickerMessage extends StatelessWidget {
           label: strings.stickerDeliveredNote(name),
           child: MascotExpressionMotion(
             expressionId: expressionId,
+            size: _extent,
             child: MascotImage.expression(
               expressionId,
               size: _extent,

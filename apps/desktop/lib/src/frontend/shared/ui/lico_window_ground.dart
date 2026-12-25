@@ -4,6 +4,7 @@ import 'package:licoup/src/frontend/shared/ui/lico_ambient_interaction.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_ambient_layer.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_galaxy.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_wallpaper_scope.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_window_ground_scope.dart';
 import 'package:licoup/src/frontend/shared/ui/theme_colors.dart';
 
@@ -71,10 +72,14 @@ final class _LicoWindowGroundState extends State<LicoWindowGround>
   @override
   bool get paintsGlassSmoke =>
       LicoGalaxyProgram.isLoaded &&
-      context.licoColors.ambientEffect == LicoAmbientEffect.starfield;
+      LicoWallpaperScope.ambientEffectOf(context) ==
+          LicoAmbientEffect.starfield;
 
   @override
-  bool get animatesAmbient => paintsGlassSmoke && context.allowsAmbientMotion;
+  bool get animatesAmbient =>
+      context.allowsAmbientMotion &&
+      (paintsGlassSmoke ||
+          (LicoWallpaperScope.importedOf(context)?.animated ?? false));
 
   @override
   void initState() {

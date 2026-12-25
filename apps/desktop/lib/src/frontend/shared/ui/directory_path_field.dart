@@ -14,7 +14,6 @@ class DirectoryPathField extends StatelessWidget {
     required this.title,
     required this.label,
     required this.onOpen,
-    this.icon = Icons.folder_outlined,
     this.path,
     this.controller,
     this.subtitle,
@@ -39,7 +38,6 @@ class DirectoryPathField extends StatelessWidget {
   final String? path;
   final TextEditingController? controller;
   final String? subtitle;
-  final IconData icon;
   final bool enabled;
   final bool readOnly;
   final bool busy;
@@ -67,40 +65,27 @@ class DirectoryPathField extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (showHeader) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Icon(icon, color: colors.textSecondary, size: 18),
-                const SizedBox(width: LicoContentSpacing.compact),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colors.text,
-                          fontWeight: FontWeight.w500,
-                          height: 1.35,
-                        ),
-                      ),
-                      if (subtitle != null && subtitle!.trim().isNotEmpty) ...[
-                        const SizedBox(height: LicoContentSpacing.inline / 2),
-                        Text(
-                          subtitle!.trim(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: colors.textMuted),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: colors.text,
+                fontWeight: FontWeight.w500,
+                height: 1.35,
+              ),
             ),
+            if (subtitle != null && subtitle!.trim().isNotEmpty) ...[
+              const SizedBox(height: LicoContentSpacing.inline / 2),
+              Text(
+                subtitle!.trim(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colors.textMuted),
+              ),
+            ],
             const SizedBox(height: LicoContentSpacing.compact),
           ],
           LayoutBuilder(
@@ -218,7 +203,7 @@ class _PathInput extends StatelessWidget {
               child: Icon(
                 Icons.open_in_new_outlined,
                 size: 14,
-                color: canOpen ? colors.accent : colors.textMuted,
+                color: canOpen ? colors.selectionInk : colors.textMuted,
               ),
             ),
           ),

@@ -21,7 +21,7 @@ export function releaseProfile(track, root = workspace) {
     track, target,
     source: { branch: nightly ? "nightly" : "release", remote: "origin", requiredChecks: ["verify"] },
     build: {
-      app: "build/apps/desktop/runnable/macos/release/LicoUp.app",
+      app: "build/apps/desktop/runnable/macos/release/Lico.app",
       materials: [
         { path: "LICENSE", publicName: "LicoUp License.txt" },
         { path: "NOTICE", publicName: "LicoUp Open Source Notice.txt" },
@@ -29,11 +29,11 @@ export function releaseProfile(track, root = workspace) {
       ],
     },
     apple: {
-      bundleIdentifier: "land.lico.licoup",
+      bundleIdentifier: "land.lico.desktop",
       entitlements: "apps/desktop/macos/Runner/ProductionRelease.entitlements",
       privacyManifest: "apps/desktop/packaging/macos/PrivacyInfo.xcprivacy",
     },
-    github: { repository: "LicoLand/LicoUp", tagTemplate: nightly ? "nightly" : "v{version}" },
+    github: { repository: "LicoLand/Lico", tagTemplate: nightly ? "nightly" : "v{version}" },
     artifacts: [
       ["installer", file("installer")],
       ["installer-digest", file("checksum", "installer")],

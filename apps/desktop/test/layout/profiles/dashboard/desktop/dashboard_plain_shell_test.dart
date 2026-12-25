@@ -18,6 +18,7 @@ import 'package:licoup/src/frontend/shared/messaging/messaging_self_avatar.dart'
 import 'package:licoup/src/frontend/shared/ui/lico_content_spacing.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_ambient_layer.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_selection_highlight.dart';
+import 'package:licoup/src/frontend/shared/ui/theme_colors.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_window_drag_region.dart';
 
 import '../../../fixtures/layout_chrome_features_fixture.dart';
@@ -312,7 +313,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('light plain keeps the lamp rail selection', (tester) async {
+  testWidgets('light plain fills the rail selection flat', (tester) async {
     final harness = DashboardDesktopHarness();
     await pumpPlainShell(
       tester,
@@ -327,6 +328,20 @@ void main() {
         of: find.byKey(const Key('dashboard-rail-settings')),
         matching: find.byWidgetPredicate(
           (w) => w is CustomPaint && w.painter is LicoSelectionHighlightPainter,
+        ),
+      ),
+      findsNothing,
+    );
+    final settings = find.byKey(const Key('dashboard-rail-settings'));
+    final fill = tester.element(settings).licoColors.selectedSurface;
+    expect(
+      find.descendant(
+        of: settings,
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).color == fill,
         ),
       ),
       findsOneWidget,
@@ -658,13 +673,9 @@ void main() {
       final detailTopLeft = tester.getTopLeft(
         find.byKey(Key('dashboard-fake-content-${destination.name}')),
       );
-      // Settings carries the page padding; the other details still reach
-      // the window top.
       expect(
         detailTopLeft.dy,
-        destination == ClientSection.settings
-            ? DashboardPlainMetrics.mainViewPadding.top
-            : 0,
+        0,
         reason: '${destination.name} detail top inset',
       );
       expect(

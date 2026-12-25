@@ -7,6 +7,7 @@ import 'package:licoup/src/contracts/target_candidate.dart';
 import 'package:licoup/src/frontend/binding/effect_listener.dart';
 import 'package:licoup/src/frontend/features/plugin_management/ui/plugin_management_effect_handler.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shared/ui/apple_buttons.dart';
 import 'package:licoup/src/frontend/shared/ui/agent_brand_icon.dart';
 import 'package:licoup/src/frontend/shared/ui/apple_control_metrics.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
@@ -316,8 +317,8 @@ final class _PackageFactsRow extends StatelessWidget {
           facts.notInstalled
               ? (chinese ? '此能力尚未安装。' : 'This capability is not installed.')
               : (chinese
-                    ? '软件包由 LicoUp 管理。'
-                    : 'This package is managed by LicoUp.'),
+                    ? '软件包由 Lico 管理。'
+                    : 'This package is managed by Lico.'),
           key: Key('package-not-installed-${plugin.id}'),
           style: TextStyle(
             fontSize: 11,
@@ -331,8 +332,8 @@ final class _PackageFactsRow extends StatelessWidget {
                     ? '第三方 Agent 自身的安装由 Agent Hub 负责。'
                     : 'Installing the third-party Agent itself stays with Agent Hub.')
               : (chinese
-                    ? 'LicoUp 软件包安装：启用、停用与卸载都在此处完成。'
-                    : 'LicoUp package installation: enable, disable and uninstall happen here.'),
+                    ? 'Lico 软件包安装：启用、停用与卸载都在此处完成。'
+                    : 'Lico package installation: enable, disable and uninstall happen here.'),
           key: Key('package-installation-owner-${plugin.id}'),
           style: TextStyle(fontSize: 11, color: colors.textMuted),
         ),
@@ -345,6 +346,7 @@ final class _PackageFactsRow extends StatelessWidget {
               if (facts.installed)
                 FilledButton.tonalIcon(
                   key: Key('package-toggle-${plugin.id}'),
+                  style: AppleControlButtons.lightSecondary(colors),
                   onPressed: busy
                       ? null
                       : () => binding.intents.send(
@@ -600,7 +602,9 @@ final class _PluginEntryTile extends StatelessWidget {
                 child: Icon(
                   _pluginIcon(entry.id),
                   size: 17,
-                  color: colors.accentStrong,
+                  color: colors.isDark
+                      ? colors.accentStrong
+                      : colors.selectionInk,
                 ),
               ),
               const SizedBox(width: 10),
@@ -660,9 +664,11 @@ final class _PluginEntryTile extends StatelessWidget {
                     child: FilledButton.tonalIcon(
                       key: Key('adapter-update-$agentId-${entry.id}'),
                       onPressed: null,
-                      style: FilledButton.styleFrom(
-                        foregroundColor: colors.success,
-                      ),
+                      style: colors.isDark
+                          ? FilledButton.styleFrom(
+                              foregroundColor: colors.success,
+                            )
+                          : AppleControlButtons.lightSecondary(colors),
                       icon: const Icon(
                         Icons.system_update_alt_outlined,
                         size: 17,
@@ -673,6 +679,7 @@ final class _PluginEntryTile extends StatelessWidget {
                 if (entry.installable)
                   FilledButton.tonalIcon(
                     key: Key('adapter-install-$agentId-${entry.id}'),
+                    style: AppleControlButtons.lightSecondary(colors),
                     onPressed: busy
                         ? null
                         : () => binding.intents.send(
@@ -723,7 +730,7 @@ final class _ReadinessPill extends StatelessWidget {
       'partial' => (chinese ? '部分就绪' : 'Partial', colors.warning),
       'failed' => (chinese ? '失败' : 'Failed', colors.error),
       'blocked' => (chinese ? '受阻' : 'Blocked', colors.error),
-      'history-only' => (chinese ? '仅历史' : 'History only', colors.accent),
+      'history-only' => (chinese ? '仅历史' : 'History only', colors.selectionInk),
       'unverified' => (chinese ? '未验证' : 'Unverified', colors.textMuted),
       _ => (readiness, colors.textMuted),
     };
